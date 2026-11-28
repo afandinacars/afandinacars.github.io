@@ -78,6 +78,8 @@ def _public_inventory(html):
     js=json.dumps(inv,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     return re.sub(pat,lambda mm:mm.group(1)+js+mm.group(3),html,count=1,flags=re.S)
 s=_public_inventory(s)
+s=s.replace('<span>أنت تشاهد المعرض كمدير — التعديلات تظهر للعملاء بعد الحفظ.</span>','<span></span>',1)
+s=re.sub(r'<a class="btn btn-line btn-sm" href="https://dash\.cloudflare\.com/[^"]*"[^>]*>.*?</a>','',s,flags=re.S)
 KNOWN={"f12fd7cb2e7041627339683dc8e6eb93":"assets/logo.png","c609bd84c88433314a1323d4fdd3fff5":"assets/logo-t.webp","cdb8170f55023d47599e147bc23f4ff5":"assets/hero-bmw.webp",
 "0e99f9110f08e3ba07e3c220ecff476e":"assets/hero-kia.webp","4da07f430d881867717866663b27b1dd":"assets/hero-hyundai.webp","6dc41e5ecf90127c52759db6d298104d":"assets/hero-amg.webp"}
 for k,v in KNOWN.items(): s=s.replace('/_blob/'+k,v)
@@ -148,10 +150,14 @@ SITE="https://afandinacars.com/"
 _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',out,re.S).group(1).replace('\\u003c','<'))
 FUEL={"petrol":"بنزين","diesel":"ديزل","hybrid":"هايبرد","ev":"كهرباء","lpg":"غاز"}
 BR={"eg-10r":"العاشر من رمضان — مصر","eg-nasr":"مدينة نصر — مصر","sa-ryd":"الرياض — السعودية","kr":"في كوريا — جاهزة للشحن"}
+AR_BRAND={"Kia":"كيا","Hyundai":"هيونداي","Genesis":"جينيسيس","KG Mobility":"كي جي موبيليتي","SsangYong":"سانج يونج","Renault Korea":"رينو كوريا","Chevrolet":"شيفروليه"}
+AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"كرنفال","Tucson":"توسان","Santa Fe":"سانتافي","Palisade":"باليسيد","K5":"K5","K8":"K8","Seltos":"سيلتوس","Elantra":"إلنترا","Sonata":"سوناتا","Grandeur":"جرانديور","Staria":"ستاريا","EV9":"EV9","EV6":"EV6","Ioniq 5":"أيونيك 5","GV70":"GV70","GV80":"GV80","G80":"G80","Mohave":"موهافي","Niro":"نيرو"}
+DRIVE={"fwd":"دفع أمامي","rwd":"دفع خلفي","awd":"دفع رباعي","4wd":"دفع رباعي"}
+import urllib.parse as _up
 CUR={"EGP":"ج.م","SAR":"ر.س","USD":"$","KRW":"₩"}
 cdir=os.path.join(repo,'car')
 if os.path.isdir(cdir): _sh.rmtree(cdir)
-urls=[SITE]; items=[]
+urls=[SITE]; items=[]; _seo_links=[]
 for c in _inv.get('cars',[]):
     if c.get('status')=='sold': continue
     cid=re.sub(r'[^A-Za-z0-9-]','',c.get('id',''))
@@ -165,17 +171,72 @@ for c in _inv.get('cars',[]):
     img=SITE+"assets/cars/"+ph['id']+".jpg" if ph and ph.get('id') else SITE+"assets/og-cover.jpg"
     url=f"{SITE}car/{cid}/"; target=f"{SITE}#car-{cid}"
     E=lambda t:_h.escape(str(t),quote=True)
-    page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{E(name)} | أفندينا موتورز</title><meta name="description" content="{E(desc)}">
-<link rel="canonical" href="{E(url)}">
-<meta property="og:type" content="product"><meta property="og:site_name" content="أفندينا موتورز">
-<meta property="og:title" content="{E(name)} — أفندينا موتورز"><meta property="og:description" content="{E(desc)}">
+    ar=" ".join(x for x in [AR_BRAND.get(c.get('brand') or ''),AR_MODEL.get(c.get('model') or '')] if x)
+    where=("مصر والسعودية" if c.get('branch')=='kr' else ("السعودية" if str(c.get('branch','')).startswith('sa') else "مصر"))
+    seo_t=f"{ar+' ' if ar else ''}{name} للبيع في {where}" + (f" — {c['color']}" if c.get('color') else "")
+    pr=c.get('prices') or {}
+    plines=[]
+    for k,lbl in (('eg','مصر'),('sa','السعودية')):
+        q=pr.get(k) or {}
+        if isinstance(q.get('price'),(int,float)): plines.append(f"{lbl}: {int(q['price']):,} {CUR.get(q.get('currency'),q.get('currency') or '')}"+(f" ({q['note']})" if q.get('note') else ""))
+    if not plines: plines=[ptxt]
+    desc2=f"{seo_t}. "+" · ".join(plines+bits[1:] if False else plines+bits)+". سيارة كورية من أفندينا موتورز، تواصل على واتساب."
+    specs=[("الماركة",c.get('brand')),("الموديل",c.get('model')),("الفئة",c.get('trim')),("سنة الصنع",c.get('year')),
+      ("الممشى",f"{int(c['km']):,} كم" if isinstance(c.get('km'),(int,float)) else None),("الوقود",FUEL.get(c.get('fuel') or '')),
+      ("المحرك",f"{int(c['cc']):,} سي سي" if isinstance(c.get('cc'),(int,float)) else None),("القوة",f"{c['hp']} حصان" if c.get('hp') else None),
+      ("ناقل الحركة",c.get('trans')),("الدفع",DRIVE.get(c.get('drive') or '')),("عدد المقاعد",c.get('seats')),
+      ("اللون الخارجي",c.get('color')),("لون الفرش",c.get('interior')),("الفحص",c.get('inspection')),("مكان العربية",BR.get(c.get('branch') or ''))]
+    rows="".join(f"<tr><th>{E(k)}</th><td>{E(v)}</td></tr>" for k,v in specs if v not in (None,""))
+    phs=[x for x in (c.get('photos') or []) if x.get('id')]
+    gal="".join(f'<img src="{SITE}assets/cars/{E(x.get("t") or x["id"])}.jpg" data-full="{SITE}assets/cars/{E(x["id"])}.jpg" alt="{E(seo_t)} — صورة {i+1}" loading="{"eager" if i==0 else "lazy"}" width="480" height="360">' for i,x in enumerate(phs))
+    hero=f'<img class="hero" src="{E(img)}" alt="{E(seo_t)}" fetchpriority="high">' if phs else ''
+    note=E(c.get('note') or '').replace('\n','<br>')
+    title_line=(f"مرحباً أفندينا موتورز، أستفسر عن {c.get('brand') or ''} {c.get('model') or ''} {c.get('trim') or ''} موديل {c.get('year') or ''}").split()
+    def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line)+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
+    btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">واتساب مصر</a>' if c.get('branch')!='sa-ryd' else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
+    others=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and o.get('id')!=c.get('id')]
+    olinks="".join(f'<li><a href="{SITE}car/{E(o["id"])}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
+    ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":seo_t,"item":url}]}]}
+    page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{E(seo_t)} | أفندينا موتورز</title><meta name="description" content="{E(desc2[:300])}">
+<link rel="canonical" href="{E(url)}"><meta name="theme-color" content="#002838">
+<meta property="og:type" content="product"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="{E(seo_t)} — أفندينا موتورز"><meta property="og:description" content="{E(desc)}">
 <meta property="og:image" content="{E(img)}"><meta property="og:url" content="{E(url)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{E(img)}">
-<link rel="icon" href="../../assets/logo.png">
-<style>body{{margin:0;font:16px/1.6 system-ui,sans-serif;background:#F3F5F7;color:#0B1E28;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}}a{{color:#C42320}}img{{max-width:100%;border-radius:14px;display:block;margin:0 auto 12px;max-height:60vh}}main{{max-width:520px;text-align:center}}</style>
-<script>location.replace({json.dumps(target)});</script></head>
-<body><main><img src="{E(img)}" alt="{E(name)}"><h1 style="font-size:1.3rem;margin:0">{E(name)}</h1><p>{E(desc)}</p><p><a href="{E(target)}">افتح العربية في معرض أفندينا موتورز</a></p></main></body></html>"""
+<link rel="icon" href="{SITE}assets/logo.png"><link rel="apple-touch-icon" href="{SITE}assets/apple-touch-icon.png">
+<script type="application/ld+json">@@LD@@</script>
+<style>:root{{--bg:#F3F5F7;--card:#fff;--fg:#0B1E28;--mut:#4F6370;--line:#DDE3E8;--acc:#D2241F;--navy:#002838;--gold:#F0C56A}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#0B1419;--card:#13212A;--fg:#E8EEF2;--mut:#9DB0BC;--line:#22343F;color-scheme:dark}}}}
+*{{box-sizing:border-box}}body{{margin:0;font:16px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--fg)}}
+header{{background:var(--navy);color:#EAF1F4;padding:12px max(16px,env(safe-area-inset-left,0px))}}header a{{color:var(--gold);text-decoration:none;font-weight:700}}
+main{{max-width:900px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px}}
+.crumb{{font-size:.85rem;color:var(--mut)}}.crumb a{{color:inherit}}
+h1{{font-size:1.45rem;line-height:1.35;margin:.4rem 0 .6rem;text-wrap:balance}}
+.hero{{width:100%;max-height:70vh;object-fit:cover;border-radius:14px;display:block;background:var(--line)}}
+.price{{font-size:1.15rem;font-weight:700;margin:.8rem 0}}.price div{{margin:.15rem 0}}
+.btns{{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 18px}}.b{{flex:1 1 180px;text-align:center;padding:.8rem 1rem;border-radius:12px;text-decoration:none;font-weight:700;color:#fff;background:#1FA855}}.b.sa{{background:#128C4A}}.b.all{{background:var(--acc)}}
+table{{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;margin:8px 0 18px}}th,td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}}th{{width:38%;color:var(--mut);font-weight:600}}
+.gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0 18px}}.gal img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in;background:var(--line)}}
+.note{{background:var(--card);border-radius:12px;padding:14px 16px;white-space:normal}}h2{{font-size:1.15rem;margin:1.4rem 0 .4rem}}
+ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}
+</style>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
+<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a></header>
+<main><nav class="crumb"><a href="{SITE}">المعرض</a> › {E(ar or c.get('brand') or '')}</nav>
+<h1>{E(seo_t)}</h1>{hero}
+<div class="price">{"".join(f"<div>{E(x)}</div>" for x in plines)}</div>
+<div class="btns">{btns}<a class="b all" href="{E(target)}">افتحها في المعرض (صور ومقارنة)</a></div>
+<h2>المواصفات</h2><table>{rows}</table>
+{('<h2>الصور</h2><div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
+{('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
+<p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل والسعر النهائي.</p>
+{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul>') if olinks else ''}
+</main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
+<script>document.querySelectorAll(".gal img").forEach(function(i){{i.addEventListener("click",function(){{var h=document.querySelector(".hero");if(h){{h.src=i.dataset.full;h.scrollIntoView({{behavior:"smooth",block:"center"}})}}}})}});
+(function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
+try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{method:"POST",mode:"cors",keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script>
+</body></html>"""
     os.makedirs(os.path.join(cdir,cid),exist_ok=True)
     open(os.path.join(cdir,cid,'index.html'),'w',encoding='utf-8').write(page)
     urls.append(url)
@@ -185,7 +246,12 @@ for c in _inv.get('cars',[]):
     if c.get('year'): item["vehicleModelDate"]=str(c['year'])
     if c.get('color'): item["color"]=c['color']
     if isinstance(c.get('km'),(int,float)): item["mileageFromOdometer"]={"@type":"QuantitativeValue","value":c['km'],"unitCode":"KMT"}
-    items.append(item)
+    items.append(item); _seo_links.append((url,seo_t))
+    _ld1=dict(item);_ld1['name']=seo_t;_ld1['description']=desc2[:500]
+    if phs: _ld1['image']=[SITE+'assets/cars/'+x['id']+'.jpg' for x in phs[:8]]
+    ld1['@graph'][0]=_ld1
+    page=page.replace('@@LD@@',json.dumps(ld1,ensure_ascii=False).replace('<','\\u003c'))
+    open(os.path.join(cdir,cid,'index.html'),'w',encoding='utf-8').write(page)
 today=_dt.date.today().isoformat()
 open(os.path.join(repo,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"  <url><loc>{_h.escape(u)}</loc><lastmod>{today}</lastmod></url>\n" for u in urls)+'</urlset>\n')
 open(os.path.join(repo,'robots.txt'),'w').write("User-agent: *\nAllow: /\nSitemap: "+SITE+"sitemap.xml\n")
@@ -199,6 +265,10 @@ ld={"@context":"https://schema.org","@graph":[{"@type":"AutoDealer","name":"أف
 ldjs=json.dumps(ld,ensure_ascii=False).replace('<','\\u003c')
 idx=open(os.path.join(repo,'index.html'),encoding='utf-8').read()
 idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script></head>',1)
+# plain links to every car page, so search engines find them without running the app
+_links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t)}</a></li>' for u,t in _seo_links)
+if _links:
+    idx=idx.replace('</body>','<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_links+'</ul></nav></body>',1)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
 _imgs=[p for c in inv['cars'] for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]

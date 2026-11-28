@@ -564,12 +564,12 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 <template id="shell">
   <div class="admin-bar" id="adminBar" hidden="">
     <div class="wrap">
-      <span>أنت تشاهد المعرض كمدير — التعديلات تظهر للعملاء بعد الحفظ.</span>
+      <span></span>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-accent btn-sm" id="addCar" type="button">+ إضافة سيارة</button>
         <button class="btn btn-line btn-sm" id="manage" type="button">إدارة السيارات</button>
-        <a class="btn btn-line btn-sm" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener">📊 الزوار والإحصائيات</a>
-        <a class="btn btn-line btn-sm" href="https://dash.cloudflare.com/142e69e8411a3cf767d8fdad5ad0b848/web-analytics/overview?siteTag~in=1c2c8dff56f44d52ab08adbf0b58ba73&amp;excludeBots=Yes" target="_blank" rel="noopener" title="انزل لجدول Path: كل عربية مكتوبة /car/كود-العربية/ وضغطات الواتساب /go/wa/">🚗 نقرات العربيات</a>
+        
+        
       </div>
     </div>
   </div>
@@ -1549,7 +1549,7 @@ function buildDoc(){
   return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+RESET+'</style></head><body>'
     +HEAD_TOP+$("page-style").outerHTML+"\n"+document.getElementById("shell").outerHTML+"\n"
     +'<script type="application/json" id="inventory">'+json+'<\/script>\n<div id="app"></div>\n'
-    +document.getElementById("main").outerHTML+'</body></html>';
+    +document.getElementById("main").outerHTML+'<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none"><li><a href="car/sorento-2026-white/">كيا سورينتو Kia Sorento X-Line 2026 للبيع في مصر — أبيض</a></li><li><a href="car/sorento-2026-green/">كيا سورينتو Kia Sorento x line 2026 للبيع في مصر — أخضر زيتي</a></li><li><a href="car/sorento-2026-gray/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — عسلي (بركاني)</a></li><li><a href="car/sorento-white-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/sorento-darkgray-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — رمادي غامق</a></li><li><a href="car/cmwzigs07/">كيا سبورتاج Kia Sportage X line 2025 للبيع في مصر — أبيض</a></li><li><a href="car/cmwzir54k/">كيا كرنفال Kia Carnival Gravity 2025 للبيع في مصر — أسمنتي</a></li><li><a href="car/sportage-white-kr/">كيا سبورتاج Kia Sportage prestige 2026 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmx0eocx0/">هيونداي توسان Hyundai Tucson Premium 2025 للبيع في مصر — أبيض</a></li><li><a href="car/sorento-black-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — أسود</a></li></ul></nav></body></html>';
 }
 function carAssetIds(c){return photoIds(c.photos).concat(photoIds(c.report))}
 function photoIds(list){const out=[];for(const p of list||[]){if(p&&p.id)out.push(p.id);if(p&&p.t)out.push(p.t)}return out}
