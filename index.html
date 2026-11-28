@@ -935,7 +935,7 @@ const VIEWS_API=(/(^|\.)afandinacars\.com$/.test(location.hostname)&&/^https:\/\
 let viewCounts={};
 function viewsOf(c){const n=Number(viewCounts[c.id])||0;return n>=(Number(state.settings.viewsMin)||20)?n:0}
 function viewsNode(c,big){const n=viewsOf(c);if(!n)return null;return h("span",{class:big?"views big":"views",title:"عدد مرات مشاهدة العربية على الموقع"},"👁 "+fmt(n)+" مشاهدة")}
-async function loadViews(){if(!VIEWS_API)return;try{const r=await fetch(VIEWS_API+"/counts",{mode:"cors"});if(r.ok){viewCounts=await r.json()||{};render()}}catch(e){}}
+async function loadViews(){if(!VIEWS_API)return;try{const r=await fetch(VIEWS_API+"/counts",{mode:"cors",cache:"no-store"});if(r.ok){viewCounts=await r.json()||{};render()}}catch(e){}}
 function hitView(id){if(!VIEWS_API)return;const k="afandina-v-"+id,today=new Date().toISOString().slice(0,10);
   try{if(localStorage.getItem(k)===today)return;localStorage.setItem(k,today)}catch(e){}
   viewCounts[id]=(Number(viewCounts[id])||0)+1;
