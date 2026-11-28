@@ -87,6 +87,14 @@ _FONT=re.search(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^
 _fontlink=_FONT.group(0) if _FONT else ''
 if _FONT: s=s.replace(_fontlink,'',1)
 s=s.replace('<img src="assets/hero-bmw.webp" alt=""','<img src="assets/hero-bmw.webp" alt="" fetchpriority="high"',1)
+# the other hero slides appear only after 6s+, so fetch them after the page has finished loading
+for _h in ('kia','hyundai','amg'):
+    s=s.replace(f'<img src="assets/hero-{_h}.webp" alt="" loading="lazy"',f'<img data-src="assets/hero-{_h}.webp" alt=""',1)
+# font CSS no longer blocks the first paint: text shows at once in the system font, then swaps
+if _fontlink:
+    _u=re.search(r'href="([^"]+)"',_fontlink).group(1)
+    _fontlink=(f'<link rel="preload" as="style" href="{_u}"><link rel="stylesheet" href="{_u}" media="print" onload="this.media=\'all\'">'
+               f'<noscript>{_fontlink}</noscript>')
 s=s.replace('const photoUrl=p=>p&&p.id?"/_blob/"+encodeURIComponent(p.id):"";','const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+".jpg":"";')
 s=s.replace('const thumbUrl=p=>p&&(p.t||p.id)?"/_blob/"+encodeURIComponent(p.t||p.id):"";','const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".jpg":"";')
 assert '/_blob/' not in s.split('<script id="main">')[0], 'unmapped blob in markup'
@@ -108,6 +116,7 @@ head=('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
 # --- count WhatsApp taps per car: each tap is recorded by Cloudflare Web Analytics as a visit to
 # /go/wa/<car-id>/<eg|sa>/ (or /go/wa/general/...), then the address goes back to what it was.
 _WA_TRACK=r"""<script>
+addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i){i.src=i.getAttribute("data-src")})},300)});
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="https://wa.me/"]');if(!a)return;
 try{var href=decodeURIComponent(a.getAttribute("href")),m=href.match(/\u0643\u0648\u062f: ([A-Za-z0-9-]+)/),cc=/wa\.me\/966/.test(href)?"sa":"eg";
 var back=location.pathname+location.search+location.hash,st=history.state;
