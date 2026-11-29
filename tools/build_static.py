@@ -77,7 +77,28 @@ def _public_inventory(html):
     inv['orders']=_o
     js=json.dumps(inv,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     return re.sub(pat,lambda mm:mm.group(1)+js+mm.group(3),html,count=1,flags=re.S)
+
+# --- public-copy fixes (safe to run more than once; each warns if its target text changed)
+_FIX=[
+ # opening/closing a car rewrote the address to "/car/<id>/" and "/", dropping ?utm_… / ?source=app (ad attribution lost)
+ ('history.replaceState(null,"","/")}catch(e){}}});','history.replaceState(null,"","/"+location.search)}catch(e){}}});'),
+ ('if(fromHash)history.replaceState(null,"","/");','if(fromHash)history.replaceState(null,"","/"+location.search);'),
+ ('history.pushState({car:c.id},"","/car/"+c.id+"/")}','history.pushState({car:c.id},"","/car/"+c.id+"/"+location.search)}'),
+ # flag emoji show as the letters "EG" / "SA" on Windows (Chrome/Edge), so use words only
+ ('MARKETS={eg:{label:"مصر",flag:"🇪🇬"},sa:{label:"السعودية",flag:"🇸🇦"}}','MARKETS={eg:{label:"مصر",flag:""},sa:{label:"السعودية",flag:""}}'),
+ ('"🇪🇬 🇸🇦 اختار البلد لعرض السعر"','"اختار البلد لعرض السعر"'),
+ ('MARKETS[k].flag+" "+MARKETS[k].label','MARKETS[k].label'),
+ # cars that differ only in colour had identical cards: show the colour next to the trim
+ ('c.trim&&h("div",{class:"trim"},c.trim)','(c.trim||c.color)&&h("div",{class:"trim"},[c.trim,c.color].filter(Boolean).join(" · "))'),
+]
+def _public_fixes(html):
+    for a,b in _FIX:
+        if b in html: continue
+        if a in html: html=html.replace(a,b)
+        else: print("WARN: fix target not found:",a[:60],file=sys.stderr)
+    return html
 s=_public_inventory(s)
+s=_public_fixes(s)
 s=s.replace('<span>أنت تشاهد المعرض كمدير — التعديلات تظهر للعملاء بعد الحفظ.</span>','<span></span>',1)
 s=re.sub(r'<a class="btn btn-line btn-sm" href="https://dash\.cloudflare\.com/[^"]*"[^>]*>.*?</a>','',s,flags=re.S)
 KNOWN={"f12fd7cb2e7041627339683dc8e6eb93":"assets/logo.png","c609bd84c88433314a1323d4fdd3fff5":"assets/logo-t.webp","cdb8170f55023d47599e147bc23f4ff5":"assets/hero-bmw.webp",
@@ -119,11 +140,19 @@ head=('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
 # /go/wa/<car-id>/<eg|sa>/ (or /go/wa/general/...), then the address goes back to what it was.
 _WA_TRACK=r"""<script>
 addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i){i.src=i.getAttribute("data-src")})},300)});
+(function(){var pending=null;
+function restore(){if(!pending)return;var p=pending;pending=null;
+ /* step back over the /go/wa/ entry instead of replacing it, so Back is not left with a duplicate entry */
+ if(location.pathname.indexOf("/go/wa/")===0){try{history.back()}catch(_){history.replaceState(p.st,"",p.back)}}}
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="https://wa.me/"]');if(!a)return;
-try{var href=decodeURIComponent(a.getAttribute("href")),m=href.match(/\u0643\u0648\u062f: ([A-Za-z0-9-]+)/),cc=/wa\.me\/966/.test(href)?"sa":"eg";
-var back=location.pathname+location.search+location.hash,st=history.state;
-history.pushState(st,"","/go/wa/"+(m?m[1]:"general")+"/"+cc+"/");
-setTimeout(function(){if(location.pathname.indexOf("/go/wa/")===0)history.replaceState(st,"",back)},1500)}catch(_){}},true);
+try{var href=decodeURIComponent(a.getAttribute("href")),m=href.match(/كود: ([A-Za-z0-9-]+)/),cc=/wa\.me\/966/.test(href)?"sa":"eg";
+pending={back:location.pathname+location.search+location.hash,st:history.state};
+history.pushState(history.state,"","/go/wa/"+(m?m[1]:"general")+"/"+cc+"/");
+setTimeout(restore,1500)}catch(_){}},true);
+/* timers are frozen while the customer is in WhatsApp: restore as soon as the page is visible again */
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")restore()});
+window.addEventListener("pageshow",function(){if(location.pathname.indexOf("/go/wa/")===0)history.replaceState(null,"","/")});
+})();
 </script>"""
 # --- Meta Pixel (only when the owner saved a Pixel ID in the admin): PageView, ViewContent per car, Contact per WhatsApp tap
 _px=''
@@ -144,6 +173,10 @@ out=head+s+_WA_TRACK+'</body></html>'
 os.makedirs(os.path.join(repo,'assets','cars'),exist_ok=True)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(out)
 open(os.path.join(repo,'.nojekyll'),'w').write('')
+# GitHub Pages serves /404.html for unknown paths, e.g. a reload while the address is still /go/wa/<car>/…
+open(os.path.join(repo,'404.html'),'w',encoding='utf-8').write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>أفندينا موتورز</title>'
+  r'<script>var m=location.pathname.match(/^\/go\/wa\/([A-Za-z0-9-]+)\//);location.replace("/"+(m&&m[1]!=="general"?"#car-"+m[1]:""))</script></head>'
+  '<body><p><a href="/">الصفحة دي مش موجودة — ارجع لمعرض أفندينا موتورز</a></p></body></html>')
 # ---- per-car share pages, sitemap, structured data ----
 import html as _h, shutil as _sh, datetime as _dt
 SITE="https://afandinacars.com/"
