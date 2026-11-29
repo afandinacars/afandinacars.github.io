@@ -86,10 +86,7 @@ _FIX=[
  ('history.pushState({car:c.id},"","/car/"+c.id+"/")}','history.pushState({car:c.id},"","/car/"+c.id+"/"+location.search)}'),
  # flag emoji show as the letters "EG" / "SA" on Windows (Chrome/Edge), so use words only
  ('MARKETS={eg:{label:"مصر",flag:"🇪🇬"},sa:{label:"السعودية",flag:"🇸🇦"}}','MARKETS={eg:{label:"مصر",flag:""},sa:{label:"السعودية",flag:""}}'),
- ('"🇪🇬 🇸🇦 اختار البلد لعرض السعر"','"اختار البلد لعرض السعر"'),
  ('MARKETS[k].flag+" "+MARKETS[k].label','MARKETS[k].label'),
- # cars that differ only in colour had identical cards: show the colour next to the trim
- ('c.trim&&h("div",{class:"trim"},c.trim)','(c.trim||c.color)&&h("div",{class:"trim"},[c.trim,c.color].filter(Boolean).join(" · "))'),
 ]
 def _public_fixes(html):
     for a,b in _FIX:

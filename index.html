@@ -35,7 +35,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hero-slides img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;opacity:0}
 .hero-slides img:first-child{opacity:1}
 .hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(270deg,rgba(0,26,38,.92) 0%,rgba(0,26,38,.72) 38%,rgba(0,26,38,.18) 75%,rgba(0,26,38,.05) 100%),linear-gradient(0deg,rgba(0,26,38,.85) 0%,rgba(0,26,38,0) 45%),linear-gradient(180deg,rgba(0,26,38,.55) 0%,rgba(0,26,38,0) 22%)}
-@media (max-width:760px){.hero{min-height:0}.hero::after{background:linear-gradient(0deg,rgba(0,26,38,.95) 0%,rgba(0,26,38,.78) 55%,rgba(0,26,38,.35) 100%)}.hero .hero-grid{padding-top:9rem}}
+@media (max-width:760px){.hero{min-height:0}.hero::after{background:linear-gradient(0deg,rgba(0,26,38,.95) 0%,rgba(0,26,38,.78) 55%,rgba(0,26,38,.35) 100%)}.hero .hero-grid{padding-top:2.5rem}}
 @media (prefers-reduced-motion:no-preference){
   .hero-slides img{animation:slide 24s infinite;}
   .hero-slides img:nth-child(2){animation-delay:6s}
@@ -156,8 +156,14 @@ body:has(#cmpBar:not([hidden])) .fab{bottom:calc(86px + env(safe-area-inset-bott
 .card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
 .card h3{font-size:1.05rem;font-weight:700}
 .trim{color:var(--muted);font-size:.88rem;margin-top:-4px}
-.specs{display:flex;flex-wrap:wrap;gap:6px}
-.specs span{background:var(--chip);border-radius:6px;padding:.1rem .5rem;font-size:.8rem}
+.card h3 .en{display:block;font-family:var(--f-body);font-weight:500;font-size:.8rem;color:var(--muted);line-height:1.3}
+.specs span.zero{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);font-weight:700}
+.mk-row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.mk-row .mk-switch{font-size:.95rem}
+.mk-row small{color:var(--ink);font-weight:600}
+.specs{display:flex;flex-wrap:wrap;gap:5px}
+.specs span{background:var(--chip);border-radius:6px;padding:.1rem .4rem;font-size:.78rem;white-space:nowrap}
+.specs span span{padding:0;background:none}
 .where{font-size:.84rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .where svg{width:14px;height:14px;flex:none}
 .price{font-family:var(--f-display);font-weight:700;font-size:1.1rem;margin-top:auto;padding-top:4px}
@@ -968,6 +974,13 @@ ICON.hatch=ICON.sedan;ICON.pickup=ICON.suv;
 
 const fmt=n=>Number(n).toLocaleString("en-US");
 const title=c=>[c.brand,c.model].filter(Boolean).join(" ");
+const AR_MODEL={sorento:"سورينتو",sportage:"سبورتاج",carnival:"كرنفال",telluride:"تيلورايد",seltos:"سيلتوس",niro:"نيرو",morning:"مورنينج",ray:"راي",tucson:"توسان","santa fe":"سانتافي",santafe:"سانتافي",sonata:"سوناتا",elantra:"إلنترا",avante:"أفانتي",grandeur:"جراندير",azera:"أزيرا",palisade:"باليسيد",staria:"ستاريا",kona:"كونا",casper:"كاسبر",venue:"فينيو",torres:"توريس"};
+const brandAr=b=>{const x=BRAND_GROUPS.flatMap(g=>g[1]).find(y=>y[0]===b);return x?x[1].replace(/\s*\(.*\)$/,""):b};
+const arTitle=c=>[brandAr(c.brand),AR_MODEL[String(c.model||"").toLowerCase().trim()]||c.model].filter(Boolean).join(" ");
+const TRIMS={"x line":"X-Line","x-line":"X-Line","xline":"X-Line","gt line":"GT-Line","gt-line":"GT-Line"};
+const trimOf=c=>{const t=String(c.trim||"").replace(/\s+/g," ").trim();if(!t)return "";return TRIMS[t.toLowerCase()]||t.replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase())};
+const kmNode=c=>Number(c.km)===0?h("span",{class:"zero"},"زيرو"):h("span",null,h("span",{class:"num"},fmt(c.km))," كم");
+const ccShort=cc=>(Math.round(Number(cc)/100)/10).toFixed(1)+"L";
 const PAGE=24;let shown=PAGE;
 const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+".jpg":"";
 const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".jpg":"";
@@ -995,7 +1008,7 @@ function priceNode(c){
 }
 function photoPrice(c){
   const e=effPrice(c);
-  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد لعرض السعر");
+  if(e.pick)return null;
   if(e.price==null||e.price==="")return h("div",{class:"ph-price ask"},"السعر عند التواصل");
   return h("div",{class:"ph-price"},isDual(c)?h("span",{class:"mk-flag",title:"السعر لـ"+MARKETS[market].label},MARKETS[market].flag):null,h("span",{class:"num"},fmt(e.price)),h("small",null,(CUR[e.currency]||e.currency||"")+(e.note?" · "+e.note:"")));
 }
@@ -1082,8 +1095,8 @@ function renderCmpBar(){
 }
 function openCompare(){
   const cars=[...cmp].map(id=>state.cars.find(c=>c.id===id)).filter(Boolean);if(cars.length<2)return;
-  const rows=[["السعر",c=>{const e=effPrice(c);return e.pick?"اختار البلد":e.price==null||e.price===""?"عند التواصل":fmt(e.price)+" "+(CUR[e.currency]||e.currency||"")}],["الموديل",c=>c.year],["الفئة",c=>c.trim],["الممشى",c=>c.km!=null&&c.km!==""?fmt(c.km)+" كم":""],["المحرك",c=>c.cc?fmt(c.cc)+" cc":""],["القوة",c=>c.hp?c.hp+" حصان":""],["الوقود",c=>FUEL[c.fuel]],["ناقل الحركة",c=>c.trans],["الدفع",c=>DRIVE[c.drive]],["المقاعد",c=>c.seats],["اللون",c=>c.color],["الفرش",c=>c.interior],["الفحص",c=>c.inspection],["المكان",c=>(BRANCHES[c.branch]||{}).short],["الحالة",c=>STATUS[c.status]]];
-  const head=h("tr",null,h("th",null,""),cars.map(c=>h("th",{scope:"col"},(c.photos||[])[0]?h("img",{src:thumbUrl(c.photos[0]),alt:""}):null,h("b",null,title(c)))));
+  const rows=[["السعر",c=>{const e=effPrice(c);return e.pick?"اختار البلد":e.price==null||e.price===""?"عند التواصل":fmt(e.price)+" "+(CUR[e.currency]||e.currency||"")}],["الموديل",c=>c.year],["الفئة",c=>trimOf(c)],["الممشى",c=>c.km!=null&&c.km!==""?(Number(c.km)===0?"زيرو":fmt(c.km)+" كم"):""],["المحرك",c=>c.cc?fmt(c.cc)+" cc":""],["القوة",c=>c.hp?c.hp+" حصان":""],["الوقود",c=>FUEL[c.fuel]],["ناقل الحركة",c=>c.trans],["الدفع",c=>DRIVE[c.drive]],["المقاعد",c=>c.seats],["اللون",c=>c.color],["الفرش",c=>c.interior],["الفحص",c=>c.inspection],["المكان",c=>(BRANCHES[c.branch]||{}).short],["الحالة",c=>STATUS[c.status]]];
+  const head=h("tr",null,h("th",null,""),cars.map(c=>h("th",{scope:"col"},(c.photos||[])[0]?h("img",{src:thumbUrl(c.photos[0]),alt:""}):null,h("b",null,arTitle(c)))));
   const body=rows.map(([label,f])=>{const vals=cars.map(c=>{const v=f(c);return v==null||v===""?"—":String(v)});const diff=new Set(vals).size>1;return h("tr",{class:diff?"diff":null},h("th",{scope:"row"},label),vals.map(v=>h("td",null,v)))});
   const actions=h("tr",null,h("th",null,""),cars.map(c=>h("td",null,c.status!=="sold"?waBtns(c,"btn-sm")[0]:"")));
   $("cmpBody").replaceChildren(h("p",{style:"margin:0 0 10px;color:var(--muted);font-size:.85rem"},"الصفوف المظللة فيها اختلاف بين العربيات."),h("table",{class:"cmp-table"},h("thead",null,head),h("tbody",null,body,actions)));
@@ -1118,15 +1131,15 @@ function filtered(){
 }
 
 function card(c){
-  const specs=[c.year&&h("span",{class:"num"},c.year),c.km!=null&&c.km!==""&&h("span",null,h("span",{class:"num"},fmt(c.km))," كم"),c.fuel&&h("span",null,FUEL[c.fuel]),c.drive&&h("span",null,DRIVE[c.drive]),c.cc&&h("span",{class:"num"},fmt(c.cc)+" cc")];
+  const specs=[c.year&&h("span",{class:"num"},c.year),c.km!=null&&c.km!==""&&kmNode(c),c.fuel&&h("span",null,FUEL[c.fuel]),c.cc&&h("span",{class:"num",title:fmt(c.cc)+" cc"},ccShort(c.cc))];
   const second=(c.photos||[])[1];
   const art=h("article",{class:"card"},
     h("button",{class:"ph-link",type:"button","aria-label":"تفاصيل "+title(c),onclick:()=>openCar(c.id)},
       h("div",{class:"ph"},cover(c),h("div",{class:"badges"},statusBadge(c),isNew(c)&&c.status!=="sold"&&h("span",{class:"badge nw"},"✦ وصل حديثاً"),c.sample&&h("span",{class:"badge ex"},"مثال")),photoPrice(c))),
     h("div",{class:"card-tools"},favBtn(c),cmpBtn(c)),
     h("div",{class:"card-body"},
-      h("h3",null,title(c)),
-      (c.trim||c.color)&&h("div",{class:"trim"},[c.trim,c.color].filter(Boolean).join(" · ")),
+      h("h3",null,arTitle(c),arTitle(c)!==title(c)?h("span",{class:"en"},title(c)):null),
+      (c.trim||c.color)&&h("div",{class:"trim"},[trimOf(c),c.color].filter(Boolean).join(" · ")),
       h("div",{class:"specs"},specs),
       h("div",{class:"where"},svg(ICON.pin),(BRANCHES[c.branch]||{}).name||""),
       viewsNode(c),
@@ -1269,7 +1282,7 @@ function renderRecent(){
   $("recent").hidden=!list.length;
   $("recentRow").replaceChildren(...list.map(c=>{const p=(c.photos||[])[0];const e=effPrice(c);
     return h("button",{class:"mini",type:"button",onclick:()=>openCar(c.id)},p?h("img",{src:thumbUrl(p),alt:"",loading:"lazy"}):h("span",{class:"sil-box"}),
-      h("div",null,h("b",null,title(c)+(c.year?" "+c.year:"")),h("span",null,c.status==="sold"?"مباعة":(e.pick?"اختار البلد للسعر":e.price!=null&&e.price!==""?fmt(e.price)+" "+(CUR[e.currency]||e.currency||""):"السعر عند التواصل"))))}));
+      h("div",null,h("b",null,arTitle(c)+(c.year?" "+c.year:"")),h("span",null,c.status==="sold"?"مباعة":(e.pick?"اختار البلد للسعر":e.price!=null&&e.price!==""?fmt(e.price)+" "+(CUR[e.currency]||e.currency||""):"السعر عند التواصل"))))}));
 }
 $("recentClear").addEventListener("click",()=>{recent=[];try{localStorage.removeItem("afandina-recent")}catch(e){}renderRecent()});
 /* 2) swipe gallery + full-screen viewer */
@@ -1333,7 +1346,7 @@ let curCar=null;
 function openCar(id,fromHash){
   const c=state.cars.find(x=>x.id===id);if(!c)return;
   curCar=c.id;pushRecent(c.id);hitView(c.id);
-  $("dTitle").textContent=title(c)+(c.year?" "+c.year:"");
+  $("dTitle").textContent=arTitle(c)+(c.year?" "+c.year:"");
   const photos=c.photos||[];const full=photos.map(photoUrl);
   let gi=0;
   const track=h("div",{class:"g-track"});
@@ -1349,7 +1362,7 @@ function openCar(id,fromHash){
     main=h("div",{class:"main"},track,photos.length>1?count:null,fs,...navBtns(track,photos.length,()=>gi));
     if(photos.length>1)thumbs.append(...photos.map((p,i)=>{const b=h("button",{type:"button","aria-current":i===0?"true":"false","aria-label":"صورة "+(i+1)},h("img",{src:thumbUrl(p),alt:"",loading:"lazy"}));b.addEventListener("click",()=>goSlide(track,i,true));return b}));
   }else main=h("div",{class:"main",style:"display:grid"},cover(c));
-  const rows=[["الفئة",c.trim],["الموديل",c.year&&h("span",{class:"num"},c.year)],["الممشى",c.km!=null&&c.km!==""&&h("span",null,h("span",{class:"num"},fmt(c.km))," كم")],
+  const rows=[["الفئة",trimOf(c)],["الموديل",c.year&&h("span",{class:"num"},c.year)],["الممشى",c.km!=null&&c.km!==""&&kmNode(c)],
     ["المحرك",c.cc&&h("span",{class:"num"},fmt(c.cc)+" cc")],["القوة",c.hp&&h("span",null,h("span",{class:"num"},c.hp)," حصان")],["الوقود",FUEL[c.fuel]],
     ["ناقل الحركة",c.trans],["الدفع",DRIVE[c.drive]],["المقاعد",c.seats],["النوع",BODY[c.body]],["اللون",c.color],["الفرش",c.interior],["الفحص",c.inspection],["المكان",(BRANCHES[c.branch]||{}).name]]
     .filter(r=>r[1]!=null&&r[1]!==""&&r[1]!==false);
