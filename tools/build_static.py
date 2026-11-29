@@ -151,7 +151,7 @@ history.pushState(history.state,"","/go/wa/"+(m?m[1]:"general")+"/"+cc+"/");
 setTimeout(restore,1500)}catch(_){}},true);
 /* timers are frozen while the customer is in WhatsApp: restore as soon as the page is visible again */
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")restore()});
-window.addEventListener("pageshow",function(){if(location.pathname.indexOf("/go/wa/")===0)history.replaceState(null,"","/")});
+window.addEventListener("pageshow",function(){if(location.pathname.indexOf("/go/wa/")===0){if(pending)restore();else history.replaceState(null,"","/"+location.search)}});
 })();
 </script>"""
 # --- Meta Pixel (only when the owner saved a Pixel ID in the admin): PageView, ViewContent per car, Contact per WhatsApp tap
