@@ -1026,7 +1026,7 @@ function priceNode(c){
 }
 function photoPrice(c){
   const e=effPrice(c);
-  if(e.pick)return null;
+  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد فوق عشان يظهر السعر");
   if(e.price==null||e.price==="")return h("div",{class:"ph-price ask"},"السعر عند التواصل");
   return h("div",{class:"ph-price"},isDual(c)?h("span",{class:"mk-flag",title:"السعر لـ"+MARKETS[market].label},MARKETS[market].flag):null,h("span",{class:"num"},fmt(e.price)),h("small",null,(CUR[e.currency]||e.currency||"")+(e.note?" · "+e.note:"")));
 }
@@ -1056,7 +1056,7 @@ const isNew=c=>{if(!c.addedAt)return false;const d=new Date(c.addedAt+"T00:00:00
 function statusBadge(c){const cls={available:"av",reserved:"rs",sold:"sd"}[c.status]||"av";return h("span",{class:"badge "+cls},STATUS[c.status]||"متاحة")}
 function cover(c){
   const p=(c.photos||[])[0];
-  if(p)return h("img",{src:thumbUrl(p),alt:title(c),loading:"lazy"});
+  if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p)+" 1200w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});
   return svg(ICON[c.body]||ICON.suv,"sil");
 }
 
@@ -1176,7 +1176,7 @@ function render(){
   const all=filtered(),list=all.slice(0,shown);
   const grid=$("grid");
   grid.replaceChildren(...(list.length?list.map(card):[h("div",{class:"empty"},favView?"لسه مضفتش عربيات للمفضلة. دوس على ♡ فوق صورة أي عربية.":state.cars.length?($("fBrand").value?"مفيش "+$("fBrand").value+" معروضة دلوقتي، بس نقدر نجيبهالك من كوريا. ابعتلنا المواصفات على واتساب.":"مفيش عربيات بالمواصفات دي حالياً. اطلبها من فورم «اطلب عربيتك» تحت، وإحنا نجيبهالك من كوريا."):"لسه مفيش عربيات معروضة. تابعنا أو كلمنا على واتساب.")]));
-  $("count").textContent=(favView?"المفضلة: ":"")+all.length+" سيارة معروضة";
+  $("count").textContent=(favView?"المفضلة: ":"")+all.length+" سيارة معروضة"+((r=>r?" — منها "+r+" محجوزة":"")(all.filter(c=>c.status==="reserved").length));
   renderChips();renderCmpBar();renderQuick();renderRecent();renderMarket();
   const more=$("moreWrap");more.hidden=all.length<=shown;
   $("moreBtn").textContent="عرض المزيد ("+(all.length-shown)+" سيارة)";
@@ -2021,5 +2021,16 @@ setTimeout(restore,1500)}catch(_){}},true);
 /* timers are frozen while the customer is in WhatsApp: restore as soon as the page is visible again */
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")restore()});
 window.addEventListener("pageshow",function(){if(location.pathname.indexOf("/go/wa/")===0){if(pending)restore();else history.replaceState(null,"","/"+location.search)}});
+})();
+</script><style>
+@media (pointer:coarse){.tn-links a,.top-links .btn,.mk-switch button,.qchip{min-height:44px;display:inline-flex;align-items:center}}
+.fab{transition:transform .25s ease,opacity .25s ease}
+.fab.fab-away{transform:translateY(140%);opacity:0;pointer-events:none}
+</style><script>
+(function(){var fab=document.getElementById("fab"),menu=document.getElementById("fabMenu"),y=scrollY;
+if(fab)addEventListener("scroll",function(){var n=scrollY;if(innerWidth>760||(menu&&!menu.hidden)){fab.classList.remove("fab-away");y=n;return}
+if(n>y+8&&n>400)fab.classList.add("fab-away");else if(n<y-8||n<400)fab.classList.remove("fab-away");y=n},{passive:true});
+var d=document.getElementById("detail"),t=document.getElementById("dTitle"),base=document.title;
+if(d&&t&&window.MutationObserver)new MutationObserver(function(){document.title=d.open&&t.textContent.trim()?t.textContent.trim()+" | أفندينا موتورز":base}).observe(d,{attributes:true,attributeFilter:["open"]});
 })();
 </script></body></html>

@@ -89,6 +89,15 @@ _FIX=[
  # flag emoji show as the letters "EG" / "SA" on Windows (Chrome/Edge), so use words only
  ('MARKETS={eg:{label:"مصر",flag:"🇪🇬"},sa:{label:"السعودية",flag:"🇸🇦"}}','MARKETS={eg:{label:"مصر",flag:""},sa:{label:"السعودية",flag:""}}'),
  ('MARKETS[k].flag+" "+MARKETS[k].label','MARKETS[k].label'),
+ # card photos were the small thumbnail (≤480px) stretched across a phone screen: let phones pick the full photo
+ ('if(p)return h("img",{src:thumbUrl(p),alt:title(c),loading:"lazy"});',
+  'if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p)+" 1200w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});'),
+ # Korea cars showed no price at all on the card until a country was picked: say so on the photo
+ ('const e=effPrice(c);\n  if(e.pick)return null;',
+  'const e=effPrice(c);\n  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد فوق عشان يظهر السعر");'),
+ # "14 سيارة معروضة" next to "13 متاحة": mention the reserved ones
+ ('all.length+" سيارة معروضة";',
+  'all.length+" سيارة معروضة"+((r=>r?" — منها "+r+" محجوزة":"")(all.filter(c=>c.status==="reserved").length));'),
 ]
 def _public_fixes(html):
     for a,b in _FIX:
@@ -178,7 +187,20 @@ if 10<=len(_pid)<=20:
          "var w=p.match(/^\\/go\\/wa\\/([A-Za-z0-9-]+)\\/(eg|sa)\\//);if(w)fbq('track','Contact',{content_name:w[1],country:w[2]})}catch(_){}return r}})();</script>"
          '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id='+_pid+'&ev=PageView&noscript=1"></noscript>')
     head=head.replace('</head>',_px+'</head>',1)
-out=head+s+_WA_TRACK+'</body></html>'
+# --- mobile polish: bigger tap targets, WhatsApp button steps aside while scrolling down, tab title = open car
+_POLISH=r"""<style>
+@media (pointer:coarse){.tn-links a,.top-links .btn,.mk-switch button,.qchip{min-height:44px;display:inline-flex;align-items:center}}
+.fab{transition:transform .25s ease,opacity .25s ease}
+.fab.fab-away{transform:translateY(140%);opacity:0;pointer-events:none}
+</style><script>
+(function(){var fab=document.getElementById("fab"),menu=document.getElementById("fabMenu"),y=scrollY;
+if(fab)addEventListener("scroll",function(){var n=scrollY;if(innerWidth>760||(menu&&!menu.hidden)){fab.classList.remove("fab-away");y=n;return}
+if(n>y+8&&n>400)fab.classList.add("fab-away");else if(n<y-8||n<400)fab.classList.remove("fab-away");y=n},{passive:true});
+var d=document.getElementById("detail"),t=document.getElementById("dTitle"),base=document.title;
+if(d&&t&&window.MutationObserver)new MutationObserver(function(){document.title=d.open&&t.textContent.trim()?t.textContent.trim()+" | أفندينا موتورز":base}).observe(d,{attributes:true,attributeFilter:["open"]});
+})();
+</script>"""
+out=head+s+_WA_TRACK+_POLISH+'</body></html>'
 os.makedirs(os.path.join(repo,'assets','cars'),exist_ok=True)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(out)
 open(os.path.join(repo,'.nojekyll'),'w').write('')
