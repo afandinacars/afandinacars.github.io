@@ -568,6 +568,22 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .or-row .or-top b{flex:1 1 160px}
 .or-row .or-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .or-row select,.or-row input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.35rem .5rem;color:var(--ink);min-width:0}
+/* phones: compact hero so the cars show on the first screen */
+@media (max-width:760px){
+  .hero{padding-top:.75rem;padding-bottom:1.1rem}
+  .hero .hero-grid{padding-top:.9rem;margin-top:0;gap:0}
+  .brand{padding:4px 8px;border-radius:14px}.brand img{height:64px}
+  .top-links{gap:5px}.top-links .btn{padding:.28rem .65rem;font-size:.8rem}.top-links .btn svg{width:14px;height:14px}
+  .hero-eyebrow{font-size:.68rem;margin-bottom:.3rem}
+  .hero h1{font-size:1.35rem;line-height:1.5}
+  .hero-grid>div>p,.hero .route{display:none}
+  .stat{margin-top:.6rem;gap:18px}.stat b{font-size:1.2rem}.stat span{font-size:.75rem}
+  .cta-row{margin-top:.8rem;flex-wrap:nowrap;gap:8px}.cta-row .btn{flex:1 1 0;min-width:0;padding:.6rem .5rem;font-size:.9rem;white-space:normal;text-align:center}
+  .hero-main{box-shadow:none}
+  .finder{padding-block:.9rem .4rem;gap:10px}
+  .cta-row .btn{white-space:nowrap;font-size:.84rem;padding-inline:.4rem}.cta-row .hero-arrow{display:none}
+  .mk-row{padding:6px 8px;justify-content:center}.mk-row small{display:none}
+}
 </style>
 <template id="shell">
   <div class="admin-bar" id="adminBar" hidden="">
