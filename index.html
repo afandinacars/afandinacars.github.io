@@ -90,7 +90,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .filter-toggle{border-radius:14px;padding-inline:1.1rem;display:none}
 .filter-toggle svg{width:18px;height:18px}
 .f-count{background:var(--accent);color:var(--accent-ink);border-radius:999px;min-width:20px;height:20px;font-size:.75rem;display:grid;place-items:center;padding:0 6px}
-.f-panel{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:10px;align-items:end}
+.f-panel{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) auto;gap:10px;align-items:end}
 .f-field{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);min-width:0}
 .f-field select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem;min-width:0;width:100%;color:var(--ink);font-size:.92rem}
 .check{display:flex;align-items:center;gap:6px;font-size:.9rem;color:var(--muted);cursor:pointer;white-space:nowrap;padding-bottom:.6rem}
@@ -99,7 +99,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .chip b{font-weight:400;color:var(--muted)}
 .chip span{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--surface);font-size:.8rem}
 .chip.clear{background:transparent;color:var(--accent);border-color:transparent}
-@media (max-width:1000px){.f-panel{grid-template-columns:repeat(3,minmax(0,1fr))}.check{padding-bottom:0}}
+@media (max-width:1000px){.f-panel{grid-template-columns:repeat(4,minmax(0,1fr))}.check{padding-bottom:0}}
 @media (max-width:640px){
   .filter-toggle{display:inline-flex}
   .f-panel{grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -655,6 +655,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         <label class="f-field">مكان العربية<select id="fBranch"><option value="">كل الأماكن</option></select></label>
         <label class="f-field">الوقود<select id="fFuel"><option value="">الكل</option></select></label>
         <label class="f-field">الموديل من<select id="fYear"><option value="">أي سنة</option></select></label>
+        <label class="f-field">الميزانية<select id="fPrice"><option value="">أي سعر</option></select></label>
         <label class="f-field">الترتيب<select id="fSort">
           <option value="new">الأحدث إضافة</option>
           <option value="year">الموديل: الأحدث</option>
@@ -1066,16 +1067,29 @@ function refreshBrandOptions(){
   const count={};for(const c of state.cars)if(c.brand&&c.status!=="sold")count[c.brand]=(count[c.brand]||0)+1;
   const label=(v,ar)=>v+" — "+ar+(count[v]?" ("+count[v]+")":"");
   sel.replaceChildren(h("option",{value:""},"كل الماركات"));
-  for(const [g,list] of BRAND_GROUPS){const og=h("optgroup",{label:g});for(const [v,ar] of list)og.append(h("option",{value:v},label(v,ar)));sel.append(og)}
-  const extra=[...new Set(state.cars.map(c=>c.brand).filter(b=>b&&!BRAND_SET.has(b)))].sort();
+  for(const [g,list] of BRAND_GROUPS){const has=list.filter(([v])=>count[v]||v===cur);if(!has.length)continue;const og=h("optgroup",{label:g});for(const [v,ar] of has)og.append(h("option",{value:v},label(v,ar)));sel.append(og)}
+  const extra=[...new Set(state.cars.filter(c=>c.status!=="sold").map(c=>c.brand).filter(b=>b&&!BRAND_SET.has(b)))].sort();
   if(extra.length){const og=h("optgroup",{label:"ماركات أخرى"});for(const v of extra)og.append(h("option",{value:v},v+(count[v]?" ("+count[v]+")":"")));sel.append(og)}
   sel.value=cur;if(sel.value!==cur)sel.value="";
 }
-fillSelect($("fBody"),Object.entries(BODY));
-fillSelect($("fBranch"),Object.entries(BRANCHES).map(([k,v])=>[k,v.short]));
-fillSelect($("fFuel"),Object.entries(FUEL));
-for(let y=new Date().getFullYear()+1;y>=2015;y--)$("fYear").append(h("option",{value:y},y+" وأحدث"));
-const FILTER_IDS=["q","fBrand","fBody","fBranch","fFuel","fYear","fSort","fSold"];
+const FILTER_IDS=["q","fBrand","fBody","fBranch","fFuel","fYear","fPrice","fSort","fSold"];
+const BUDGETS={USD:[25000,30000,35000,40000,50000,60000,80000,100000],SAR:[100000,125000,150000,175000,200000,250000,300000,400000],EGP:[1000000,1500000,2000000,2500000,3000000,4000000,5000000]};
+function budgetCur(){if(!market)return null;const pool=state.cars.filter(c=>c.status!=="sold"&&isDual(c));for(const c of pool){const e=priceFor(c,market);if(e&&e.price!=null&&e.price!=="")return e.currency}return null}
+function refreshFacets(){
+  const pool=state.cars.filter(c=>$("fSold").checked||c.status!=="sold");
+  const put=(id,first,entries)=>{const sel=$(id),cur=sel.value;sel.replaceChildren(h("option",{value:""},first),...entries.map(([v,t])=>h("option",{value:v},t)));sel.value=cur;if(sel.value!==cur)sel.value=""};
+  const cnt=f=>{const m={};for(const c of pool){const k=f(c);if(k)m[k]=(m[k]||0)+1}return m};
+  const cb=cnt(c=>c.body),cf=cnt(c=>c.fuel),cl=cnt(c=>c.branch);
+  put("fBody","كل الأنواع",Object.entries(BODY).filter(([k])=>cb[k]||$("fBody").value===k).map(([k,v])=>[k,v+" ("+(cb[k]||0)+")"]));
+  put("fFuel","الكل",Object.entries(FUEL).filter(([k])=>cf[k]||$("fFuel").value===k).map(([k,v])=>[k,v+" ("+(cf[k]||0)+")"]));
+  put("fBranch","كل الأماكن",Object.entries(BRANCHES).filter(([k])=>cl[k]||$("fBranch").value===k).map(([k,v])=>[k,v.short+" ("+(cl[k]||0)+")"]));
+  const years=[...new Set(pool.map(c=>Number(c.year)).filter(Boolean))].sort((a,b)=>b-a);
+  put("fYear","أي سنة",years.map(y=>[String(y),y+" وأحدث"]));
+  const bc=budgetCur(),ps=$("fPrice");
+  if(!bc){ps.replaceChildren(h("option",{value:""},market?"أي سعر":"اختار البلد الأول"));ps.disabled=!market;return}
+  ps.disabled=false;const sym=CUR[bc]||bc;
+  put("fPrice","أي سعر",BUDGETS[bc].map(v=>[bc+":"+v,"حتى "+fmt(v)+" "+sym]));
+}
 for(const id of FILTER_IDS)$(id).addEventListener("input",()=>{shown=PAGE;render()});
 $("fToggle").addEventListener("click",()=>{const o=$("fPanel").classList.toggle("open");$("fToggle").setAttribute("aria-expanded",String(o))});
 /* favorites (kept on this device) */
@@ -1095,14 +1109,14 @@ function renderChips(){
   const add=(label,val,clear)=>list.push(h("button",{class:"chip",type:"button","aria-label":"شيل "+label},h("b",null,label+":"),val,h("span",{"aria-hidden":"true"},"×")));
   const sel=(id,label)=>{const el=$(id);if(el.value){add(label,el.options[el.selectedIndex].text);list[list.length-1].addEventListener("click",()=>{el.value="";shown=PAGE;render()})}};
   if($("q").value.trim()){add("بحث",$("q").value.trim());list[list.length-1].addEventListener("click",()=>{$("q").value="";render()})}
-  sel("fBrand","الماركة");sel("fBody","النوع");sel("fBranch","المكان");sel("fFuel","الوقود");sel("fYear","الموديل");
+  sel("fBrand","الماركة");sel("fBody","النوع");sel("fBranch","المكان");sel("fFuel","الوقود");sel("fYear","الموديل");sel("fPrice","الميزانية");
   if($("fSold").checked){add("يشمل","المباع");list[list.length-1].addEventListener("click",()=>{$("fSold").checked=false;render()})}
   if(favView){add("عرض","المفضلة");list[list.length-1].addEventListener("click",()=>{favView=false;render()})}
   const active=list.length;
   if(active>1){const c=h("button",{class:"chip clear",type:"button"},"مسح الكل");c.addEventListener("click",()=>{qf.clear();for(const id of FILTER_IDS){const el=$(id);if(el.type==="checkbox")el.checked=false;else if(id!=="fSort")el.value=""}favView=false;shown=PAGE;render()});list.push(c)}
   if(favs.size&&!favView){const f=h("button",{class:"chip",type:"button"},svg(ICON_HEART),"المفضلة ("+favs.size+")");f.querySelector("svg").setAttribute("style","width:14px;height:14px;color:#E0342C;--ff:1");f.addEventListener("click",()=>{favView=true;shown=PAGE;render()});list.push(f)}
   box.replaceChildren(...list);
-  const n=["fBrand","fBody","fBranch","fFuel","fYear"].filter(id=>$(id).value).length+($("fSold").checked?1:0);
+  const n=["fBrand","fBody","fBranch","fFuel","fYear","fPrice"].filter(id=>$(id).value).length+($("fSold").checked?1:0);
   $("fCount").hidden=!n;$("fCount").textContent=n;
 }
 function renderCmpBar(){
@@ -1129,7 +1143,7 @@ function hayOf(c){
   return norm([c.brand,c.model,c.trim,c.year,c.color,c.interior,c.id,FUEL[c.fuel],BODY[c.body],DRIVE[c.drive],(BRANCHES[c.branch]||{}).name,ar&&ar[1],extra.join(" "),c.status&&STATUS[c.status]].join(" "));
 }
 function filtered(){
-  const q=norm($("q").value),br=$("fBrand").value,bd=$("fBody").value,loc=$("fBranch").value,sold=$("fSold").checked,fu=$("fFuel").value,yr=Number($("fYear").value)||0,favOnly=favView;
+  const q=norm($("q").value),br=$("fBrand").value,bd=$("fBody").value,loc=$("fBranch").value,sold=$("fSold").checked,fu=$("fFuel").value,yr=Number($("fYear").value)||0,favOnly=favView,pv=$("fPrice").value,pr=pv?[pv.split(":")[0],Number(pv.split(":")[1])]:null;
   let list=state.cars.filter(c=>{
     if(!sold&&c.status==="sold")return false;
     if(br&&c.brand!==br)return false;
@@ -1137,6 +1151,7 @@ function filtered(){
     if(loc&&c.branch!==loc)return false;
     if(fu&&c.fuel!==fu)return false;
     if(yr&&!((c.year||0)>=yr))return false;
+    if(pr){const e=effPrice(c);if(e.pick||e.price==null||e.price===""||e.currency!==pr[0]||Number(e.price)>pr[1])return false}
     if(favOnly&&!favs.has(c.id))return false;
     if(qf.size&&!quickPass(c))return false;
     if(q){const hay=hayOf(c);if(!q.split(/\s+/).filter(Boolean).every(w=>hay.includes(w)))return false}
@@ -1172,6 +1187,7 @@ function card(c){
 }
 
 function render(){
+  refreshBrandOptions();refreshFacets();
   const all=filtered(),list=all.slice(0,shown);
   const grid=$("grid");
   grid.replaceChildren(...(list.length?list.map(card):[h("div",{class:"empty"},favView?"لسه مضفتش عربيات للمفضلة. دوس على ♡ فوق صورة أي عربية.":state.cars.length?($("fBrand").value?"مفيش "+$("fBrand").value+" معروضة دلوقتي، بس نقدر نجيبهالك من كوريا. ابعتلنا المواصفات على واتساب.":"مفيش عربيات بالمواصفات دي حالياً. اطلبها من فورم «اطلب عربيتك» تحت، وإحنا نجيبهالك من كوريا."):"لسه مفيش عربيات معروضة. تابعنا أو كلمنا على واتساب.")]));
@@ -1336,17 +1352,25 @@ const QUICK=[
   {k:"sa",label:"في السعودية",test:c=>String(c.branch||"").startsWith("sa")},
   {k:"kr",label:"في كوريا",test:c=>c.branch==="kr"},
   {k:"new",label:"✦ وصل حديثاً",test:c=>isNew(c)},
+  {k:"zero",label:"زيرو",test:c=>c.km!=null&&c.km!==""&&Number(c.km)===0},
+  {k:"used",label:"مستعمل",test:c=>Number(c.km)>0},
   {k:"sedan",label:"سيدان",test:c=>c.body==="sedan"},
   {k:"van",label:"عائلية",test:c=>c.body==="van"},
   {k:"ev",label:"كهرباء",test:c=>c.fuel==="ev"},
   {k:"diesel",label:"ديزل",test:c=>c.fuel==="diesel"}];
-const QGROUP={eg:"place",sa:"place",kr:"place",new:"new",suv:"body",sedan:"body",van:"body",hybrid:"fuel",ev:"fuel",diesel:"fuel"};
+const QGROUP={eg:"place",sa:"place",kr:"place",new:"new",zero:"cond",used:"cond",suv:"body",sedan:"body",van:"body",hybrid:"fuel",ev:"fuel",diesel:"fuel"};
 const qf=new Set();
-function quickPass(c){const groups={};for(const k of qf)(groups[QGROUP[k]]=groups[QGROUP[k]]||[]).push(k);
-  return Object.values(groups).every(ks=>ks.some(k=>QUICK.find(q=>q.k===k).test(c)))}
+const modelKey=c=>String(c.model||"").toLowerCase().replace(/\s+/g," ").trim();
+const qTest=k=>{if(k.startsWith("m:")){const m=k.slice(2);return c=>modelKey(c)===m}const q=QUICK.find(q=>q.k===k);return q?q.test:()=>true};
+const qGroup=k=>k.startsWith("m:")?"model":(QGROUP[k]||k);
+function quickPass(c){const groups={};for(const k of qf)(groups[qGroup(k)]=groups[qGroup(k)]||[]).push(k);
+  return Object.values(groups).every(ks=>ks.some(k=>qTest(k)(c)))}
 function renderQuick(){
   const pool=state.cars.filter(c=>$("fSold").checked||c.status!=="sold");
-  $("quick").replaceChildren(...QUICK.filter(q=>qf.has(q.k)||pool.some(q.test)).map(q=>{const n=pool.filter(q.test).length;
+  const mc={};for(const c of pool){const k=modelKey(c);if(k)mc[k]=(mc[k]||0)+1}
+  const models=Object.keys(mc).length>1?Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([k])=>{const c=pool.find(x=>modelKey(x)===k);return {k:"m:"+k,label:AR_MODEL[k]||c.model,test:qTest("m:"+k)}}):[];
+  const zeroUsed=QUICK.filter(q=>q.k==="zero"||q.k==="used");const showCond=zeroUsed.every(q=>pool.some(q.test));
+  $("quick").replaceChildren(...models.concat(QUICK.filter(q=>(q.k!=="zero"&&q.k!=="used")||showCond)).filter(q=>qf.has(q.k)||pool.some(q.test)).map(q=>{const n=pool.filter(q.test).length;
     const b=h("button",{class:"qchip",type:"button","aria-pressed":String(qf.has(q.k))},q.label,h("small",null,n));
     b.addEventListener("click",()=>{qf.has(q.k)?qf.delete(q.k):qf.add(q.k);shown=PAGE;render()});return b}));
 }
