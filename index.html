@@ -1336,10 +1336,8 @@ const QUICK=[
   {k:"sa",label:"في السعودية",test:c=>String(c.branch||"").startsWith("sa")},
   {k:"kr",label:"في كوريا",test:c=>c.branch==="kr"},
   {k:"new",label:"✦ وصل حديثاً",test:c=>isNew(c)},
-  {k:"suv",label:"SUV",test:c=>c.body==="suv"},
   {k:"sedan",label:"سيدان",test:c=>c.body==="sedan"},
   {k:"van",label:"عائلية",test:c=>c.body==="van"},
-  {k:"hybrid",label:"هايبرد",test:c=>c.fuel==="hybrid"},
   {k:"ev",label:"كهرباء",test:c=>c.fuel==="ev"},
   {k:"diesel",label:"ديزل",test:c=>c.fuel==="diesel"}];
 const QGROUP={eg:"place",sa:"place",kr:"place",new:"new",suv:"body",sedan:"body",van:"body",hybrid:"fuel",ev:"fuel",diesel:"fuel"};
