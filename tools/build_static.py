@@ -33,6 +33,8 @@ def _public_inventory(html):
     pat=r'(<script type="application/json" id="inventory">)(.*?)(</script>)'
     m=re.search(pat,html,re.S); inv=json.loads(m.group(2).replace('\\u003c','<'))
     P=inv.get('pricing') or {}; E=P.get('eg') or {}
+    # drafts (e.g. cars pulled from Encar) stay in the admin copy only
+    inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
     for c in inv.get('cars',[]):
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
         krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
@@ -65,7 +67,7 @@ def _public_inventory(html):
                 if E.get('note'): c['priceNote']=E['note']
         elif mode:
             c['price']=None
-        for k in ('krw','auto'): c.pop(k,None)
+        for k in ('krw','auto','encar','draft'): c.pop(k,None)
     inv['pricing']={}
     # order tracking: publish only a SHA-256 of each order code (never the code or the customer's name)
     import hashlib
@@ -301,5 +303,5 @@ if _links:
     idx=idx.replace('</body>','<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_links+'</ul></nav></body>',1)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
-_imgs=[p for c in inv['cars'] for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
+_imgs=[p for c in inv['cars'] if not c.get('draft') for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
 print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x})))
