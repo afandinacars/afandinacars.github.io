@@ -102,7 +102,17 @@ s=s.replace('<span>أنت تشاهد المعرض كمدير — التعديل�
 s=re.sub(r'<a class="btn btn-line btn-sm" href="https://dash\.cloudflare\.com/[^"]*"[^>]*>.*?</a>','',s,flags=re.S)
 KNOWN={"f12fd7cb2e7041627339683dc8e6eb93":"assets/logo.png","c609bd84c88433314a1323d4fdd3fff5":"assets/logo-t.webp","cdb8170f55023d47599e147bc23f4ff5":"assets/hero-bmw.webp",
 "0e99f9110f08e3ba07e3c220ecff476e":"assets/hero-kia.webp","4da07f430d881867717866663b27b1dd":"assets/hero-hyundai.webp","6dc41e5ecf90127c52759db6d298104d":"assets/hero-amg.webp"}
+# responsive hero photos + smaller logo (admin copy, 2026-11-30)
+KNOWN.update({"223e9b07adc369fdd4c261c7d5303146":"assets/hero-bmw-800.webp","d83652dc4221b36259bb78f8c1507a7f":"assets/hero-bmw.webp",
+"09fbf9c20c4ad26db78924c5ffb222a4":"assets/hero-kia-800.webp","63515273994a48ea8ddfff55b1e2714f":"assets/hero-kia.webp",
+"d8803f8a8315c5f0c3614d00df3774ca":"assets/hero-hyundai-800.webp","134fcdf6af19130b25974a1cccdc2674":"assets/hero-hyundai.webp",
+"4ddbc6793f865b91115a278a5691ceb7":"assets/hero-amg-800.webp","611754baf96947db2a44dfe06a4a7a50":"assets/hero-amg.webp",
+"ca29351a49b8781e109d0012a1269ff0":"assets/logo-t.webp"})
 for k,v in KNOWN.items(): s=s.replace('/_blob/'+k,v)
+# the hero preload is put in <head> below; drop the copy that sits in the page markup
+_HPRE=re.search(r'<link rel="preload" as="image" href="assets/hero-bmw[^"]*"[^>]*>',s)
+_hpre=_HPRE.group(0) if _HPRE else '<link rel="preload" as="image" href="assets/hero-bmw.webp" fetchpriority="high">'
+if _HPRE: s=s.replace(_hpre,'')
 
 # --- speed: load the first hero photo first, open font connections early, move the font CSS into <head>
 _FONT=re.search(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]+">',s)
@@ -130,7 +140,7 @@ head=('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
  '<meta name="google-site-verification" content="xJOs4wAqrjDSPvfuxRlrdN_bTEex_lm_G-FJCN1y9n0"><meta name="google-site-verification" content="nUfveMpW1XCtvaza4jiRvvQbSfW8YXLcH7AOXUxS6VM">'
  '<link rel="icon" href="assets/logo.png">'
  '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
- '<link rel="preload" as="image" href="assets/hero-bmw.webp" fetchpriority="high"><link rel="preload" as="image" href="assets/logo-t.webp">'
+ +_hpre+'<link rel="preload" as="image" href="assets/logo-t.webp">'
  +_fontlink+
  '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.5 system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>'
  '<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}\'></script>'
@@ -138,7 +148,7 @@ head=('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
 # --- count WhatsApp taps per car: each tap is recorded by Cloudflare Web Analytics as a visit to
 # /go/wa/<car-id>/<eg|sa>/ (or /go/wa/general/...), then the address goes back to what it was.
 _WA_TRACK=r"""<script>
-addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i){i.src=i.getAttribute("data-src")})},300)});
+addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i){var ss=i.getAttribute("data-srcset");if(ss)i.srcset=ss;i.src=i.getAttribute("data-src")})},300)});
 (function(){var pending=null;
 function restore(){if(!pending)return;var p=pending;pending=null;
  /* step back over the /go/wa/ entry instead of replacing it, so Back is not left with a duplicate entry */
