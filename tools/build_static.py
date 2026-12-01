@@ -128,6 +128,9 @@ _FONT=re.search(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^
 _fontlink=_FONT.group(0) if _FONT else ''
 if _FONT: s=s.replace(_fontlink,'',1)
 s=s.replace('<img src="assets/hero-bmw.webp" alt=""','<img src="assets/hero-bmw.webp" alt="" fetchpriority="high"',1)
+# the admin copy has its own loader that fetches every hero slide at once; the staggered loader below replaces it
+_ART_HERO='window.addEventListener("load",()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;setTimeout(()=>document.querySelectorAll(".hero-slides img[data-src]").forEach(i=>{i.srcset=i.dataset.srcset;i.src=i.dataset.src}),1500)});'
+if _ART_HERO in s: s=s.replace(_ART_HERO,'',1)
 # the other hero slides appear only after 6s+, so fetch them after the page has finished loading
 for _h in ('kia','hyundai','amg'):
     s=s.replace(f'<img src="assets/hero-{_h}.webp" alt="" loading="lazy"',f'<img data-src="assets/hero-{_h}.webp" alt=""',1)
@@ -157,7 +160,8 @@ head=('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
 # --- count WhatsApp taps per car: each tap is recorded by Cloudflare Web Analytics as a visit to
 # /go/wa/<car-id>/<eg|sa>/ (or /go/wa/general/...), then the address goes back to what it was.
 _WA_TRACK=r"""<script>
-addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i){var ss=i.getAttribute("data-srcset");if(ss)i.srcset=ss;i.src=i.getAttribute("data-src")})},300)});
+/* hero slides: each one is fetched ~2.5s before its turn (slides change every 6s), not all at once */
+addEventListener("load",function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i,n){setTimeout(function(){var ss=i.getAttribute("data-srcset");if(ss)i.srcset=ss;i.src=i.getAttribute("data-src")},Math.max(0,(n+1)*6000-2500-performance.now()))})});
 (function(){var pending=null;
 function restore(){if(!pending)return;var p=pending;pending=null;
  /* step back over the /go/wa/ entry instead of replacing it, so Back is not left with a duplicate entry */
