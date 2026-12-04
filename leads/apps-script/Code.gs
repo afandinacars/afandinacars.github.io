@@ -28,6 +28,7 @@ const SRCS = { fb: 'فيسبوك', ig: 'إنستجرام', tt: 'تيك توك', 
 const EV_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'المصدر', 'src', 'الدولة', 'ملغي'];
 const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي'];
 const TARGET_HEAD = 'تارجت الشهر (عربيات مباعة)';
+const PIN_HEAD = 'رقمه السري (بيشوف مبيعاته بس)';
 const TZ = 'Africa/Cairo';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WINDOW_DAYS = 45; // الأيام اللي بتتبعت للتطبيق في كل تحديث
@@ -56,22 +57,35 @@ function doPost(e) {
     const p = PropertiesService.getScriptProperties();
     const editPin = p.getProperty('EDIT_PIN'), viewPin = p.getProperty('VIEW_PIN');
     const pin = String(b.pin || '');
-    const role = pin && editPin && pin === editPin ? 'edit' : (pin && viewPin && pin === viewPin ? 'view' : null);
-    if (!role) return out_({ ok: false, error: 'pin' });
+    if (!pin) return out_({ ok: false, error: 'pin' });
     if (['list', 'save', 'events'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
-    if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
       const agents = agents_();
+      // edit = الموزّع · view = يشوف كله · agent = سيلز بيشوف أرقامه هو بس
+      let role = editPin && pin === editPin ? 'edit' : (viewPin && pin === viewPin ? 'view' : null), me = null;
+      if (!role) { const a = agents.find(x => x.active && x.pin === pin); if (a) { role = 'agent'; me = a.key; } }
+      if (!role) return out_({ ok: false, error: 'pin' });
+      if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
       if (b.action === 'events') {
         const day = String(b.day || '');
         if (!DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
+        if (me) return out_({ ok: true, events: [], sales: [] });
         return out_({ ok: true, events: dayRows_(events_(), day), sales: dayRows_(sales_(), day) });
       }
       if (b.action === 'save') save_(Array.isArray(b.ops) ? b.ops.slice(0, 100) : [], agents);
-      return out_(Object.assign({ ok: true, role: role, agents: agents }, payload_()));
+      const pub = agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
+      const d = payload_();
+      if (me) {
+        // السيلز بيشوف مبيعاته هو بس: من أول الشهر اللي فات، بالعربية والتصنيف
+        const from = shift_(d.today.slice(0, 8) + '01', -1).slice(0, 8) + '01';
+        const my = [];
+        sales_().forEach(r => { if (r[0] && !isCanceled_(r[10]) && String(r[3]) === me) { const day = dayStr_(r[2]); if (day >= from) my.push(compact_(r, day)); } });
+        return out_({ ok: true, role: role, me: me, agents: pub, today: d.today, mysales: my });
+      }
+      return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, d));
     } finally {
       lock.releaseLock();
     }
@@ -111,14 +125,15 @@ function agentsSheet_() {
   let s = ss.getSheetByName(AG_SHEET);
   if (!s) {
     s = ss.insertSheet(AG_SHEET);
-    s.appendRow(['الكود (بيتملى لوحده)', 'الاسم', 'مخفي؟', TARGET_HEAD]);
-    SEED.forEach(([k, n]) => s.appendRow([k, n, false, '']));
+    s.appendRow(['الكود (بيتملى لوحده)', 'الاسم', 'مخفي؟', TARGET_HEAD, PIN_HEAD]);
+    SEED.forEach(([k, n]) => s.appendRow([k, n, false, '', '']));
     s.getRange(2, 3, 49, 1).insertCheckboxes();
     s.setColumnWidth(1, 160); s.setColumnWidth(2, 200); s.setColumnWidth(4, 190);
   }
   const h4 = String(s.getRange(1, 4).getValue()).trim();
   if (h4 !== TARGET_HEAD) s.getRange(1, 4).setValue(TARGET_HEAD);
-  head_(s, 4);
+  if (String(s.getRange(1, 5).getValue()).trim() !== PIN_HEAD) { s.getRange(1, 5).setValue(PIN_HEAD); s.getRange('E:E').setNumberFormat('@'); s.setColumnWidth(5, 210); }
+  head_(s, 5);
   return s;
 }
 
@@ -159,12 +174,15 @@ function settings_() {
   };
 }
 
-// كل السيلز، وبيدي كود لأي اسم جديد ملوش كود
+// كل السيلز، وبيدي كود ورقم سري (٦ أرقام) لأي اسم جديد ملوش
 function agents_() {
   const s = agentsSheet_();
   const n = s.getLastRow() - 1;
   if (n < 1) return [];
-  const v = s.getRange(2, 1, n, 4).getValues();
+  const v = s.getRange(2, 1, n, 5).getValues();
+  const pp = PropertiesService.getScriptProperties();
+  const taken = new Set([pp.getProperty('EDIT_PIN'), pp.getProperty('VIEW_PIN')].filter(Boolean));
+  const pinOk = x => /^\d{6}$/.test(x);
   const valid = k => /^[a-z0-9]{1,20}$/.test(k);
   const used = new Set(v.map(r => String(r[0]).trim().toLowerCase()).filter(valid));
   const seen = new Set(), out = [];
@@ -181,7 +199,13 @@ function agents_() {
     }
     seen.add(key);
     const hidden = r[2] === true || String(r[2]).toUpperCase() === 'TRUE';
-    out.push({ key: key, name: name, active: !hidden, target: Math.max(0, parseInt(r[3], 10) || 0) });
+    let pin = String(r[4]).trim();
+    if (!pinOk(pin) || taken.has(pin)) {
+      do { pin = String(100000 + Math.floor(Math.random() * 900000)); } while (taken.has(pin));
+      s.getRange(i + 2, 5).setNumberFormat('@').setValue(pin);
+    }
+    taken.add(pin);
+    out.push({ key: key, name: name, active: !hidden, target: Math.max(0, parseInt(r[3], 10) || 0), pin: pin });
   });
   return out;
 }
