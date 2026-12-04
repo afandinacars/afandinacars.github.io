@@ -1,0 +1,27 @@
+/* عملاء أفندينا — نسخة من الأبليكيشن على الموبايل عشان يفتح فوراً حتى من غير نت.
+   بيعرض النسخة المحفوظة على طول، ويجيب الأحدث في الخلفية (بتظهر المرة الجاية). */
+const CACHE = 'afandina-leads-v1';
+const SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'icon.svg', 'icon-192.png'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET') return; // طلبات الشيت (POST) بتروح للنت على طول
+  const own = u.origin === location.origin && u.pathname.startsWith(new URL('./', location).pathname);
+  const font = u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
+  if (!own && !font) return;
+  const key = r.mode === 'navigate' ? new Request(new URL('index.html', location)) : r;
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const hit = await c.match(key, { ignoreSearch: own });
+    const net = fetch(r, r.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
+      if (res && (res.ok || res.type === 'opaque')) c.put(key, res.clone());
+      return res;
+    }).catch(() => hit);
+    if (hit) { e.waitUntil(net); return hit; }
+    return net;
+  }));
+});

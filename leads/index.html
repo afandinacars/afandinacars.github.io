@@ -6,11 +6,14 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1c,#f3f0f1);--mute:light-dark(#6b6670,#a9a3ab);--line:light-dark(#e7e2e4,#2e2a30);--card:light-dark(#faf7f7,#1d1a1e);--red:#c1121f;--red2:light-dark(#9b0e19,#ef4b56);--c1:#c1121f;--c2:light-dark(#4b3a8c,#9a88e6);--c3:light-dark(#0a7c72,#36c2b2);--c4:light-dark(#b87500,#f2b23c);
@@ -602,6 +605,7 @@ tick();renderCards();renderAll();
 if(API_URL.startsWith('PASTE')){$('#login').hidden=true;sys('لسه محتاج تحط لينك Apps Script في config.js.',true)}
 else{pin=ls.get('pin')||'';if(pin){loadCache();pull()}else logout()}
 setInterval(()=>{tick();pull()},20000);
+if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();pull()}});
 }
 </script>
