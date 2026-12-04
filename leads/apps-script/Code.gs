@@ -60,38 +60,50 @@ function doPost(e) {
     if (!pin) return out_({ ok: false, error: 'pin' });
     if (['list', 'save', 'events'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
 
-    const lock = LockService.getScriptLock();
-    lock.waitLock(20000);
-    try {
-      const agents = agents_();
-      // edit = الموزّع · view = يشوف كله · agent = سيلز بيشوف أرقامه هو بس
-      let role = editPin && pin === editPin ? 'edit' : (viewPin && pin === viewPin ? 'view' : null), me = null;
-      if (!role) { const a = agents.find(x => x.active && x.pin === pin); if (a) { role = 'agent'; me = a.key; } }
-      if (!role) return out_({ ok: false, error: 'pin' });
-      if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
-      if (b.action === 'events') {
-        const day = String(b.day || '');
-        if (!DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
-        if (me) return out_({ ok: true, events: [], sales: [] });
-        return out_({ ok: true, events: dayRows_(events_(), day), sales: dayRows_(sales_(), day) });
-      }
-      if (b.action === 'save') save_(Array.isArray(b.ops) ? b.ops.slice(0, 100) : [], agents);
-      const pub = agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
-      const d = payload_();
-      if (me) {
-        // السيلز بيشوف مبيعاته هو بس: من أول الشهر اللي فات، بالعربية والتصنيف
-        const from = shift_(d.today.slice(0, 8) + '01', -1).slice(0, 8) + '01';
-        const my = [];
-        sales_().forEach(r => { if (r[0] && !isCanceled_(r[10]) && String(r[3]) === me) { const day = dayStr_(r[2]); if (day >= from) my.push(compact_(r, day)); } });
-        return out_({ ok: true, role: role, me: me, agents: pub, today: d.today, mysales: my });
-      }
-      return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, d));
-    } finally {
-      lock.releaseLock();
+    // كل الطلبات بتقرا من الكاش (من غير ما تفتح الشيت). الحفظ بيقفل ويكتب ويحدّث الكاش
+    let st = cacheGet_() || build_();
+    // edit = الموزّع · view = يشوف كله · agent = سيلز بيشوف مبيعاته هو بس
+    let role = editPin && pin === editPin ? 'edit' : (viewPin && pin === viewPin ? 'view' : null), me = null;
+    if (!role) { const a = st.agents.find(x => x.active && x.pin === pin); if (a) { role = 'agent'; me = a.key; } }
+    if (!role) return out_({ ok: false, error: 'pin' });
+    if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
+
+    if (b.action === 'events') {
+      const day = String(b.day || '');
+      if (me || !DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
+      return out_({ ok: true, events: dayRows_(events_(), day), sales: dayRows_(sales_(), day) });
     }
+    if (b.action === 'save') {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(20000);
+      try {
+        save_(Array.isArray(b.ops) ? b.ops.slice(0, 100) : [], st.agents);
+        st = build_();
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
+    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me) });
+    return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, st.d));
   } catch (err) {
     return out_({ ok: false, error: 'unavailable', detail: String(err) });
   }
+}
+
+/* كاش على السيرفر: كل اللي الأبليكيشن محتاجه متحسب جاهز، بيتجدد مع كل حفظ أو كل ٣٠ ثانية */
+const CACHE_KEY = 'state_v1', CACHE_SEC = 30;
+function cacheGet_() {
+  try { const c = CacheService.getScriptCache().get(CACHE_KEY); return c ? JSON.parse(c) : null; } catch (e) { return null; }
+}
+function build_() {
+  const agents = agents_(), sales = sales_(), d = payload_(sales);
+  // مبيعات من أول الشهر اللي فات (لشاشة السيلز)
+  const from = shift_(d.today.slice(0, 8) + '01', -1).slice(0, 8) + '01', ms = [];
+  sales.forEach(r => { if (r[0] && !isCanceled_(r[10])) { const day = dayStr_(r[2]); if (day >= from) ms.push(compact_(r, day)); } });
+  const st = { agents: agents, d: d, ms: ms };
+  try { const j = JSON.stringify(st); if (j.length < 95000) CacheService.getScriptCache().put(CACHE_KEY, j, CACHE_SEC); } catch (e) {}
+  return st;
 }
 
 function out_(o) {
@@ -241,9 +253,9 @@ function summarize_(rows, from, recentFrom) {
   return { agg: Object.keys(aggM).map(k => k.split('|').concat([aggM[k]])), recent: recent };
 }
 
-function payload_() {
+function payload_(sales) {
   const t = today_(), from = shift_(t, -WINDOW_DAYS), recentFrom = shift_(t, -2);
-  const L = summarize_(events_(), from, recentFrom), S = summarize_(sales_(), from, recentFrom);
+  const L = summarize_(events_(), from, recentFrom), S = summarize_(sales || sales_(), from, recentFrom);
   const s = absSheet_(), n = s.getLastRow() - 1;
   const absent = (n > 0 ? s.getRange(2, 1, n, 2).getValues() : [])
     .map(r => [dayStr_(r[0]), String(r[1])]).filter(r => r[0] >= shift_(t, -7));
