@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -87,6 +87,12 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
 #saveSt{font-size:13px;color:var(--mute)}#saveSt.ok{color:var(--c3)}
 .turn{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:16px;background:var(--ink);color:var(--bg)}
 .turn[hidden]{display:none}
+.tq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.tq[hidden]{display:none}
+.tq button{min-height:52px;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font-weight:800;font-size:14px;line-height:1.25;cursor:pointer;border-top:5px solid var(--tc);padding:4px;touch-action:manipulation}
+.tq button:active{transform:scale(.96)}
+.tq em{display:block;font-style:normal;font-size:12px;font-weight:600;opacity:.75}
+@media (max-width:420px){.tq{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .turn span{font-size:14px;opacity:.85}.turn strong{font-size:22px;line-height:1.2}.turn small{font-size:14px;opacity:.85;margin-inline-start:auto}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:18px;padding:12px;background:var(--card);position:relative}
@@ -142,7 +148,7 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
     <input type="date" id="dpick" aria-label="يوم تاني">
   </div>
   <div class="sum"><b id="mySum">٠</b><div><strong id="sumDay">عملاء النهارده</strong> · <span id="saveSt">…</span></div><div class="cs" id="catSum"></div></div>
-  <div class="turn" id="turn" hidden><span>الدور على</span><strong id="turnN"></strong><small id="turnA"></small></div>
+  <div class="turn" id="turn" hidden><span>الدور على</span><strong id="turnN"></strong><small id="turnA"></small><div class="tq" id="turnQ" hidden></div></div>
   <div class="cards" id="cards"></div>
   <p class="muted">كل ما عميل يتوزع، دوس + عند السيلز اللي خده في التصنيف بتاعه وهيتسجل على طول. لو غلطت دوس − وهيتلغي آخر عميل اتسجل. لو حد مش موجود النهارده دوس "غايب" عشان الدور يعدّيه. ولما سيلز يبيع عربية دوس "🚗 عربية اتباعت" في الكارت بتاعه.</p>
 </section>
@@ -361,9 +367,17 @@ function renderTurn(){
   $$('.card').forEach(c=>c.classList.remove('next'));$$('.tag[id^=nx_]').forEach(t=>t.hidden=true);
   if(!o.length)return;
   $('#turnN').textContent=o[0].a.name;
+  const q=$('#turnQ');q.hidden=!writable;
+  if(writable&&!q.childElementCount)q.innerHTML=CAT.map(([k,n,v])=>`<button data-tq="${k}" style="--tc:var(${v})"><em>عميل جديد</em>${n}</button>`).join('');
   $('#turnA').textContent=o[1]?'وبعده: '+o[1].a.name:'';
   $(`.card[data-a="${o[0].a.key}"]`)?.classList.add('next');const tg=$('#nx_'+o[0].a.key);if(tg)tg.hidden=false;
 }
+/* دوسة واحدة: العميل يتسجل للي عليه الدور */
+$('#turnQ').addEventListener('click',e=>{const b=e.target.closest('button[data-tq]');if(!b||!canWrite())return;
+  const o=turnOrder();if(!o.length||cur.day!==todayK)return;const a=o[0].a.key,k=b.dataset.tq;
+  send({t:'add',cid:uid(),ts:Date.now(),day:todayK,agent:a,cat:k,src:'',country:''});
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}
+  const nx=turnOrder()[0];toast(`اتسجل لـ ${AGN[a]} · ${CATN[k]}${nx?` — الدور دلوقتي على ${nx.a.name}`:''}`)});
 $('#dpick').value=cur.day;$('#dpick').max=cur.day;
 $$('.pill[data-d]').forEach(b=>b.addEventListener('click',()=>{cur.day=dk(add(parse(todayK),+b.dataset.d));renderEntry()}));
 $('#dpick').addEventListener('change',e=>{if(!e.target.value)return;cur.day=e.target.value>todayK?todayK:e.target.value;renderEntry()});
