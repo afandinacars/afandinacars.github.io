@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -134,6 +134,36 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
 #carIn{width:100%}
 #ctryIn{width:100%}
 </style>
+<style>
+body.agent .hero,body.agent .tabs,body.agent main{display:none}
+#mine{display:none}body.agent #mine{display:block}
+.mh{background:var(--red);color:#fff;padding:18px 0 26px}
+.mh .brand button{background:none;border:0;color:#fff;text-decoration:underline;cursor:pointer;font-size:14px;padding:0}
+.mbig{background:#fff;color:#1b1a1c;border-radius:18px;padding:16px;margin-top:14px}
+.mbig b{font-size:clamp(56px,16vw,84px);line-height:1;color:var(--red);font-weight:800}
+.mbig .of{font-size:22px;font-weight:800;color:#6b6670}
+.mbar{height:12px;border-radius:6px;background:#eee;overflow:hidden;margin:12px 0 8px;position:relative}
+.mbar i{display:block;height:100%;background:var(--red);border-radius:6px}
+.mbar u{position:absolute;top:-3px;bottom:-3px;width:3px;background:#1b1a1c;border-radius:2px}
+.mpace{font-weight:700;font-size:15px}.mpace.ok{color:#0a7a4a}
+.mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.mk div{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 12px}
+.mk span{display:block;font-size:13px;opacity:.95}.mk b{font-size:28px;font-weight:800}
+#mine table{width:100%;border-collapse:collapse}#mine td,#mine th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start}
+</style>
+<div id="mine">
+  <div class="mh"><div class="wrap">
+    <div class="brand"><span id="mName">…</span><small><span id="mDay"></span> · <button id="outMine">خروج</button></small></div>
+    <div class="mbig"><div style="font-weight:700" id="mT">مبيعاتك الشهر ده</div>
+      <div><b id="mN">٠</b> <span class="of" id="mOf"></span></div>
+      <div class="mbar" id="mBar"><i></i><u></u></div><div class="mpace" id="mPace"></div></div>
+    <div class="mk"><div><span>النهارده</span><b id="m0">٠</b></div><div><span>آخر ٧ أيام</span><b id="m7">٠</b></div><div><span id="mPL">الشهر اللي فات</span><b id="mP">٠</b></div></div>
+  </div></div>
+  <div class="wrap" style="padding:20px 0 44px">
+    <div class="box"><h2 style="margin-top:0">التصنيفات الشهر ده</h2><div class="bars" id="mCats"></div></div>
+    <div class="box" style="margin-top:14px"><h2 style="margin-top:0">عربياتك الشهر ده</h2><table id="mList"></table></div>
+  </div>
+</div>
 <main class="wrap">
 <section class="panel" id="p-add">
   <div class="dates">
@@ -257,7 +287,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 /* ---------- state ---------- */
 let AG=[],AGN={};              // AG: [{key,name,active,target}]
-let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};  // آخر حاجة جت من الشيت
+let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[];  // آخر حاجة جت من الشيت
 let pending=[];                // عمليات اتعملت على الموبايل ولسه متأكدتش من الشيت
 let writable=true,pin='',connected=false;
 let todayK=dk(new Date());
@@ -509,7 +539,28 @@ $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replac
 
 /* ---------- render ---------- */
 let rzN=0;addEventListener('resize',()=>{const n=($('#days').clientWidth||innerWidth)<520?7:14;if(n!==rzN){rzN=n;renderBoard()}});
-function renderAll(){renderEntry();renderTop();renderBoard();if(!$('#p-log').hidden)renderLog()}
+function renderMine(){
+  const a=AG[0];if(!a)return;const t=todayK,mon=t.slice(0,7),now=parse(t);
+  const prev=dk(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7),w=dk(add(now,-6));
+  const cnt=f=>mySales.filter(f).length,N=cnt(r=>r.day.startsWith(mon)),tg=a.target;
+  $('#mName').textContent='أهلاً '+a.name;$('#mDay').textContent=fmtDay(t);
+  $('#mT').textContent='🚗 مبيعاتك في '+now.toLocaleDateString('ar-EG',{month:'long'});
+  $('#mN').textContent=ar(N);$('#mOf').textContent=tg?'/ '+ar(tg):'';
+  const dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),d=now.getDate(),exp=tg*d/dim,left=dim-d;
+  $('#mBar').hidden=!tg;$('#mBar i').style.width=Math.min(100,tg?N/tg*100:0)+'%';$('#mBar u').style.insetInlineStart=(d/dim*100)+'%';
+  const pe=$('#mPace');pe.className='mpace';
+  if(!tg)pe.textContent='';
+  else if(N>=tg){pe.textContent='🎉 خلّصت التارجت! كل عربية زيادة بونص.';pe.classList.add('ok')}
+  else if(N>=exp){pe.textContent=`ماشي كويس 👌 فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;pe.classList.add('ok')}
+  else pe.textContent=`متأخر شوية — فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;
+  $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
+  $('#mPL').textContent=new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleDateString('ar-EG',{month:'long'});$('#mP').textContent=ar(cnt(r=>r.day.startsWith(prev)));
+  const C=zc();for(const r of mySales)if(r.day.startsWith(mon)&&r.cat in C)C[r.cat]++;const cm=Math.max(...CAT.map(([c])=>C[c]));
+  $('#mCats').innerHTML=N?CAT.map(([c,n,v])=>bar(n,C[c],cm,N,`var(${v})`)).join(''):'<p class="muted" style="margin:0">لسه مفيش مبيعات الشهر ده.</p>';
+  const l=mySales.filter(r=>r.day.startsWith(mon)).sort((x,y)=>y.ts-x.ts);
+  $('#mList').innerHTML=l.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>'+l.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td></tr>`).join('')+'</tbody>':'<tr><td class="muted">لسه مفيش.</td></tr>';
+}
+function renderAll(){if(role==='agent'){renderMine();return}renderEntry();renderTop();renderBoard();if(!$('#p-log').hidden)renderLog()}
 /* لو الأبليكيشن فضل مفتوح بعد نص الليل، يقلب على اليوم الجديد لوحده */
 function tick(){const t=dk(new Date());if(t!==todayK){const was=todayK;todayK=t;if(cur.day===was)cur.day=t;
   $('#fd').max=t;if($('#fd').value===was)$('#fd').value=t;dirty();renderAll()}
@@ -521,7 +572,8 @@ async function api(action,body){
   const j=await r.json();if(!j.ok)throw {code:j.error||'unavailable'};return j}
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
-  srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';dirty();renderCards();
+  srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
@@ -531,19 +583,20 @@ function loadCache(){try{const c=JSON.parse(ls.get('cache')||'null');if(!c||c.pi
 let pulling=false;
 async function pull(){
   if(!pin||document.hidden||pulling)return;
-  pulling=true;const g=gen;
+  pulling=true;const g=gen,pp=pin;
   try{const j=await api('list');
+    if(pin!==pp)return; /* داس خروج والطلب لسه راجع */
     /* لو حصل حفظ وإحنا بنجيب البيانات، نسيب الأحدث */
     if(g!==gen||inflight||queue.length)return;
     applyData(j);saveCache(j);
-    if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable?'':'انت داخل مشاهدة بس.')}
+    if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable||role==='agent'?'':'انت داخل مشاهدة بس.')}
     renderAll()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;fromCache=false;ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;role='';document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
-$('#out').addEventListener('click',()=>logout());
+$('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
 
 tick();renderCards();renderAll();
 if(API_URL.startsWith('PASTE')){$('#login').hidden=true;sys('لسه محتاج تحط لينك Apps Script في config.js.',true)}
