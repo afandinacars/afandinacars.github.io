@@ -538,6 +538,11 @@ function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';dirty();renderCards();
 }
+/* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
+let fromCache=false;
+function saveCache(j){ls.set('cache',JSON.stringify({pin,at:Date.now(),j}))}
+function loadCache(){try{const c=JSON.parse(ls.get('cache')||'null');if(!c||c.pin!==pin||!c.j)return false;
+  applyData(c.j);connected=true;fromCache=true;$('#login').hidden=true;renderAll();return true}catch(e){return false}}
 let pulling=false;
 async function pull(){
   if(!pin||document.hidden||pulling)return;
@@ -545,19 +550,19 @@ async function pull(){
   try{const j=await api('list');
     /* لو حصل حفظ وإحنا بنجيب البيانات، نسيب الأحدث */
     if(g!==gen||inflight||queue.length)return;
-    applyData(j);
-    if(!connected){connected=true;$('#login').hidden=true;sys(writable?'':'انت داخل مشاهدة بس.')}
+    applyData(j);saveCache(j);
+    if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable?'':'انت داخل مشاهدة بس.')}
     renderAll()}
-  catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true)}
+  catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;ls.set('pin','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());
 
 tick();renderCards();renderAll();
 if(API_URL.startsWith('PASTE')){$('#login').hidden=true;sys('لسه محتاج تحط لينك Apps Script في config.js.',true)}
-else{pin=ls.get('pin')||'';if(pin)pull();else logout()}
+else{pin=ls.get('pin')||'';if(pin){loadCache();pull()}else logout()}
 setInterval(()=>{tick();pull()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();pull()}});
 }
