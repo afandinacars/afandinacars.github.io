@@ -255,8 +255,9 @@ function save_(ops, agents) {
     const day = String(o.day);
     if (o.t === 'add') {
       const cid = String(o.cid || '');
-      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat] || !SRCS[o.src]) return;
-      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[o.src], o.src,
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
+      const src = SRCS[o.src] ? o.src : ''; // المصدر اختياري
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src,
         o.cat === 'other' ? String(o.country || '').trim().slice(0, 60) : '', ''];
       data.push(row); added.push(row); ids.add(cid);
     } else if (o.t === 'undo') {
@@ -271,8 +272,9 @@ function save_(ops, agents) {
       }
     } else if (o.t === 'sale') {
       const cid = String(o.cid || '');
-      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat] || !SRCS[o.src]) return;
-      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[o.src], o.src, String(o.car || '').trim().slice(0, 80), ''];
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
+      const src = SRCS[o.src] ? o.src : ''; // المصدر اختياري
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, String(o.car || '').trim().slice(0, 80), ''];
       sdata.push(row); sadded.push(row); ids.add(cid);
     } else if (o.t === 'unsale') {
       for (let i = sdata.length - 1; i >= 0; i--) {
@@ -357,7 +359,7 @@ function sendReport_(day, emails) {
     + '<div style="font-size:15px;margin-top:6px">🚗 عربيات اتباعت النهارده: <b>' + AR(sToday) + '</b> · من أول الشهر: <b>' + AR(sMonth) + '</b></div></div>';
   h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
   h += '<h3 style="margin:6px 0">التصنيفات</h3><p style="margin:0">' + Object.keys(CATS).map(c => CATS[c] + ': <b>' + AR(T[c] || 0) + '</b>').join(' · ') + '</p>';
-  h += '<h3 style="margin:14px 0 6px">المصادر</h3><p style="margin:0">' + (Object.keys(SRCS).filter(k => S[k]).map(k => SRCS[k] + ': <b>' + AR(S[k]) + '</b>').join(' · ') || '—') + '</p>';
+  if (Object.keys(SRCS).some(k => S[k])) h += '<h3 style="margin:14px 0 6px">المصادر</h3><p style="margin:0">' + (Object.keys(SRCS).filter(k => S[k]).map(k => SRCS[k] + ': <b>' + AR(S[k]) + '</b>').join(' · ') || '—') + '</p>';
   h += '<h3 style="margin:14px 0 6px">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th>'
     + Object.keys(CATS).map(c => '<th ' + th + '>' + CATS[c] + '</th>').join('') + '<th ' + th + '>عملاء النهارده</th><th ' + th + '>اتباع النهارده</th><th ' + th + '>مبيعات الشهر / التارجت</th></tr>';
   list.forEach(({ a, v }) => {
