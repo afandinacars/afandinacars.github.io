@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -144,7 +144,7 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
   <div class="sum"><b id="mySum">٠</b><div><strong id="sumDay">عملاء النهارده</strong> · <span id="saveSt">…</span></div><div class="cs" id="catSum"></div></div>
   <div class="turn" id="turn" hidden><span>الدور على</span><strong id="turnN"></strong><small id="turnA"></small></div>
   <div class="cards" id="cards"></div>
-  <p class="muted">كل ما عميل يتوزع، دوس + عند السيلز اللي خده في التصنيف بتاعه واختار العميل جه منين. لو غلطت دوس − وهيتلغي آخر عميل اتسجل. لو حد مش موجود النهارده دوس "غايب" عشان الدور يعدّيه. ولما سيلز يبيع عربية دوس "🚗 عربية اتباعت" في الكارت بتاعه.</p>
+  <p class="muted">كل ما عميل يتوزع، دوس + عند السيلز اللي خده في التصنيف بتاعه وهيتسجل على طول. لو غلطت دوس − وهيتلغي آخر عميل اتسجل. لو حد مش موجود النهارده دوس "غايب" عشان الدور يعدّيه. ولما سيلز يبيع عربية دوس "🚗 عربية اتباعت" في الكارت بتاعه.</p>
 </section>
 
 <style>
@@ -185,7 +185,7 @@ tr.tot td{font-weight:800;border-bottom:0}
   </div>
   <div class="box tg"><h2 id="tgT">تارجت الشهر</h2><div class="bars" id="tg"></div><p class="muted" id="tgN" style="margin:10px 0 0"></p></div>
   <div class="grid2" style="margin-top:18px">
-    <div class="box"><h2 id="srcT">العملاء جم منين</h2><p class="muted" style="margin:-6px 0 10px">الرقم = عملاء · 🚗 = منهم اتباع</p><div class="bars" id="srcs"></div></div>
+
     <div class="box"><h2 id="catT">توزيع التصنيفات</h2><div class="bars" id="cats"></div></div>
   </div>
   <div class="box" style="margin-top:18px"><h2 id="tblTitle">أعداد السيلز</h2>
@@ -212,11 +212,10 @@ tr.tot td{font-weight:800;border-bottom:0}
 <div class="toast" id="toast" role="status"></div>
 
 <div class="sheet" id="pick" hidden><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="pickT">
-  <h2 id="pickT"></h2><p class="muted" style="margin:0" id="pickS">العميل جه منين؟ اختار وهيتسجل على طول.</p>
-  <div id="saleBox" hidden><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
-  <div id="ctry" hidden><strong style="font-size:14px">أنهي دولة؟ (اختياري)</strong><div class="chips" id="ctryChips"></div><input id="ctryIn" type="text" maxlength="60" placeholder="أو اكتب اسم الدولة"></div>
-  <div class="srcs" id="srcBtns"></div>
-  <button class="btn" id="pickX" style="width:100%">إلغاء</button>
+  <h2 id="pickT"></h2><p class="muted" style="margin:0">اختار التصنيف ودوس سجّل.</p>
+  <div id="saleBox"><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
+  <button class="btn" id="saleOk" style="width:100%;min-height:56px;margin-top:12px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:17px">🚗 سجّل البيعة</button>
+  <button class="btn" id="pickX" style="width:100%;margin-top:8px">إلغاء</button>
 </div></div>
 
 <style>
@@ -278,8 +277,8 @@ function view(){
     else if(o.t==='undo'){
       let i=-1;for(let j=recent.length-1;j>=0;j--){const r=recent[j];if(r.day===o.day&&r.agent===o.agent&&r.cat===o.cat){i=j;break}}
       let src=i>=0?recent[i].src:null;if(i>=0)recent.splice(i,1);
-      if(!src)for(const [s] of SRC)if(cells.get(o.day+'|'+o.agent+'|'+o.cat+'|'+s)>0){src=s;break}
-      if(src)bump(o.day,o.agent,o.cat,src,-1);
+      if(src==null)for(const s of ['',...SRC.map(x=>x[0])])if(cells.get(o.day+'|'+o.agent+'|'+o.cat+'|'+s)>0){src=s;break}
+      if(src!=null)bump(o.day,o.agent,o.cat,src,-1);
     }else if(o.t==='absent'){const k=o.day+'|'+o.agent;o.on?absent.add(k):absent.delete(k)}
   }
   const scells=new Map(),srecent=srv.srecent.map(r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],car:r[6]}));
@@ -370,7 +369,7 @@ $$('.pill[data-d]').forEach(b=>b.addEventListener('click',()=>{cur.day=dk(add(pa
 $('#dpick').addEventListener('change',e=>{if(!e.target.value)return;cur.day=e.target.value>todayK?todayK:e.target.value;renderEntry()});
 function canWrite(){if(!connected||!writable){toast(connected?'انت داخل مشاهدة بس':'مش متصل — مش هيتحفظ');return false}return true}
 $('#cards').addEventListener('click',e=>{
-  const sb=e.target.closest('button[data-sale]');if(sb){if(canWrite())openPick(sb.dataset.sale,null,true);return}
+  const sb=e.target.closest('button[data-sale]');if(sb){if(canWrite())openPick(sb.dataset.sale);return}
   const ub=e.target.closest('button[data-unsale]');
   if(ub){if(!canWrite())return;const a=ub.dataset.unsale;if(!sagg(cur.day,cur.day).m[a])return;send({t:'unsale',day:cur.day,agent:a});toast(`اتلغت آخر عربية اتباعت — ${AGN[a]}`);return}
   const ab=e.target.closest('button[data-abs]');
@@ -378,39 +377,29 @@ $('#cards').addEventListener('click',e=>{
   const b=e.target.closest('button[data-s]');if(!b||!canWrite())return;
   const {a,k}=b.dataset;
   if(+b.dataset.s<0){if(!dayCounts(cur.day,a)[k])return;send({t:'undo',day:cur.day,agent:a,cat:k});toast(`اتلغى آخر عميل ${CATN[k]} — ${AGN[a]}`);return}
-  openPick(a,k);
+  send({t:'add',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',country:''});
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}
+  toast(`اتسجل: ${AGN[a]} · ${CATN[k]}`);
 });
 
-/* ---------- source picker ---------- */
+/* ---------- شاشة تسجيل عربية اتباعت ---------- */
 let pick=null,lastFocus=null;
-$('#srcBtns').innerHTML=SRC.map(([s,n])=>`<button data-src="${s}" style="--sc:var(--s-${s})">${n}</button>`).join('');
-$('#ctryChips').innerHTML=COUNTRIES.map(c=>`<button type="button" data-c="${c}" aria-pressed="false">${c}</button>`).join('');
 $('#saleCats').innerHTML=CAT.map(([c,n])=>`<button type="button" data-sc="${c}" aria-pressed="false">${n}</button>`).join('');
 $('#saleCats').addEventListener('click',e=>{const b=e.target.closest('button[data-sc]');if(!b)return;$$('#saleCats button').forEach(x=>x.setAttribute('aria-pressed',x===b));pick.k=b.dataset.sc});
-function openPick(a,k,sale){
-  pick={a,k,sale:!!sale};lastFocus=document.activeElement;
-  $('#pickT').textContent=sale?`🚗 عربية اتباعت — ${AGN[a]}`:`عميل جديد — ${AGN[a]} · ${CATN[k]}`;
-  $('#pickS').textContent=sale?'اختار التصنيف، وبعدين العميل كان جاي منين.':'العميل جه منين؟ اختار وهيتسجل على طول.';
-  $('#saleBox').hidden=!sale;$('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
-  $('#ctry').hidden=sale||k!=='other';$('#ctryIn').value='';$$('#ctryChips button').forEach(b=>b.setAttribute('aria-pressed','false'));
-  $('#pick').hidden=false;(sale?$('#saleCats button'):$('#srcBtns button')).focus();
+function openPick(a){
+  pick={a,k:null};lastFocus=document.activeElement;
+  $('#pickT').textContent=`🚗 عربية اتباعت — ${AGN[a]}`;
+  $('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('#pick').hidden=false;$('#saleCats button').focus();
 }
 function closePick(){$('#pick').hidden=true;pick=null;lastFocus?.focus?.()}
 $('#pickX').addEventListener('click',closePick);
 $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick()});
-$('#ctryChips').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;
-  const on=b.getAttribute('aria-pressed')!=='true';$$('#ctryChips button').forEach(x=>x.setAttribute('aria-pressed','false'));
-  b.setAttribute('aria-pressed',on);$('#ctryIn').value=on?b.dataset.c:''});
-$('#ctryIn').addEventListener('input',()=>$$('#ctryChips button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===$('#ctryIn').value.trim())));
-$('#srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b||!pick)return;
-  const {a,k}=pick;
-  if(pick.sale){if(!k){toast('اختار التصنيف الأول');return}
-    send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:b.dataset.src,car:$('#carIn').value.trim().slice(0,80)});
-    closePick();toast(`🚗 مبروك! اتسجلت عربية لـ ${AGN[a]}`);return}
-  send({t:'add',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:b.dataset.src,country:k==='other'?$('#ctryIn').value.trim().slice(0,60):''});
-  if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}
-  closePick();toast(`اتسجل: ${AGN[a]} · ${CATN[k]} · ${SRCN[b.dataset.src]}`)});
+$('#saleOk').addEventListener('click',()=>{if(!pick)return;const {a,k}=pick;
+  if(!k){toast('اختار التصنيف الأول');return}
+  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car:$('#carIn').value.trim().slice(0,80)});
+  closePick();toast(`🚗 مبروك! اتسجلت عربية لـ ${AGN[a]}`)});
 
 /* ---------- الحفظ ---------- */
 let queue=[],pumping=false,inflight=0,gen=0;
@@ -462,7 +451,7 @@ function renderTargets(){
 }
 function renderBoard(){
   const [from,to,label]=inRange(),{m,src}=agg(from,to),S=sagg(from,to);
-  $('#tblTitle').textContent=`أعداد السيلز — ${label}`;$('#srcT').textContent=`العملاء جم منين — ${label}`;$('#catT').textContent=`التصنيفات — ${label}`;
+  $('#tblTitle').textContent=`أعداد السيلز — ${label}`;$('#catT').textContent=`التصنيفات — ${label}`;
   const list=AG.filter(a=>a.active||tot(m[a.key])||S.m[a.key]).map(a=>({n:a.name,...m[a.key],t:tot(m[a.key]),s:S.m[a.key]})).sort((x,y)=>y.s-x.s||y.t-x.t);
   const T=zc();for(const [c] of CAT)T[c]=list.reduce((s,r)=>s+r[c],0);const TT=tot(T);
   const conv=(s,t)=>t?ar(Math.round(s/t*100))+'٪':'—';
@@ -471,8 +460,6 @@ function renderBoard(){
     `<tr class="tot"><td>الكل</td>${CAT.map(([c])=>`<td class="n">${ar(T[c])}</td>`).join('')}<td class="n">${ar(TT)}</td><td class="n">${ar(S.all)}</td><td class="n">${conv(S.all,TT)}</td></tr></tbody>`;
   const cm=Math.max(...CAT.map(([c])=>T[c]));
   $('#cats').innerHTML=CAT.map(([c,n,v])=>bar(n,T[c],cm,TT,`var(${v})`)).join('');
-  const sl=SRC.map(([s,n])=>[s,n,src[s]]).sort((p,q)=>q[2]-p[2]),sm=Math.max(...sl.map(x=>x[2])),ST=sl.reduce((s,x)=>s+x[2],0);
-  $('#srcs').innerHTML=ST||S.all?sl.filter(x=>x[2]||S.src[x[0]]||x[0]!=='other').map(([s,n,v])=>`<div class="bar"><span>${esc(n)}</span><div class="tr"><i style="width:${(v/Math.max(1,sm)*100).toFixed(1)}%;background:var(--s-${s})"></i></div><b>${ar(v)}${S.src[s]?` <small>· 🚗${ar(S.src[s])}</small>`:''}</b></div>`).join(''):'<p class="muted" style="margin:0">مفيش عملاء في الفترة دي.</p>';
   const now=parse(todayK),ds=[],N=($('#days').clientWidth||innerWidth)<520?7:14;for(let i=N-1;i>=0;i--)ds.push(dk(add(now,-i)));
   $('#daysT').textContent=N===14?'آخر ١٤ يوم':'آخر ٧ أيام';
   const WD=['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'];
@@ -488,8 +475,6 @@ $('#rep').addEventListener('click',async()=>{
   const T=zc();for(const [c] of CAT)T[c]=AG.reduce((s,a)=>s+m[a.key][c],0);
   const S=sagg(from,to);
   const lines=[`📊 تقرير عملاء أفندينا — ${from===to?fmtDay(from):label}`,`الإجمالي: ${ar(tot(T))} عميل · 🚗 ${ar(S.all)} عربية اتباعت`,...CAT.map(([c,n])=>`• ${n}: ${ar(T[c])}`)];
-  const sl=SRC.filter(([s])=>src[s]).sort((p,q)=>src[q[0]]-src[p[0]]);
-  if(sl.length)lines.push('','📣 المصادر: '+sl.map(([s,n])=>`${n} ${ar(src[s])}`).join(' · '));
   lines.push('','👤 السيلز:');
   for(const a of shown(m).sort((x,y)=>tot(m[y.key])-tot(m[x.key]))){const v=m[a.key];
     lines.push((tot(v)?`${a.name}: ${ar(tot(v))} (شخصي ${ar(v.personal)} · مغتربين ${ar(v.expat)} · سعودية ${ar(v.saudi)} · دول تانية ${ar(v.other)})`:`${a.name}: ٠`)+(S.m[a.key]?` · 🚗 ${ar(S.m[a.key])}`:''))}
@@ -511,15 +496,15 @@ async function renderLog(){
   l=l.filter(r=>!a||r.agent===a).sort((x,y)=>y.ts-x.ts);
   const nl=l.filter(r=>!r.sale).length,ns=l.length-nl;
   $('#logN').textContent=`${fmtDay(d)} — ${ar(nl)} عميل · 🚗 ${ar(ns)} عربية اتباعت`;
-  $('#logT').innerHTML=`<thead><tr><th>الوقت</th><th>السيلز</th><th>النوع</th><th>التصنيف</th><th>المصدر</th><th>الدولة / العربية</th></tr></thead><tbody>`+
-    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td><span class="dot" style="background:var(--s-${SRCN[r.src]?r.src:'other'})"></span>${esc(SRCN[r.src]||r.src)}</td><td>${esc(r.sale?r.car:r.country)}</td></tr>`).join('')
-    ||`<tr><td colspan="6" class="muted">مفيش حاجة متسجلة في اليوم ده.</td></tr>`)+'</tbody>';
-  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,SRCN[r.src]||r.src,r.sale?r.car:r.country]));
+  $('#logT').innerHTML=`<thead><tr><th>الوقت</th><th>السيلز</th><th>النوع</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>`+
+    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.sale?r.car:r.country)}</td></tr>`).join('')
+    ||`<tr><td colspan="5" class="muted">مفيش حاجة متسجلة في اليوم ده.</td></tr>`)+'</tbody>';
+  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,r.sale?r.car:r.country]));
 }
 $('#fa').addEventListener('change',renderLog);$('#fd').addEventListener('change',renderLog);
 $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=JSON.parse($('#logT').dataset.rows||'[]');
-  const t=[['اليوم','الوقت','السيلز','النوع','التصنيف','المصدر','الدولة / العربية'],...rows].map(a=>a.map(q).join(',')).join('\n');
+  const t=[['اليوم','الوقت','السيلز','النوع','التصنيف','العربية'],...rows].map(a=>a.map(q).join(',')).join('\n');
   try{await navigator.clipboard.writeText(t);toast('اتنسخ — الصقه في شيت')}catch(e){toast('المتصفح منع النسخ')}});
 
 /* ---------- render ---------- */
