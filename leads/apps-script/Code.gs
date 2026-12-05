@@ -26,10 +26,15 @@ const SEED = [
 const CATS = { personal: 'استيراد شخصي', expat: 'مبادرة المغتربين', saudi: 'شحن للسعودية', other: 'شحن لدول تانية' };
 const SRCS = { fb: 'فيسبوك', ig: 'إنستجرام', tt: 'تيك توك', wa: 'واتساب', ref: 'ترشيح', walk: 'زيارة للمعرض', other: 'تاني' };
 const EV_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'المصدر', 'src', 'الدولة', 'ملغي'];
-const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي'];
+const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي', 'العميل المهم', 'vid'];
 const TARGET_HEAD = 'تارجت الشهر (عربيات مباعة)';
 const VIP_SHEET = 'العملاء المهمين';
-const VIP_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'اسم العميل', 'الرقم', 'العربية المطلوبة', 'ملاحظات', 'واتساب', 'ملغي'];
+const VIP_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'اسم العميل', 'الرقم', 'العربية المطلوبة', 'ملاحظات', 'واتساب', 'ملغي', 'الحالة', 'معاد المتابعة', 'آخر تحديث'];
+// حالة العميل المهم — المفتوحين (جديد/اتكلمنا/جاي يعاين) لو معاد متابعتهم فات أو بقالهم ٣ أيام محدش حدّثهم = متأخرين
+const VST = { new: 'جديد', talk: 'اتكلمنا', visit: 'جاي يعاين', sold: 'اتباع', lost: 'مش مهتم' };
+const VST_OPEN = { new: 1, talk: 1, visit: 1 }, STALE_DAYS = 3;
+const vstKey_ = v => { v = String(v || '').trim(); for (const k in VST) if (VST[k] === v || k === v) return k; return 'new'; };
+const BACKUP_KEEP = 8; // عدد النسخ الاحتياطية الأسبوعية اللي بتتحفظ (الأقدم بيتكتب عليه)
 const PIN_HEAD = 'رقمه السري (بيشوف مبيعاته بس)';
 const TZ = 'Africa/Cairo';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,7 +65,7 @@ function doPost(e) {
     const editPin = p.getProperty('EDIT_PIN'), viewPin = p.getProperty('VIEW_PIN');
     const pin = String(b.pin || '');
     if (!pin) return out_({ ok: false, error: 'pin' });
-    if (['list', 'save', 'events', 'vip', 'vipadd', 'vipdel'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
+    if (['list', 'save', 'events', 'vip', 'vipadd', 'vipdel', 'vipupd'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
 
     // كل الطلبات بتقرا من الكاش (من غير ما تفتح الشيت). الحفظ بيقفل ويكتب ويحدّث الكاش
     let st = cacheGet_() || build_();
@@ -70,7 +75,7 @@ function doPost(e) {
     if (!role) return out_({ ok: false, error: 'pin' });
     if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
 
-    if (b.action === 'vip' || b.action === 'vipadd' || b.action === 'vipdel') return out_(vip_(b, role, me, st.agents));
+    if (/^vip/.test(b.action)) return out_(vip_(b, role, me, st.agents));
     if (b.action === 'events') {
       const day = String(b.day || '');
       if (me || !DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
@@ -87,7 +92,7 @@ function doPost(e) {
       }
     }
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
-    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me),
+    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
       myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]) });
     return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, st.d));
@@ -109,6 +114,15 @@ function build_() {
   const st = { agents: agents, d: d, ms: ms };
   try { const j = JSON.stringify(st); if (j.length < 95000) CacheService.getScriptCache().put(CACHE_KEY, j, CACHE_SEC); } catch (e) {}
   return st;
+}
+
+/* ترتيب السيلز في مبيعات الشهر ده — بيرجع [ترتيبه، عدد السيلز] من غير أرقام حد تاني. لو محدش باع لسه: null */
+function rank_(st, me) {
+  const mon = st.d.today.slice(0, 7), c = {};
+  st.ms.forEach(r => { if (String(r[2]).slice(0, 7) === mon) c[r[3]] = (c[r[3]] || 0) + 1; });
+  const act = st.agents.filter(a => a.active), mine = c[me] || 0;
+  if (!act.some(a => c[a.key])) return null;
+  return [1 + act.filter(a => (c[a.key] || 0) > mine).length, act.length];
 }
 
 function out_(o) {
@@ -133,6 +147,11 @@ function vipSheet_() {
     s.hideColumns(1); s.hideColumns(4);
     s.setColumnWidth(6, 160); s.setColumnWidth(7, 140); s.setColumnWidth(8, 180); s.setColumnWidth(9, 220); s.setColumnWidth(10, 220);
   }
+  if (String(s.getRange(1, 12).getValue()).trim() !== VIP_HEAD[11]) {
+    s.getRange(1, 12, 1, 3).setValues([VIP_HEAD.slice(11)]);
+    s.getRange('M:M').setNumberFormat('@');
+    head_(s, VIP_HEAD.length);
+  }
   return s;
 }
 
@@ -153,12 +172,17 @@ function waNum_(raw) {
 function vip_(b, role, me, agents) {
   const s = vipSheet_();
   const read = () => { const n = s.getLastRow() - 1; return n > 0 ? s.getRange(2, 1, n, VIP_HEAD.length).getValues() : []; };
+  const ms = v => v instanceof Date ? v.getTime() : +v || 0;
+  // [id, وقت الإضافة, اليوم, agent, الاسم, الرقم, العربية, ملاحظات, واتساب, الحالة, معاد المتابعة, آخر تحديث]
   const pack = rows => rows.filter(r => r[0] && !isCanceled_(r[10]) && (!me || String(r[3]) === me))
-    .map(r => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, dayStr_(r[2]), String(r[3]), String(r[5]), String(r[6]), String(r[7]), String(r[8]), waNum_(r[6])])
+    .map(r => [String(r[0]), ms(r[1]), dayStr_(r[2]), String(r[3]), String(r[5]), String(r[6]), String(r[7]), String(r[8]), waNum_(r[6]),
+      vstKey_(r[11]), r[12] ? dayStr_(r[12]) : '', ms(r[13]) || ms(r[1])])
     .sort((x, y) => y[1] - x[1]).slice(0, 1500);
   if (b.action === 'vip') return { ok: true, vip: pack(read()) };
   if (b.action === 'vipadd' && role !== 'agent') return { ok: false, error: 'viewonly' };
-  if (b.action === 'vipdel' && role !== 'agent' && role !== 'edit') return { ok: false, error: 'viewonly' };
+  if ((b.action === 'vipdel' || b.action === 'vipupd') && role !== 'agent' && role !== 'edit') return { ok: false, error: 'viewonly' };
+  if (['vipadd', 'vipdel', 'vipupd'].indexOf(b.action) < 0) return { ok: false, error: 'bad_action' };
+  const fuOk = v => v === '' || (DAY_RE.test(v) && v >= '2024-01-01' && v <= '2099-12-31');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -167,12 +191,28 @@ function vip_(b, role, me, agents) {
       const cid = String(b.cid || ''), phone = String(b.phone || '').trim().slice(0, 30), wa = waNum_(phone);
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid)) return { ok: false, error: 'bad' };
       if (!wa) return { ok: false, error: 'phone' };
+      const fu = String(b.fu || '');
       if (!rows.some(r => String(r[0]) === cid)) {
-        const ag = agents.find(a => a.key === me);
-        s.appendRow([cid, new Date(), today_(), me, ag ? ag.name : me, String(b.name || '').trim().slice(0, 60), phone,
-          String(b.car || '').trim().slice(0, 80), String(b.note || '').trim().slice(0, 200), 'https://wa.me/' + wa, '']);
+        // الرقم ده متسجل قبل كده؟ (عنده هو = مايتضافش تاني، عند سيلز تاني = تنبيه، ويقدر يضيفه برضه)
+        const dup = rows.find(r => r[0] && !isCanceled_(r[10]) && waNum_(r[6]) === wa);
+        if (dup) {
+          if (String(dup[3]) === me) return { ok: false, error: 'dup', mine: true, day: dayStr_(dup[2]), name: String(dup[5]) };
+          if (!b.force) { const da = agents.find(a => a.key === String(dup[3])); return { ok: false, error: 'dup', who: da ? da.name : String(dup[4]), day: dayStr_(dup[2]) }; }
+        }
+        const ag = agents.find(a => a.key === me), now = new Date();
+        s.appendRow([cid, now, today_(), me, ag ? ag.name : me, String(b.name || '').trim().slice(0, 60), phone,
+          String(b.car || '').trim().slice(0, 80), String(b.note || '').trim().slice(0, 200), 'https://wa.me/' + wa, '',
+          VST.new, fuOk(fu) ? fu : '', now]);
         rows.push(s.getRange(s.getLastRow(), 1, 1, VIP_HEAD.length).getValues()[0]);
       }
+    } else if (b.action === 'vipupd') {
+      const id = String(b.id || ''), i = rows.findIndex(r => String(r[0]) === id && !isCanceled_(r[10]));
+      if (i < 0 || (role !== 'edit' && String(rows[i][3]) !== me)) return { ok: false, error: 'bad' };
+      const r = rows[i];
+      if (b.st !== undefined) { if (!VST[b.st]) return { ok: false, error: 'bad' }; r[11] = VST[b.st]; }
+      if (b.fu !== undefined) { const fu = String(b.fu || ''); if (!fuOk(fu)) return { ok: false, error: 'bad' }; r[12] = fu; }
+      r[13] = new Date();
+      s.getRange(i + 2, 12, 1, 3).setValues([[r[11] || VST.new, r[12] || '', r[13]]]);
     } else {
       const id = String(b.id || ''), i = rows.findIndex(r => String(r[0]) === id && !isCanceled_(r[10]));
       if (i >= 0 && (role === 'edit' || String(rows[i][3]) === me)) {
@@ -187,7 +227,14 @@ function vip_(b, role, me, agents) {
 }
 
 function evSheet_() { return logSheet_(EV_SHEET, EV_HEAD, 0); }
-function saleSheet_() { return logSheet_(SALE_SHEET, SALE_HEAD, 1); }
+function saleSheet_() {
+  const s = logSheet_(SALE_SHEET, SALE_HEAD, 1);
+  if (String(s.getRange(1, 12).getValue()).trim() !== SALE_HEAD[11]) {
+    s.getRange(1, 12, 1, 2).setValues([SALE_HEAD.slice(11)]);
+    head_(s, SALE_HEAD.length); s.setColumnWidth(12, 220); s.hideColumns(13);
+  }
+  return s;
+}
 function logSheet_(name, headRow, pos) {
   const ss = SpreadsheetApp.getActive();
   let s = ss.getSheetByName(name);
@@ -243,15 +290,20 @@ function setSheet_() {
     s.setColumnWidth(1, 330); s.setColumnWidth(2, 300);
     head_(s, 2);
   }
+  if (!String(s.getRange(5, 1).getValue()).trim()) {
+    s.getRange(5, 1, 1, 2).setValues([['ابعت تقرير أسبوعي (الجمعة) وشهري (آخر يوم في الشهر)؟', true]]);
+    s.getRange(5, 2).insertCheckboxes();
+  }
   return s;
 }
 
 function settings_() {
-  const v = setSheet_().getRange(2, 2, 3, 1).getValues();
+  const v = setSheet_().getRange(2, 2, 4, 1).getValues(), yes = x => x === true || String(x).toUpperCase() === 'TRUE';
   return {
     emails: String(v[0][0] || '').split(/[,،;\s]+/).map(x => x.trim()).filter(x => /@/.test(x)),
     hour: Math.max(0, Math.min(23, parseInt(v[1][0], 10) || 22)),
-    on: v[2][0] === true || String(v[2][0]).toUpperCase() === 'TRUE'
+    on: yes(v[2][0]),
+    periodic: yes(v[3][0])
   };
 }
 
@@ -302,10 +354,10 @@ const dayStr_ = v => v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd
 const isCanceled_ = v => v === true || (v !== '' && v !== false && v !== null && String(v).toUpperCase() !== 'FALSE');
 
 function events_() { return rows_(evSheet_()); }
-function sales_() { return rows_(saleSheet_()); }
-function rows_(s) {
+function sales_() { return rows_(saleSheet_(), SALE_HEAD.length); }
+function rows_(s, w) {
   const n = s.getLastRow() - 1;
-  return n > 0 ? s.getRange(2, 1, n, EV_HEAD.length).getValues() : [];
+  return n > 0 ? s.getRange(2, 1, n, w || EV_HEAD.length).getValues() : [];
 }
 const compact_ = (r, day) => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, day, String(r[3]), String(r[6]), String(r[8]), String(r[9] || '')];
 
@@ -340,7 +392,7 @@ function dayRows_(rows, day) {
  *  {t:'add', cid, day, agent, cat, src, country}  عميل جديد (cid بيمنع التكرار لو الطلب اتبعت مرتين)
  *  {t:'undo', day, agent, cat}                     يلغي آخر عميل اتسجل للسيلز ده في التصنيف ده في اليوم ده
  *  {t:'absent', day, agent, on}                    غايب / رجع
- *  {t:'sale', cid, day, agent, cat, src, car}      عربية اتباعت
+ *  {t:'sale', cid, day, agent, cat, src, car, vid} عربية اتباعت (vid = العميل المهم اللي اشترى، اختياري)
  *  {t:'unsale', day, agent}                        يلغي آخر عربية اتسجلت للسيلز ده في اليوم ده
  */
 function save_(ops, agents) {
@@ -354,6 +406,10 @@ function save_(ops, agents) {
   sdata.forEach(r => ids.add(String(r[0])));
   const now = new Date();
   const okDay = d => DAY_RE.test(d) && d <= shift_(today_(), 1) && d >= '2024-01-01';
+  let vs = null, vrows = null; const vchg = {};
+  const vipRows = () => { if (!vrows) { vs = vipSheet_(); const n = vs.getLastRow() - 1; vrows = n > 0 ? vs.getRange(2, 1, n, VIP_HEAD.length).getValues() : []; } return vrows; };
+  const vipSet = (id, agent, st) => { const v = vipRows(), i = v.findIndex(r => String(r[0]) === id && !isCanceled_(r[10]) && String(r[3]) === agent);
+    if (i < 0) return null; v[i][11] = VST[st]; v[i][13] = now; vchg[i] = 1; return v[i]; };
 
   ops.forEach(o => {
     if (!o || names[o.agent] === undefined || !okDay(String(o.day))) return;
@@ -379,7 +435,9 @@ function save_(ops, agents) {
       const cid = String(o.cid || '');
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
       const src = SRCS[o.src] ? o.src : ''; // المصدر اختياري
-      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, String(o.car || '').trim().slice(0, 80), ''];
+      const vid = String(o.vid || ''), v = vid ? vipSet(vid, o.agent, 'sold') : null;
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, String(o.car || '').trim().slice(0, 80), '',
+        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : ''];
       sdata.push(row); sadded.push(row); ids.add(cid);
     } else if (o.t === 'unsale') {
       for (let i = sdata.length - 1; i >= 0; i--) {
@@ -387,6 +445,7 @@ function save_(ops, agents) {
         if (r[0] && !isCanceled_(r[10]) && dayStr_(r[2]) === day && String(r[3]) === o.agent) {
           r[10] = 'ملغي ' + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm');
           if (sadded.indexOf(r) < 0) scanceled.push(i);
+          if (r[12]) vipSet(String(r[12]), o.agent, 'visit'); // البيعة اتلغت: العميل يرجع "جاي يعاين"
           break;
         }
       }
@@ -403,20 +462,108 @@ function save_(ops, agents) {
   if (added.length) s.getRange(s.getLastRow() + 1, 1, added.length, EV_HEAD.length).setValues(added);
   scanceled.forEach(i => ss.getRange(i + 2, 11).setValue(sdata[i][10]));
   if (sadded.length) ss.getRange(ss.getLastRow() + 1, 1, sadded.length, SALE_HEAD.length).setValues(sadded);
+  Object.keys(vchg).forEach(i => vs.getRange(+i + 2, 12, 1, 3).setValues([[vrows[i][11], vrows[i][12] || '', vrows[i][13]]]));
 }
 
 /* ===================== تقرير آخر اليوم ===================== */
 // بيشتغل كل ساعة، وبيبعت مرة واحدة في اليوم في الساعة اللي في تاب "الإعدادات"
 function reportTick() {
-  const st = settings_();
-  if (!st.on || !st.emails.length) return;
-  const now = new Date();
-  if (+Utilities.formatDate(now, TZ, 'H') !== st.hour) return;
   const day = today_(), p = PropertiesService.getScriptProperties();
-  if (p.getProperty('lastReport') === day) return;
-  sendReport_(day, st.emails);
-  p.setProperty('lastReport', day);
+  // نسخة احتياطية من الشيت كل ٧ أيام
+  const lb = p.getProperty('lastBackup');
+  if (!lb || day >= shift_(lb, 7)) { try { backupNow(); } catch (e) { console.error('backup', e); } }
+  const st = settings_();
+  if (!st.emails.length) return;
+  if (+Utilities.formatDate(new Date(), TZ, 'H') !== st.hour) return;
+  if (st.on && p.getProperty('lastReport') !== day) { sendReport_(day, st.emails); p.setProperty('lastReport', day); }
+  if (!st.periodic) return;
+  // أسبوعي: يوم الجمعة (من السبت للجمعة) · شهري: آخر يوم في الشهر
+  if (+Utilities.formatDate(new Date(), TZ, 'u') === 5 && p.getProperty('lastWeekly') !== day) {
+    sendPeriod_(shift_(day, -6), day, 'week', st.emails); p.setProperty('lastWeekly', day);
+  }
+  if (shift_(day, 1).slice(8) === '01' && p.getProperty('lastMonthly') !== day.slice(0, 7)) {
+    sendPeriod_(day.slice(0, 8) + '01', day, 'month', st.emails); p.setProperty('lastMonthly', day.slice(0, 7));
+  }
 }
+
+// شغّلهم من فوق لو عايز التقرير دلوقتي
+function sendWeeklyNow() { const t = today_(); sendPeriod_(shift_(t, -6), t, 'week', mustEmails_()); }
+function sendMonthlyNow() { const t = today_(); sendPeriod_(t.slice(0, 8) + '01', t, 'month', mustEmails_()); }
+function mustEmails_() { const st = settings_(); if (!st.emails.length) throw new Error('اكتب إيميل في تاب الإعدادات الأول.'); return st.emails; }
+
+/* نسخة احتياطية: بتنسخ كل تابات الشيت لملف تاني على الدرايف بتاعك، وبتحتفظ بآخر ٨ نسخ (الأقدم بيتكتب عليه) */
+function backupNow() {
+  const ss = SpreadsheetApp.getActive(), p = PropertiesService.getScriptProperties(), day = today_();
+  const name = 'نسخة احتياطية — ' + ss.getName() + ' — ' + day;
+  const ids = JSON.parse(p.getProperty('backupIds') || '[]');
+  let bk = null;
+  if (ids.length >= BACKUP_KEEP) { const id = ids.shift(); try { bk = SpreadsheetApp.openById(id); bk.rename(name); } catch (e) { bk = null; } }
+  if (!bk) bk = SpreadsheetApp.create(name);
+  const old = bk.getSheets(), tmp = bk.insertSheet('_' + Date.now());
+  old.forEach(x => bk.deleteSheet(x));
+  ss.getSheets().forEach(x => x.copyTo(bk).setName(x.getName()));
+  bk.deleteSheet(tmp);
+  ids.push(bk.getId());
+  p.setProperty('backupIds', JSON.stringify(ids)); p.setProperty('lastBackup', day);
+  setSheet_().getRange(6, 1, 1, 2).setValues([['آخر نسخة احتياطية (بتتعمل لوحدها كل أسبوع — ' + day + ')', bk.getUrl()]]);
+  return bk.getUrl();
+}
+
+/* تقرير أسبوعي / شهري: عملاء ومبيعات ونسبة تحويل لكل سيلز + متابعة العملاء المهمين */
+function sendPeriod_(from, to, kind, emails) {
+  const agents = agents_(), sales = sales_(), events = events_();
+  const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const dl = k => AR(+k.slice(8)) + ' ' + MO[+k.slice(5, 7) - 1];
+  const len = Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8))) / 864e5) + 1;
+  const pf = kind === 'month' ? shift_(from.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift_(from, -len), pt = shift_(from, -1);
+  const L = {}, S = {}, SC = zc_(), LC = zc_();
+  let lT = 0, sT = 0, lP = 0, sP = 0;
+  events.forEach(r => { if (!r[0] || isCanceled_(r[10])) return; const d = dayStr_(r[2]);
+    if (d >= from && d <= to) { lT++; L[r[3]] = (L[r[3]] || 0) + 1; if (r[6] in LC) LC[r[6]]++; } else if (d >= pf && d <= pt) lP++; });
+  sales.forEach(r => { if (!r[0] || isCanceled_(r[10])) return; const d = dayStr_(r[2]);
+    if (d >= from && d <= to) { sT++; S[r[3]] = (S[r[3]] || 0) + 1; if (r[6] in SC) SC[r[6]]++; } else if (d >= pf && d <= pt) sP++; });
+  // العملاء المهمين
+  const vs = vipSheet_(), vn = vs.getLastRow() - 1, today = today_(), staleBefore = new Date(Date.now() - STALE_DAYS * 864e5);
+  const VA = {}, VS = {}, VO = {};
+  (vn > 0 ? vs.getRange(2, 1, vn, VIP_HEAD.length).getValues() : []).forEach(r => {
+    if (!r[0] || isCanceled_(r[10])) return; const a = String(r[3]), k = vstKey_(r[11]), d = dayStr_(r[2]);
+    if (d >= from && d <= to) VA[a] = (VA[a] || 0) + 1;
+    const up = r[13] instanceof Date ? r[13] : (r[1] instanceof Date ? r[1] : new Date(+r[13] || +r[1] || 0));
+    if (k === 'sold' && up >= new Date(from + 'T00:00:00')) VS[a] = (VS[a] || 0) + 1;
+    const fu = r[12] ? dayStr_(r[12]) : '';
+    if (VST_OPEN[k] && (fu ? fu < today : up < staleBefore)) VO[a] = (VO[a] || 0) + 1;
+  });
+  const pct = (s, l) => l ? AR(Math.round(s / l * 100)) + '٪' : '—';
+  const cmp = (n, p) => n === p ? 'نفس الفترة اللي قبلها' : (n > p ? '▲ ' + AR(n - p) : '▼ ' + AR(p - n)) + ' عن الفترة اللي قبلها';
+  const title = kind === 'month' ? 'التقرير الشهري — ' + MO[+to.slice(5, 7) - 1] + ' ' + AR(to.slice(0, 4)) : 'التقرير الأسبوعي — من ' + dl(from) + ' لـ ' + dl(to);
+  const th = 'style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;color:#666;font-weight:600"';
+  const td = 'style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right"';
+  const list = agents.filter(a => a.active || L[a.key] || S[a.key]).sort((x, y) => (S[y.key] || 0) - (S[x.key] || 0) || (L[y.key] || 0) - (L[x.key] || 0));
+  let h = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1b1a1c;max-width:680px">';
+  h += '<div style="background:#1b1a1c;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0"><div style="font-size:14px">أفندينا موتورز — ' + title + '</div>'
+    + '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:6px">'
+    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(sT) + ' 🚗</div><div style="font-size:13px">عربية اتباعت · ' + cmp(sT, sP) + '</div></div>'
+    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(lT) + '</div><div style="font-size:13px">عميل اتوزع · ' + cmp(lT, lP) + '</div></div>'
+    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + pct(sT, lT) + '</div><div style="font-size:13px">نسبة التحويل (الفترة اللي قبلها ' + pct(sP, lP) + ')</div></div></div></div>';
+  h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
+  h += '<h3 style="margin:6px 0">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th>'
+    + (kind === 'month' ? '<th ' + th + '>التارجت</th>' : '') + '<th ' + th + '>⭐ اتضافوا</th><th ' + th + '>⭐ اتباعوا</th><th ' + th + '>⏰ متأخرين في المتابعة</th></tr>';
+  list.forEach(a => {
+    const l = L[a.key] || 0, sv = S[a.key] || 0, o = VO[a.key] || 0;
+    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + AR(l) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + pct(sv, l) + '</td>'
+      + (kind === 'month' ? '<td ' + td + '>' + (a.target ? AR(sv) + ' / ' + AR(a.target) + ' (' + AR(Math.round(sv / a.target * 100)) + '٪)' : '—') + '</td>' : '')
+      + '<td ' + td + '>' + AR(VA[a.key] || 0) + '</td><td ' + td + '>' + AR(VS[a.key] || 0) + '</td><td ' + td + (o ? ' style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;color:#c1121f;font-weight:700"' : '') + '>' + AR(o) + '</td></tr>';
+  });
+  h += '</table>';
+  h += '<h3 style="margin:14px 0 6px">حسب التصنيف</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>التصنيف</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th></tr>'
+    + Object.keys(CATS).map(c => '<tr><td ' + td + '>' + CATS[c] + '</td><td ' + td + '>' + AR(LC[c]) + '</td><td ' + td + '>' + AR(SC[c]) + '</td><td ' + td + '>' + pct(SC[c], LC[c]) + '</td></tr>').join('') + '</table>';
+  h += '<p style="color:#888;font-size:12px;margin-top:14px">"متأخرين في المتابعة" = عملاء مهمين لسه مفتوحين ومعاد متابعتهم فات، أو بقالهم أكتر من ' + AR(STALE_DAYS) + ' أيام من غير تحديث. '
+    + 'التقرير ده بيتبعت لوحده كل جمعة وآخر كل شهر، وتقدر تقفله من تاب "الإعدادات".</p></div></div>';
+  MailApp.sendEmail({ to: emails.join(','), subject: '📈 أفندينا — ' + title + ': ' + AR(sT) + ' عربية · ' + AR(lT) + ' عميل', htmlBody: h, name: 'أفندينا موتورز' });
+  return h;
+}
+function zc_() { return { personal: 0, expat: 0, saudi: 0, other: 0 }; }
 
 // شغّلها من فوق لو عايز تبعت تقرير النهارده دلوقتي
 function sendReportNow() {
