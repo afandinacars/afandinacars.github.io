@@ -440,7 +440,7 @@ function show(t){if(!['add','board','log','vip'].includes(t))t='add';
   ['add','board','log','vip'].forEach(p=>$('#p-'+p).hidden=p!==t);
   if(t==='log')renderLog();if(t==='vip'){renderVipTab();loadVip()}}
 $$('.tab').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t;show(b.dataset.t)}));
-addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
 
 /* ---------- entry cards ---------- */
 let cardsSig=null;
@@ -826,7 +826,7 @@ $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
 
-tick();renderCards();renderAll();
+tick();renderCards();renderAll();show(location.hash.slice(1)); /* بعد ما كل المتغيرات اتعرّفت */
 if(API_URL.startsWith('PASTE')){$('#login').hidden=true;sys('لسه محتاج تحط لينك Apps Script في config.js.',true)}
 else{pin=ls.get('pin')||'';if(pin){loadCache();pull()}else logout()}
 setInterval(()=>{tick();pull()},20000);
