@@ -18,6 +18,7 @@
 const EDIT_PIN = '1234'; // رقم الموزّع: يسجّل ويعدّل
 const VIEW_PIN = '0000'; // رقم المشاهدة: يشوف الأرقام بس (سيبه فاضي '' لو مش عايزه)
 
+const DEP_SHEET = 'العرابين';
 const EV_SHEET = 'العملاء', SALE_SHEET = 'المبيعات', AG_SHEET = 'السيلز', ABS_SHEET = 'الغياب', SET_SHEET = 'الإعدادات';
 const SEED = [
   ['kotb', 'محمود قطب'], ['desouky', 'مصطفى دسوقي'], ['ghobashy', 'حسين غباشي'],
@@ -26,12 +27,14 @@ const SEED = [
 const CATS = { personal: 'استيراد شخصي', expat: 'مبادرة المغتربين', saudi: 'شحن للسعودية', other: 'شحن لدول تانية' };
 const SRCS = { fb: 'فيسبوك', ig: 'إنستجرام', tt: 'تيك توك', wa: 'واتساب', ref: 'ترشيح', walk: 'زيارة للمعرض', other: 'تاني' };
 const EV_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'المصدر', 'src', 'الدولة', 'ملغي'];
-const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي', 'العميل المهم', 'vid'];
+const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي', 'العميل المهم', 'vid', 'did'];
+// العربون: عميل دفع عربون ولسه ما كملش — رقم لوحده مش من التارجت. لما يكمل بيتسجل بيعة وبيتعلّم "اتحوّل لبيعة"
+const DEP_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي', 'العميل المهم', 'vid', 'اتحوّل لبيعة'];
 const TARGET_HEAD = 'تارجت الشهر (عربيات مباعة)';
 const VIP_SHEET = 'العملاء المهمين';
 const VIP_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'اسم العميل', 'الرقم', 'العربية المطلوبة', 'ملاحظات', 'واتساب', 'ملغي', 'الحالة', 'معاد المتابعة', 'آخر تحديث'];
 // حالة العميل المهم — المفتوحين (جديد/اتكلمنا/جاي يعاين) لو معاد متابعتهم فات أو بقالهم ٣ أيام محدش حدّثهم = متأخرين
-const VST = { new: 'جديد', talk: 'اتكلمنا', visit: 'جاي يعاين', sold: 'اتباع', lost: 'مش مهتم' };
+const VST = { new: 'جديد', talk: 'اتكلمنا', visit: 'جاي يعاين', dep: 'دفع عربون', sold: 'اتباع', lost: 'مش مهتم' };
 const VST_OPEN = { new: 1, talk: 1, visit: 1 }, STALE_DAYS = 3;
 const vstKey_ = v => { v = String(v || '').trim(); for (const k in VST) if (VST[k] === v || k === v) return k; return 'new'; };
 const BACKUP_KEEP = 8; // عدد النسخ الاحتياطية الأسبوعية اللي بتتحفظ (الأقدم بيتكتب عليه)
@@ -48,7 +51,7 @@ function setup() {
   const p = PropertiesService.getScriptProperties();
   p.setProperty('EDIT_PIN', String(EDIT_PIN));
   p.setProperty('VIEW_PIN', String(VIEW_PIN || ''));
-  evSheet_(); saleSheet_(); vipSheet_(); agentsSheet_(); absSheet_(); setSheet_();
+  evSheet_(); saleSheet_(); depSheet_(); vipSheet_(); agentsSheet_(); absSheet_(); setSheet_();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'reportTick').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('reportTick').timeBased().everyHours(1).create();
 }
@@ -79,7 +82,7 @@ function doPost(e) {
     if (b.action === 'events') {
       const day = String(b.day || '');
       if (me || !DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
-      return out_({ ok: true, events: dayRows_(events_(), day), sales: dayRows_(sales_(), day) });
+      return out_({ ok: true, events: dayRows_(events_(), day), sales: dayRows_(sales_(), day), deps: dayRows_(deps_(), day) });
     }
     if (b.action === 'save') {
       const lock = LockService.getScriptLock();
@@ -94,7 +97,9 @@ function doPost(e) {
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
     if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
-      myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]) });
+      myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]),
+      // عرابين السيلز: المفتوحة (لسه ما اتحولتش لبيعة) + عددها في كل يوم آخر ٤٥ يوم
+      mydeps: st.d.dopen.filter(r => r[3] === me), mydagg: st.d.dagg.filter(r => r[1] === me).map(r => [r[0], +r[4]]) });
     return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, st.d));
   } catch (err) {
     return out_({ ok: false, error: 'unavailable', detail: String(err) });
@@ -229,10 +234,16 @@ function vip_(b, role, me, agents) {
 function evSheet_() { return logSheet_(EV_SHEET, EV_HEAD, 0); }
 function saleSheet_() {
   const s = logSheet_(SALE_SHEET, SALE_HEAD, 1);
-  if (String(s.getRange(1, 12).getValue()).trim() !== SALE_HEAD[11]) {
-    s.getRange(1, 12, 1, 2).setValues([SALE_HEAD.slice(11)]);
-    head_(s, SALE_HEAD.length); s.setColumnWidth(12, 220); s.hideColumns(13);
+  if (String(s.getRange(1, 14).getValue()).trim() !== SALE_HEAD[13]) {
+    s.getRange(1, 12, 1, 3).setValues([SALE_HEAD.slice(11)]);
+    head_(s, SALE_HEAD.length); s.setColumnWidth(12, 220); s.hideColumns(13); s.hideColumns(14);
   }
+  return s;
+}
+function depSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(DEP_SHEET);
+  if (!s) { s = logSheet_(DEP_SHEET, DEP_HEAD, 2); s.hideColumns(13); s.setColumnWidth(12, 220); s.setColumnWidth(14, 200); }
   return s;
 }
 function logSheet_(name, headRow, pos) {
@@ -355,6 +366,7 @@ const isCanceled_ = v => v === true || (v !== '' && v !== false && v !== null &&
 
 function events_() { return rows_(evSheet_()); }
 function sales_() { return rows_(saleSheet_(), SALE_HEAD.length); }
+function deps_() { return rows_(depSheet_(), DEP_HEAD.length); }
 function rows_(s, w) {
   const n = s.getLastRow() - 1;
   return n > 0 ? s.getRange(2, 1, n, w || EV_HEAD.length).getValues() : [];
@@ -377,10 +389,14 @@ function summarize_(rows, from, recentFrom) {
 function payload_(sales) {
   const t = today_(), from = shift_(t, -WINDOW_DAYS), recentFrom = shift_(t, -2);
   const L = summarize_(events_(), from, recentFrom), S = summarize_(sales || sales_(), from, recentFrom);
+  const dr = deps_(), D = summarize_(dr, from, recentFrom);
+  // العرابين المفتوحة: [id, وقت, اليوم, agent, cat, العربية, العميل المهم, vid]
+  const dopen = dr.filter(r => r[0] && !isCanceled_(r[10]) && !r[13])
+    .map(r => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, dayStr_(r[2]), String(r[3]), String(r[6]), String(r[9] || ''), String(r[11] || ''), String(r[12] || '')]).slice(-500);
   const s = absSheet_(), n = s.getLastRow() - 1;
   const absent = (n > 0 ? s.getRange(2, 1, n, 2).getValues() : [])
     .map(r => [dayStr_(r[0]), String(r[1])]).filter(r => r[0] >= shift_(t, -7));
-  return { today: t, agg: L.agg, recent: L.recent, sagg: S.agg, srecent: S.recent, absent: absent };
+  return { today: t, agg: L.agg, recent: L.recent, sagg: S.agg, srecent: S.recent, dagg: D.agg, drecent: D.recent, dopen: dopen, absent: absent };
 }
 
 function dayRows_(rows, day) {
@@ -394,6 +410,9 @@ function dayRows_(rows, day) {
  *  {t:'absent', day, agent, on}                    غايب / رجع
  *  {t:'sale', cid, day, agent, cat, src, car, vid} عربية اتباعت (vid = العميل المهم اللي اشترى، اختياري)
  *  {t:'unsale', day, agent}                        يلغي آخر عربية اتسجلت للسيلز ده في اليوم ده
+ *  {t:'dep', cid, day, agent, cat, car, vid}       عميل دفع عربون
+ *  {t:'undep', day, agent}                         يلغي آخر عربون اتسجل للسيلز ده في اليوم ده (لو لسه ما اتحولش لبيعة)
+ *  sale فيها did = العربون اللي اتحوّل للبيعة دي
  */
 function save_(ops, agents) {
   const names = {};
@@ -404,6 +423,8 @@ function save_(ops, agents) {
   const added = [], canceled = [];
   const ss = saleSheet_(), sdata = sales_(), sadded = [], scanceled = [];
   sdata.forEach(r => ids.add(String(r[0])));
+  const ds = depSheet_(), ddata = deps_(), dadded = [], dchg = {};
+  ddata.forEach(r => ids.add(String(r[0])));
   const now = new Date();
   const okDay = d => DAY_RE.test(d) && d <= shift_(today_(), 1) && d >= '2024-01-01';
   let vs = null, vrows = null; const vchg = {};
@@ -435,17 +456,40 @@ function save_(ops, agents) {
       const cid = String(o.cid || '');
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
       const src = SRCS[o.src] ? o.src : ''; // المصدر اختياري
-      const vid = String(o.vid || ''), v = vid ? vipSet(vid, o.agent, 'sold') : null;
+      // لو البيعة دي عربون اتكمل: نعلّم العربون إنه اتحوّل، وناخد العميل المهم بتاعه لو مفيش
+      const did = String(o.did || ''), di = did ? ddata.findIndex(r => String(r[0]) === did && String(r[3]) === o.agent && !isCanceled_(r[10]) && !r[13]) : -1;
+      if (di >= 0) { ddata[di][13] = cid; if (dadded.indexOf(ddata[di]) < 0) dchg[di] = 1; }
+      const vid = String(o.vid || (di >= 0 ? ddata[di][12] : '') || ''), v = vid ? vipSet(vid, o.agent, 'sold') : null;
       const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, String(o.car || '').trim().slice(0, 80), '',
-        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : ''];
+        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : '', di >= 0 ? did : ''];
       sdata.push(row); sadded.push(row); ids.add(cid);
+    } else if (o.t === 'dep') {
+      const cid = String(o.cid || '');
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
+      const vid = String(o.vid || ''), v = vid ? vipSet(vid, o.agent, 'dep') : null;
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, '', '', String(o.car || '').trim().slice(0, 80), '',
+        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : '', ''];
+      ddata.push(row); dadded.push(row); ids.add(cid);
+    } else if (o.t === 'undep') {
+      for (let i = ddata.length - 1; i >= 0; i--) {
+        const r = ddata[i];
+        if (r[0] && !isCanceled_(r[10]) && !r[13] && dayStr_(r[2]) === day && String(r[3]) === o.agent) {
+          r[10] = 'ملغي ' + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm');
+          if (dadded.indexOf(r) < 0) dchg[i] = 1;
+          if (r[12]) vipSet(String(r[12]), o.agent, 'visit');
+          break;
+        }
+      }
     } else if (o.t === 'unsale') {
       for (let i = sdata.length - 1; i >= 0; i--) {
         const r = sdata[i];
         if (r[0] && !isCanceled_(r[10]) && dayStr_(r[2]) === day && String(r[3]) === o.agent) {
           r[10] = 'ملغي ' + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm');
           if (sadded.indexOf(r) < 0) scanceled.push(i);
-          if (r[12]) vipSet(String(r[12]), o.agent, 'visit'); // البيعة اتلغت: العميل يرجع "جاي يعاين"
+          // البيعة اتلغت: لو كانت من عربون، العربون يرجع مفتوح والعميل "دفع عربون" — وإلا العميل يرجع "جاي يعاين"
+          const di = r[13] ? ddata.findIndex(x => String(x[0]) === String(r[13])) : -1;
+          if (di >= 0) { ddata[di][13] = ''; if (dadded.indexOf(ddata[di]) < 0) dchg[di] = 1; }
+          if (r[12]) vipSet(String(r[12]), o.agent, di >= 0 ? 'dep' : 'visit');
           break;
         }
       }
@@ -462,6 +506,8 @@ function save_(ops, agents) {
   if (added.length) s.getRange(s.getLastRow() + 1, 1, added.length, EV_HEAD.length).setValues(added);
   scanceled.forEach(i => ss.getRange(i + 2, 11).setValue(sdata[i][10]));
   if (sadded.length) ss.getRange(ss.getLastRow() + 1, 1, sadded.length, SALE_HEAD.length).setValues(sadded);
+  Object.keys(dchg).forEach(i => ds.getRange(+i + 2, 11, 1, 4).setValues([[ddata[i][10], ddata[i][11], ddata[i][12], ddata[i][13]]]));
+  if (dadded.length) ds.getRange(ds.getLastRow() + 1, 1, dadded.length, DEP_HEAD.length).setValues(dadded);
   Object.keys(vchg).forEach(i => vs.getRange(+i + 2, 12, 1, 3).setValues([[vrows[i][11], vrows[i][12] || '', vrows[i][13]]]));
 }
 
@@ -517,7 +563,10 @@ function sendPeriod_(from, to, kind, emails) {
   const dl = k => AR(+k.slice(8)) + ' ' + MO[+k.slice(5, 7) - 1];
   const len = Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8))) / 864e5) + 1;
   const pf = kind === 'month' ? shift_(from.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift_(from, -len), pt = shift_(from, -1);
-  const L = {}, S = {}, SC = zc_(), LC = zc_();
+  const L = {}, S = {}, SC = zc_(), LC = zc_(), DP = {}, DOP = {};
+  let dT = 0, dO = 0;
+  deps_().forEach(r => { if (!r[0] || isCanceled_(r[10])) return; const d = dayStr_(r[2]), a = String(r[3]);
+    if (d >= from && d <= to) { dT++; DP[a] = (DP[a] || 0) + 1; } if (!r[13]) { dO++; DOP[a] = (DOP[a] || 0) + 1; } });
   let lT = 0, sT = 0, lP = 0, sP = 0;
   events.forEach(r => { if (!r[0] || isCanceled_(r[10])) return; const d = dayStr_(r[2]);
     if (d >= from && d <= to) { lT++; L[r[3]] = (L[r[3]] || 0) + 1; if (r[6] in LC) LC[r[6]]++; } else if (d >= pf && d <= pt) lP++; });
@@ -539,19 +588,20 @@ function sendPeriod_(from, to, kind, emails) {
   const title = kind === 'month' ? 'التقرير الشهري — ' + MO[+to.slice(5, 7) - 1] + ' ' + AR(to.slice(0, 4)) : 'التقرير الأسبوعي — من ' + dl(from) + ' لـ ' + dl(to);
   const th = 'style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;color:#666;font-weight:600"';
   const td = 'style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right"';
-  const list = agents.filter(a => a.active || L[a.key] || S[a.key]).sort((x, y) => (S[y.key] || 0) - (S[x.key] || 0) || (L[y.key] || 0) - (L[x.key] || 0));
+  const list = agents.filter(a => a.active || L[a.key] || S[a.key] || DP[a.key] || DOP[a.key]).sort((x, y) => (S[y.key] || 0) - (S[x.key] || 0) || (L[y.key] || 0) - (L[x.key] || 0));
   let h = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1b1a1c;max-width:680px">';
   h += '<div style="background:#1b1a1c;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0"><div style="font-size:14px">أفندينا موتورز — ' + title + '</div>'
     + '<div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:6px">'
     + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(sT) + ' 🚗</div><div style="font-size:13px">عربية اتباعت · ' + cmp(sT, sP) + '</div></div>'
     + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(lT) + '</div><div style="font-size:13px">عميل اتوزع · ' + cmp(lT, lP) + '</div></div>'
-    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + pct(sT, lT) + '</div><div style="font-size:13px">نسبة التحويل (الفترة اللي قبلها ' + pct(sP, lP) + ')</div></div></div></div>';
+    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + pct(sT, lT) + '</div><div style="font-size:13px">نسبة التحويل (الفترة اللي قبلها ' + pct(sP, lP) + ')</div></div>'
+    + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(dT) + ' 💰</div><div style="font-size:13px">عربون في الفترة · ' + AR(dO) + ' مفتوحين دلوقتي</div></div></div></div>';
   h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
-  h += '<h3 style="margin:6px 0">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th>'
+  h += '<h3 style="margin:6px 0">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th><th ' + th + '>💰 عربون</th><th ' + th + '>💰 مفتوحة</th>'
     + (kind === 'month' ? '<th ' + th + '>التارجت</th>' : '') + '<th ' + th + '>⭐ اتضافوا</th><th ' + th + '>⭐ اتباعوا</th><th ' + th + '>⏰ متأخرين في المتابعة</th></tr>';
   list.forEach(a => {
     const l = L[a.key] || 0, sv = S[a.key] || 0, o = VO[a.key] || 0;
-    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + AR(l) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + pct(sv, l) + '</td>'
+    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + AR(l) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + pct(sv, l) + '</td><td ' + td + '>' + AR(DP[a.key] || 0) + '</td><td ' + td + '>' + AR(DOP[a.key] || 0) + '</td>'
       + (kind === 'month' ? '<td ' + td + '>' + (a.target ? AR(sv) + ' / ' + AR(a.target) + ' (' + AR(Math.round(sv / a.target * 100)) + '٪)' : '—') + '</td>' : '')
       + '<td ' + td + '>' + AR(VA[a.key] || 0) + '</td><td ' + td + '>' + AR(VS[a.key] || 0) + '</td><td ' + td + (o ? ' style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;color:#c1121f;font-weight:700"' : '') + '>' + AR(o) + '</td></tr>';
   });
@@ -588,6 +638,13 @@ function sendReport_(day, emails) {
     if (dd === day) { sToday++; SD[ag] = (SD[ag] || 0) + 1; }
     if (dd >= mStart && dd <= day) { sMonth++; MT[ag] = (MT[ag] || 0) + 1; }
   });
+  const DD = {}, DO = {}; let dToday = 0, dOpen = 0;
+  deps_().forEach(r => {
+    if (!r[0] || isCanceled_(r[10])) return;
+    const ag = String(r[3]);
+    if (dayStr_(r[2]) === day) { dToday++; DD[ag] = (DD[ag] || 0) + 1; }
+    if (!r[13]) { dOpen++; DO[ag] = (DO[ag] || 0) + 1; }
+  });
   events_().forEach(r => {
     if (!r[0] || isCanceled_(r[10])) return;
     const dd = dayStr_(r[2]), ag = String(r[3]);
@@ -601,28 +658,29 @@ function sendReport_(day, emails) {
   const cmp = diff === 0 ? 'نفس امبارح' : diff > 0 ? '▲ ' + AR(diff) + ' عن امبارح' : '▼ ' + AR(-diff) + ' عن امبارح';
   const th = 'style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;color:#666;font-weight:600"';
   const td = 'style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right"';
-  const list = agents.filter(a => a.active || A[a.key] || MT[a.key] || SD[a.key])
+  const list = agents.filter(a => a.active || A[a.key] || MT[a.key] || SD[a.key] || DD[a.key] || DO[a.key])
     .map(a => ({ a: a, v: A[a.key] || { personal: 0, expat: 0, saudi: 0, other: 0 } }))
     .sort((p, q) => sum_(q.v) - sum_(p.v));
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   let h = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1b1a1c;max-width:640px">';
   h += '<div style="background:#c1121f;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0"><div style="font-size:14px">تقرير عملاء أفندينا — ' + label + '</div>'
     + '<div style="font-size:40px;font-weight:800;line-height:1.2">' + AR(total) + ' عميل</div><div style="font-size:13px">' + cmp + '</div>'
-    + '<div style="font-size:15px;margin-top:6px">🚗 عربيات اتباعت النهارده: <b>' + AR(sToday) + '</b> · من أول الشهر: <b>' + AR(sMonth) + '</b></div></div>';
+    + '<div style="font-size:15px;margin-top:6px">🚗 عربيات اتباعت النهارده: <b>' + AR(sToday) + '</b> · من أول الشهر: <b>' + AR(sMonth) + '</b></div>'
+    + '<div style="font-size:15px">💰 عرابين النهارده: <b>' + AR(dToday) + '</b> · عرابين مفتوحة (لسه ما كملتش): <b>' + AR(dOpen) + '</b></div></div>';
   h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
   h += '<h3 style="margin:6px 0">التصنيفات</h3><p style="margin:0">' + Object.keys(CATS).map(c => CATS[c] + ': <b>' + AR(T[c] || 0) + '</b>').join(' · ') + '</p>';
   if (Object.keys(SRCS).some(k => S[k])) h += '<h3 style="margin:14px 0 6px">المصادر</h3><p style="margin:0">' + (Object.keys(SRCS).filter(k => S[k]).map(k => SRCS[k] + ': <b>' + AR(S[k]) + '</b>').join(' · ') || '—') + '</p>';
   h += '<h3 style="margin:14px 0 6px">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th>'
-    + Object.keys(CATS).map(c => '<th ' + th + '>' + CATS[c] + '</th>').join('') + '<th ' + th + '>عملاء النهارده</th><th ' + th + '>اتباع النهارده</th><th ' + th + '>مبيعات الشهر / التارجت</th></tr>';
+    + Object.keys(CATS).map(c => '<th ' + th + '>' + CATS[c] + '</th>').join('') + '<th ' + th + '>عملاء النهارده</th><th ' + th + '>💰 عربون النهارده</th><th ' + th + '>💰 عرابين مفتوحة</th><th ' + th + '>اتباع النهارده</th><th ' + th + '>مبيعات الشهر / التارجت</th></tr>';
   list.forEach(({ a, v }) => {
     const mt = MT[a.key] || 0;
     const tg = a.target ? AR(mt) + ' / ' + AR(a.target) + ' (' + AR(Math.round(mt / a.target * 100)) + '٪)' : AR(mt);
     h += '<tr><td ' + td + '><b>' + a.name + '</b></td>' + Object.keys(CATS).map(c => '<td ' + td + '>' + AR(v[c]) + '</td>').join('')
-      + '<td ' + td + '><b>' + AR(sum_(v)) + '</b></td><td ' + td + '>' + AR(SD[a.key] || 0) + '</td><td ' + td + '>' + tg + '</td></tr>';
+      + '<td ' + td + '><b>' + AR(sum_(v)) + '</b></td><td ' + td + '>' + AR(DD[a.key] || 0) + '</td><td ' + td + '>' + AR(DO[a.key] || 0) + '</td><td ' + td + '>' + AR(SD[a.key] || 0) + '</td><td ' + td + '>' + tg + '</td></tr>';
   });
   h += '</table><p style="color:#888;font-size:12px;margin-top:14px">التارجت محسوب لحد يوم ' + AR(d) + ' من ' + AR(daysInMonth)
     + '. التقرير ده بيتبعت لوحده كل يوم، وتقدر تغيّر الإيميلات والساعة من تاب "الإعدادات" في الشيت.</p></div></div>';
-  MailApp.sendEmail({ to: emails.join(','), subject: '📊 عملاء أفندينا — ' + label + ': ' + AR(total) + ' عميل · ' + AR(sToday) + ' عربية اتباعت', htmlBody: h, name: 'أفندينا موتورز' });
+  MailApp.sendEmail({ to: emails.join(','), subject: '📊 عملاء أفندينا — ' + label + ': ' + AR(total) + ' عميل · ' + AR(sToday) + ' عربية اتباعت' + (dToday ? ' · ' + AR(dToday) + ' عربون' : ''), htmlBody: h, name: 'أفندينا موتورز' });
 }
 
 function sum_(v) { return (v.personal || 0) + (v.expat || 0) + (v.saudi || 0) + (v.other || 0); }
