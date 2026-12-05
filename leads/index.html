@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--v-new:#6b6670;--v-talk:#1877f2;--v-visit:#b87500;--v-sold:#0a7a4a;--v-lost:#8a8490;color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1c,#f3f0f1);--mute:light-dark(#6b6670,#a9a3ab);--line:light-dark(#e7e2e4,#2e2a30);--card:light-dark(#faf7f7,#1d1a1e);--red:#c1121f;--red2:light-dark(#9b0e19,#ef4b56);--c1:#c1121f;--c2:light-dark(#4b3a8c,#9a88e6);--c3:light-dark(#0a7c72,#36c2b2);--c4:light-dark(#b87500,#f2b23c);
+:root{--v-new:#6b6670;--v-talk:#1877f2;--v-visit:#b87500;--v-dep:#c1121f;--v-sold:#0a7a4a;--v-lost:#8a8490;color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1c,#f3f0f1);--mute:light-dark(#6b6670,#a9a3ab);--line:light-dark(#e7e2e4,#2e2a30);--card:light-dark(#faf7f7,#1d1a1e);--red:#c1121f;--red2:light-dark(#9b0e19,#ef4b56);--c1:#c1121f;--c2:light-dark(#4b3a8c,#9a88e6);--c3:light-dark(#0a7c72,#36c2b2);--c4:light-dark(#b87500,#f2b23c);
 --s-fb:#1877f2;--s-ig:light-dark(#c13584,#e45aa6);--s-tt:light-dark(#1b1a1c,#f3f0f1);--s-wa:light-dark(#128c4b,#25d366);--s-ref:light-dark(#b87500,#f2b23c);--s-walk:light-dark(#0a7c72,#36c2b2);--s-other:light-dark(#8a8490,#7d7782)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -115,6 +115,8 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
 .sale .m{background:var(--line);color:var(--ink);font-size:24px}
 .sale .p{background:var(--ink);color:var(--bg);font-size:16px}
 .sale span{font-weight:700;white-space:nowrap}.sale span b{font-size:22px}
+.sale.dep{border-color:var(--c4);margin-top:6px}.sale.dep .p{background:var(--c4);color:#fff}
+#depPick[hidden]{display:none}#depSel{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:0 10px;margin:4px 0 8px}
 .k.big .ks{font-style:normal;font-size:14px;font-weight:700;color:#1b1a1c;width:100%}
 #cats2{margin:10px 0 0}
 .toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:30}
@@ -207,6 +209,8 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
     <div class="mk"><div><span>النهارده</span><b id="m0">٠</b></div><div><span>آخر ٧ أيام</span><b id="m7">٠</b></div><div><span id="mPL">الشهر اللي فات</span><b id="mP">٠</b></div></div>
   </div></div>
   <div class="wrap" style="padding:20px 0 44px">
+    <div class="box" style="margin-bottom:14px"><h2 style="margin-top:0">💰 عملائك اللي دفعوا عربون</h2>
+      <p class="muted" id="mDepN" style="margin:-6px 0 8px"></p><table id="mDep"></table></div>
     <div class="box"><h2 style="margin-top:0">العملاء اللي اتوزعوا عليك</h2>
       <div class="lk" id="mLk"><button data-lp="d" aria-pressed="true"><span>النهارده</span><b id="mL0">٠</b></button><button data-lp="w" aria-pressed="false"><span>آخر ٧ أيام</span><b id="mL7">٠</b></button><button data-lp="m" aria-pressed="false"><span>الشهر ده</span><b id="mLM">٠</b></button></div>
       <div class="bars" id="mLCats"></div><p class="muted" id="mConv" style="margin:10px 0 0"></p></div>
@@ -237,7 +241,7 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
   <div class="sum"><b id="mySum">٠</b><div><strong id="sumDay">عملاء النهارده</strong> · <span id="saveSt">…</span></div><div class="cs" id="catSum"></div></div>
   <div class="turn" id="turn" hidden><span>الدور على</span><strong id="turnN"></strong><small id="turnA"></small></div>
   <div class="cards" id="cards"></div>
-  <p class="muted">كل ما عميل يتوزع، دوس + عند السيلز اللي خده في التصنيف بتاعه وهيتسجل على طول. لو غلطت دوس − وهيتلغي آخر عميل اتسجل. لو حد مش موجود النهارده دوس "غايب" عشان الدور يعدّيه. ولما سيلز يبيع عربية دوس "🚗 عربية اتباعت" في الكارت بتاعه.</p>
+  <p class="muted">كل ما عميل يتوزع، دوس + عند السيلز اللي خده في التصنيف بتاعه وهيتسجل على طول. لو غلطت دوس − وهيتلغي آخر عميل اتسجل. لو حد مش موجود النهارده دوس "غايب" عشان الدور يعدّيه. ولما سيلز يبيع عربية دوس "🚗 عربية اتباعت" في الكارت بتاعه، ولو العميل دفع عربون بس دوس "💰 دفع عربون" (العربون مش بيتحسب من التارجت لحد ما يتحوّل لبيعة).</p>
 </section>
 
 <style>
@@ -306,7 +310,7 @@ tr.tot td{font-weight:800;border-bottom:0}
   <h2>⭐ العملاء المهمين اللي السيلز ضافوهم</h2>
   <div class="tools">
     <select id="vfa" aria-label="السيلز"><option value="">كل السيلز</option></select>
-    <select id="vfs" aria-label="الحالة"><option value="">كل الحالات</option><option value="due">⏰ محتاجين متابعة</option><option value="new">جديد</option><option value="talk">اتكلمنا</option><option value="visit">جاي يعاين</option><option value="sold">اتباع</option><option value="lost">مش مهتم</option></select>
+    <select id="vfs" aria-label="الحالة"><option value="">كل الحالات</option><option value="due">⏰ محتاجين متابعة</option><option value="new">جديد</option><option value="talk">اتكلمنا</option><option value="visit">جاي يعاين</option><option value="dep">دفع عربون</option><option value="sold">اتباع</option><option value="lost">مش مهتم</option></select>
     <input type="search" id="vq" placeholder="دوّر برقم أو اسم أو عربية" style="min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font:inherit;flex:1;min-width:180px">
     <button class="btn" id="vcsv">نسخ CSV</button>
   </div>
@@ -317,8 +321,8 @@ tr.tot td{font-weight:800;border-bottom:0}
 <div class="toast" id="toast" role="status"></div>
 
 <div class="sheet" id="pick" hidden><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="pickT">
-  <h2 id="pickT"></h2><p class="muted" style="margin:0">اختار التصنيف ودوس سجّل.</p>
-  <div id="saleBox"><div id="vipPick" hidden><strong style="font-size:14px">⭐ العميل اللي اشترى (اختياري)</strong><select id="vipSel"></select></div><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
+  <h2 id="pickT"></h2><p class="muted" style="margin:0" id="pickSub">اختار التصنيف ودوس سجّل.</p>
+  <div id="saleBox"><div id="depPick" hidden><strong style="font-size:14px">💰 العربون اللي كمّل (اختياري)</strong><select id="depSel"></select></div><div id="vipPick" hidden><strong style="font-size:14px">⭐ العميل اللي اشترى (اختياري)</strong><select id="vipSel"></select></div><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
   <button class="btn" id="saleOk" style="width:100%;min-height:56px;margin-top:12px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:17px">🚗 سجّل البيعة</button>
   <button class="btn" id="pickX" style="width:100%;margin-top:8px">إلغاء</button>
 </div></div>
@@ -362,7 +366,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 /* ---------- state ---------- */
 let AG=[],AGN={};              // AG: [{key,name,active,target}]
-let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[],myLeads=[],myRank=null;  // آخر حاجة جت من الشيت
+let srv={agg:[],recent:[],sagg:[],srecent:[],dagg:[],drecent:[],dopen:[],absent:[]};let role='',mySales=[],myLeads=[],myRank=null,myDeps=[],myDagg=[];  // آخر حاجة جت من الشيت
 let pending=[];                // عمليات اتعملت على الموبايل ولسه متأكدتش من الشيت
 let writable=true,pin='',connected=false;
 let todayK=dk(new Date());
@@ -395,7 +399,18 @@ function view(){
       if(i>=0){const r=srecent.splice(i,1)[0];sb(o.day,o.agent,r.cat,r.src,-1)}
       else for(const k of scells.keys())if(k.startsWith(o.day+'|'+o.agent+'|')&&scells.get(k)>0){scells.set(k,scells.get(k)-1);break}}
   }
-  return V={cells,recent,absent,scells,srecent};
+  /* العرابين */
+  const dcells=new Map(),drecent=srv.drecent.map(r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],car:r[6]}));
+  let dopen=srv.dopen.map(r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],car:r[5],client:r[6],vid:r[7]}));
+  const db=(day,agent,cat,n)=>{const k=day+'|'+agent+'|'+cat;dcells.set(k,(dcells.get(k)||0)+n)};
+  for(const [day,agent,cat,,n] of srv.dagg)db(day,agent,cat,+n);
+  for(const o of pending){
+    if(o.t==='dep'){db(o.day,o.agent,o.cat,1);const r={id:o.cid,ts:o.ts,day:o.day,agent:o.agent,cat:o.cat,car:o.car||'',client:o.client||'',vid:o.vid||''};drecent.push(r);dopen.push(r)}
+    else if(o.t==='undep'){let i=-1;for(let j=dopen.length-1;j>=0;j--)if(dopen[j].day===o.day&&dopen[j].agent===o.agent){i=j;break}
+      if(i>=0){const r=dopen.splice(i,1)[0];db(o.day,o.agent,r.cat,-1);const k=drecent.findIndex(x=>x.id===r.id);if(k>=0)drecent.splice(k,1)}}
+    else if(o.t==='sale'&&o.did)dopen=dopen.filter(r=>r.id!==o.did);
+  }
+  return V={cells,recent,absent,scells,srecent,dcells,drecent,dopen};
 }
 function dirty(){V=null}
 /* مجموع فترة: لكل سيلز (تصنيفات) ولكل مصدر */
@@ -405,6 +420,11 @@ function agg(from,to){
     if(day<from||day>to)continue;if(m[agent]&&cat in m[agent]){m[agent][cat]+=n;if(s in src)src[s]+=n}}
   return {m,src};
 }
+/* العرابين في فترة لكل سيلز */
+function dagg(from,to){const m={};let all=0;for(const a of AG)m[a.key]=0;
+  for(const [k,n] of view().dcells){if(n<=0)continue;const [day,agent]=k.split('|');if(day<from||day>to||!(agent in m))continue;m[agent]+=n;all+=n}
+  return {m,all}}
+const openDeps=a=>view().dopen.filter(r=>!a||r.agent===a);
 const dayCounts=(day,a)=>agg(day,day).m[a]||zc();
 /* المبيعات في فترة: لكل سيلز، لكل مصدر، لكل تصنيف */
 function sagg(from,to){
@@ -432,7 +452,8 @@ function renderCards(){
   if(sig===cardsSig)return;cardsSig=sig;
   $('#cards').innerHTML=act.length?act.map(({key:a,name:n})=>`<div class="card" data-a="${a}"><div class="ch"><strong>${esc(n)}</strong><span class="tag" id="nx_${a}" hidden>عليه الدور</span><button class="abs" data-abs="${a}" aria-pressed="false">غايب</button><b id="t_${a}">٠</b></div>
 <div class="mini">${CAT.map(([k,cn,v])=>`<div class="cell" style="--c:var(${v})"><span>${cn}</span><div class="st"><button class="m" data-a="${a}" data-k="${k}" data-s="-1" aria-label="إلغاء آخر عميل ${cn} — ${esc(n)}">−</button><output id="n_${a}_${k}" aria-live="polite">٠</output><button data-a="${a}" data-k="${k}" data-s="1" aria-label="عميل جديد ${cn} — ${esc(n)}">+</button></div></div>`).join('')}</div>
-<div class="sale"><button class="m" data-unsale="${a}" aria-label="إلغاء آخر عربية اتباعت — ${esc(n)}">−</button><span>مبيعات: <b id="s_${a}">٠</b></span><button class="p" data-sale="${a}">🚗 عربية اتباعت</button></div></div>`).join('')
+<div class="sale"><button class="m" data-unsale="${a}" aria-label="إلغاء آخر عربية اتباعت — ${esc(n)}">−</button><span>مبيعات: <b id="s_${a}">٠</b></span><button class="p" data-sale="${a}">🚗 عربية اتباعت</button></div>
+<div class="sale dep"><button class="m" data-undep="${a}" aria-label="إلغاء آخر عربون — ${esc(n)}">−</button><span>عربون: <b id="d_${a}">٠</b></span><button class="p" data-dep="${a}">💰 دفع عربون</button></div></div>`).join('')
   :'<p class="note">مفيش سيلز لسه. ضيف أسماءهم في تاب "السيلز" في الشيت.</p>';
 }
 function st(t,ok){const e=$('#saveSt');e.textContent=t;e.classList.toggle('ok',!!ok)}
@@ -446,8 +467,9 @@ function renderEntry(){
     for(const [k] of CAT){$(`#n_${a}_${k}`).textContent=ar(f[k]);T[k]+=f[k]}
     const off=vw.absent.has(cur.day+'|'+a);$(`[data-abs="${a}"]`).setAttribute('aria-pressed',off);$(`.card[data-a="${a}"]`).classList.toggle('off',off)}
   const S=sagg(cur.day,cur.day);for(const {key:a} of active())$('#s_'+a).textContent=ar(S.m[a]);
+  const DG=dagg(cur.day,cur.day);for(const {key:a} of active())$('#d_'+a).textContent=ar(DG.m[a]);
   $('#mySum').textContent=ar(tot(T));
-  $('#catSum').innerHTML=CAT.map(([k,n,v])=>`<span><i style="background:var(${v})"></i>${n}: <strong>${ar(T[k])}</strong></span>`).join('')+`<span>🚗 اتباع: <strong>${ar(S.all)}</strong></span>`;
+  $('#catSum').innerHTML=CAT.map(([k,n,v])=>`<span><i style="background:var(${v})"></i>${n}: <strong>${ar(T[k])}</strong></span>`).join('')+`<span>🚗 اتباع: <strong>${ar(S.all)}</strong></span><span>💰 عربون: <strong>${ar(DG.all)}</strong></span>`;
   renderTurn();
   if(pending.length)st('بيتحفظ…');
   else{let last=0;for(const r of vw.recent)if(r.day===cur.day&&r.ts>last)last=r.ts;
@@ -475,6 +497,9 @@ $('#dpick').addEventListener('change',e=>{if(!e.target.value)return;cur.day=e.ta
 function canWrite(){if(!connected||!writable){toast(connected?'انت داخل مشاهدة بس':'مش متصل — مش هيتحفظ');return false}return true}
 $('#cards').addEventListener('click',e=>{
   const sb=e.target.closest('button[data-sale]');if(sb){if(canWrite())openPick(sb.dataset.sale);return}
+  const dp=e.target.closest('button[data-dep]');if(dp){if(canWrite())openPick(dp.dataset.dep,'dep');return}
+  const ud=e.target.closest('button[data-undep]');
+  if(ud){if(!canWrite())return;const a=ud.dataset.undep;if(!openDeps(a).some(r=>r.day===cur.day)){toast('مفيش عربون مفتوح اتسجل اليوم ده عشان يتلغي');return}send({t:'undep',day:cur.day,agent:a});toast(`اتلغى آخر عربون — ${AGN[a]}`);return}
   const ub=e.target.closest('button[data-unsale]');
   if(ub){if(!canWrite())return;const a=ub.dataset.unsale;if(!sagg(cur.day,cur.day).m[a])return;send({t:'unsale',day:cur.day,agent:a});toast(`اتلغت آخر عربية اتباعت — ${AGN[a]}`);return}
   const ab=e.target.closest('button[data-abs]');
@@ -491,19 +516,26 @@ $('#cards').addEventListener('click',e=>{
 let pick=null,lastFocus=null;
 $('#saleCats').innerHTML=CAT.map(([c,n])=>`<button type="button" data-sc="${c}" aria-pressed="false">${n}</button>`).join('');
 $('#saleCats').addEventListener('click',e=>{const b=e.target.closest('button[data-sc]');if(!b)return;$$('#saleCats button').forEach(x=>x.setAttribute('aria-pressed',x===b));pick.k=b.dataset.sc});
-function openPick(a){
-  pick={a,k:null};lastFocus=document.activeElement;
-  $('#pickT').textContent=`🚗 عربية اتباعت — ${AGN[a]}`;
+function openPick(a,mode){
+  pick={a,k:null,mode:mode||'sale'};lastFocus=document.activeElement;const dep=pick.mode==='dep';
+  $('#pickT').textContent=dep?`💰 عميل دفع عربون — ${AGN[a]}`:`🚗 عربية اتباعت — ${AGN[a]}`;
+  $('#pickSub').textContent=dep?'اختار التصنيف ودوس سجّل. العربون مش بيتحسب من التارجت لحد ما يتحوّل لبيعة.':'اختار التصنيف ودوس سجّل.';
+  $('#saleOk').textContent=dep?'💰 سجّل العربون':'🚗 سجّل البيعة';
+  const dl=dep?[]:openDeps(a).sort((x,y)=>y.ts-x.ts);$('#depPick').hidden=!dl.length;
+  $('#depSel').innerHTML='<option value="">— بيعة جديدة مش من عربون —</option>'+dl.map(r=>`<option value="${esc(r.id)}">${esc([parse(r.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}),CATN[r.cat],r.car,r.client].filter(Boolean).join(' · '))}</option>`).join('');
   $('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
-  fillVipPick();if(!vipLoaded)loadVip();
+  $('#vipSel').value='';fillVipPick();if(!vipLoaded)loadVip();
   $('#pick').hidden=false;$('#saleCats button').focus();
 }
 /* العملاء المهمين المفتوحين للسيلز ده — يختار منهم اللي اشترى */
 function fillVipPick(){if(!pick)return;const sel=$('#vipSel'),cur=sel.value;
-  const l=vip.filter(v=>v.agent===pick.a&&VOPEN[v.st]).sort((x,y)=>y.upd-x.upd);
+  const l=vip.filter(v=>v.agent===pick.a&&VPICK[v.st]).sort((x,y)=>y.upd-x.upd);
   $('#vipPick').hidden=!l.length;
   sel.innerHTML='<option value="">— مش من العملاء المهمين —</option>'+l.map(v=>`<option value="${esc(v.id)}">${esc([v.name||'عميل',v.phone,v.car].filter(Boolean).join(' · '))}</option>`).join('');
   sel.value=l.some(v=>v.id===cur)?cur:''}
+$('#depSel').addEventListener('change',e=>{const r=openDeps(pick&&pick.a).find(x=>x.id===e.target.value);if(!r)return;
+  if(r.car&&!$('#carIn').value.trim())$('#carIn').value=r.car;pick.k=r.cat;$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===r.cat));
+  if(r.vid&&[...$('#vipSel').options].some(o=>o.value===r.vid))$('#vipSel').value=r.vid});
 $('#vipSel').addEventListener('change',e=>{const v=vip.find(x=>x.id===e.target.value);if(v&&v.car&&!$('#carIn').value.trim())$('#carIn').value=v.car.slice(0,80)});
 function closePick(){$('#pick').hidden=true;pick=null;lastFocus?.focus?.()}
 $('#pickX').addEventListener('click',closePick);
@@ -511,13 +543,17 @@ $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick()});
 $('#saleOk').addEventListener('click',()=>{if(!pick)return;const {a,k}=pick;
   if(!k){toast('اختار التصنيف الأول');return}
-  const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid);if(vv){vv.st='sold';vv.upd=Date.now()}
-  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car:$('#carIn').value.trim().slice(0,80),...(vid?{vid}:{})});
+  const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid),car=$('#carIn').value.trim().slice(0,80);
+  if(pick.mode==='dep'){if(vv){vv.st='dep';vv.upd=Date.now()}
+    send({t:'dep',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,car,...(vid?{vid,client:[vv.name,vv.phone].filter(Boolean).join(' · ')}:{})});
+    closePick();toast(`💰 اتسجل عربون لـ ${AGN[a]}`);return}
+  const did=$('#depPick').hidden?'':$('#depSel').value;if(vv){vv.st='sold';vv.upd=Date.now()}
+  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car,...(vid?{vid}:{}),...(did?{did}:{})});
   closePick();toast(`🚗 مبروك! اتسجلت عربية لـ ${AGN[a]}`)});
 
 /* ---------- الحفظ ---------- */
 let queue=[],pumping=false,inflight=0,gen=0;
-const wire=o=>{const {ts,...w}=o;return w};
+const wire=o=>{const {ts,client,...w}=o;return w};
 function send(o){pending.push(o);queue.push(o);dirty();renderAll();pump()}
 async function pump(){
   if(pumping)return;pumping=true;
@@ -549,7 +585,7 @@ function renderTop(){const t=todayK,{m}=agg(t,t);let all=0;
   for(const [c] of CAT){const s=AG.reduce((x,a)=>x+m[a.key][c],0);$('#k_'+c).textContent=ar(s);all+=s}
   $('#kT').textContent=ar(all);
   const y=dk(add(parse(t),-1)),my=agg(y,y).m,ya=AG.reduce((x,a)=>x+tot(my[a.key]),0),d=all-ya;
-  $('#kS').textContent='🚗 اتباع النهارده: '+ar(sagg(t,t).all);
+  $('#kS').textContent='🚗 اتباع النهارده: '+ar(sagg(t,t).all)+' · 💰 عربون: '+ar(dagg(t,t).all);
   $('#kSub').textContent=ya||all?(d===0?'نفس امبارح':d>0?`▲ ${ar(d)} عن امبارح`:`▼ ${ar(-d)} عن امبارح`):' ';
 }
 function renderTargets(){
@@ -566,12 +602,13 @@ function renderTargets(){
 function renderBoard(){
   const [from,to,label]=inRange(),{m,src}=agg(from,to),S=sagg(from,to);
   $('#tblTitle').textContent=`أعداد السيلز — ${label}`;$('#catT').textContent=`التصنيفات — ${label}`;
-  const list=AG.filter(a=>a.active||tot(m[a.key])||S.m[a.key]).map(a=>({n:a.name,...m[a.key],t:tot(m[a.key]),s:S.m[a.key]})).sort((x,y)=>y.s-x.s||y.t-x.t);
+  const DG=dagg(from,to),OD={};for(const r of openDeps())OD[r.agent]=(OD[r.agent]||0)+1;
+  const list=AG.filter(a=>a.active||tot(m[a.key])||S.m[a.key]||DG.m[a.key]||OD[a.key]).map(a=>({n:a.name,...m[a.key],t:tot(m[a.key]),s:S.m[a.key],d:DG.m[a.key],o:OD[a.key]||0})).sort((x,y)=>y.s-x.s||y.d-x.d||y.t-x.t);
   const T=zc();for(const [c] of CAT)T[c]=list.reduce((s,r)=>s+r[c],0);const TT=tot(T);
   const conv=(s,t)=>t?ar(Math.round(s/t*100))+'٪':'—';
-  $('#tbl').innerHTML=`<thead><tr><th>السيلز</th>${CAT.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">إجمالي العملاء</th><th class="n">🚗 اتباع</th><th class="n">نسبة التحويل</th></tr></thead><tbody>`+
-    list.map(r=>`<tr><td><strong>${esc(r.n)}</strong></td>${CAT.map(([c])=>`<td class="n">${ar(r[c])}</td>`).join('')}<td class="n"><strong>${ar(r.t)}</strong></td><td class="n"><strong>${ar(r.s)}</strong></td><td class="n">${conv(r.s,r.t)}</td></tr>`).join('')+
-    `<tr class="tot"><td>الكل</td>${CAT.map(([c])=>`<td class="n">${ar(T[c])}</td>`).join('')}<td class="n">${ar(TT)}</td><td class="n">${ar(S.all)}</td><td class="n">${conv(S.all,TT)}</td></tr></tbody>`;
+  $('#tbl').innerHTML=`<thead><tr><th>السيلز</th>${CAT.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">إجمالي العملاء</th><th class="n">🚗 اتباع</th><th class="n">💰 عربون</th><th class="n">💰 عرابين مفتوحة</th><th class="n">نسبة التحويل</th></tr></thead><tbody>`+
+    list.map(r=>`<tr><td><strong>${esc(r.n)}</strong></td>${CAT.map(([c])=>`<td class="n">${ar(r[c])}</td>`).join('')}<td class="n"><strong>${ar(r.t)}</strong></td><td class="n"><strong>${ar(r.s)}</strong></td><td class="n">${ar(r.d)}</td><td class="n">${ar(r.o)}</td><td class="n">${conv(r.s,r.t)}</td></tr>`).join('')+
+    `<tr class="tot"><td>الكل</td>${CAT.map(([c])=>`<td class="n">${ar(T[c])}</td>`).join('')}<td class="n">${ar(TT)}</td><td class="n">${ar(S.all)}</td><td class="n">${ar(DG.all)}</td><td class="n">${ar(openDeps().length)}</td><td class="n">${conv(S.all,TT)}</td></tr></tbody>`;
   const cm=Math.max(...CAT.map(([c])=>T[c]));
   $('#cats').innerHTML=CAT.map(([c,n,v])=>bar(n,T[c],cm,TT,`var(${v})`)).join('');
   $('#convT').textContent=`نسبة التحويل — ${label}`;
@@ -592,11 +629,11 @@ function renderBoard(){
 $('#rep').addEventListener('click',async()=>{
   const [from,to,label]=inRange(),{m,src}=agg(from,to);
   const T=zc();for(const [c] of CAT)T[c]=AG.reduce((s,a)=>s+m[a.key][c],0);
-  const S=sagg(from,to);
-  const lines=[`📊 تقرير عملاء أفندينا — ${from===to?fmtDay(from):label}`,`الإجمالي: ${ar(tot(T))} عميل · 🚗 ${ar(S.all)} عربية اتباعت`,...CAT.map(([c,n])=>`• ${n}: ${ar(T[c])}`)];
+  const S=sagg(from,to),DG=dagg(from,to);
+  const lines=[`📊 تقرير عملاء أفندينا — ${from===to?fmtDay(from):label}`,`الإجمالي: ${ar(tot(T))} عميل · 🚗 ${ar(S.all)} عربية اتباعت · 💰 ${ar(DG.all)} عربون`,...CAT.map(([c,n])=>`• ${n}: ${ar(T[c])}`)];
   lines.push('','👤 السيلز:');
   for(const a of shown(m).sort((x,y)=>tot(m[y.key])-tot(m[x.key]))){const v=m[a.key];
-    lines.push((tot(v)?`${a.name}: ${ar(tot(v))} (شخصي ${ar(v.personal)} · مغتربين ${ar(v.expat)} · سعودية ${ar(v.saudi)} · دول تانية ${ar(v.other)})`:`${a.name}: ٠`)+(S.m[a.key]?` · 🚗 ${ar(S.m[a.key])}`:''))}
+    lines.push((tot(v)?`${a.name}: ${ar(tot(v))} (شخصي ${ar(v.personal)} · مغتربين ${ar(v.expat)} · سعودية ${ar(v.saudi)} · دول تانية ${ar(v.other)})`:`${a.name}: ٠`)+(S.m[a.key]?` · 🚗 ${ar(S.m[a.key])}`:'')+(DG.m[a.key]?` · 💰 ${ar(DG.m[a.key])}`:''))}
   try{await navigator.clipboard.writeText(lines.join('\n'));toast('التقرير اتنسخ — الصقه في الجروب')}catch(e){toast('المتصفح منع النسخ')}
 });
 
@@ -606,19 +643,19 @@ $('#fd').value=todayK;$('#fd').max=todayK;
 async function renderLog(){
   const d=$('#fd').value||todayK,a=$('#fa').value;
   let l=null;const vw=view();
-  if(d>=dk(add(parse(todayK),-1)))l=[...vw.recent.filter(r=>r.day===d),...vw.srecent.filter(r=>r.day===d).map(r=>({...r,sale:1}))];
+  if(d>=dk(add(parse(todayK),-1)))l=[...vw.recent.filter(r=>r.day===d),...vw.srecent.filter(r=>r.day===d).map(r=>({...r,sale:1})),...vw.drecent.filter(r=>r.day===d).map(r=>({...r,sale:2}))];
   else if(logCache[d])l=logCache[d];
   else{$('#logT').innerHTML='';$('#logN').textContent='بيجيب اليوم ده…';logDay=d;
     try{const j=await api('events',{day:d});const mp=(r,sale)=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],country:sale?'':r[6],car:sale?r[6]:'',sale});
-      logCache[d]=[...j.events.map(r=>mp(r,0)),...(j.sales||[]).map(r=>mp(r,1))]}catch(e){$('#logN').textContent='مقدرتش أجيب اليوم ده.';return}
+      logCache[d]=[...j.events.map(r=>mp(r,0)),...(j.sales||[]).map(r=>mp(r,1)),...(j.deps||[]).map(r=>mp(r,2))]}catch(e){$('#logN').textContent='مقدرتش أجيب اليوم ده.';return}
     if(logDay!==d||($('#fd').value||todayK)!==d)return;l=logCache[d]}
   l=l.filter(r=>!a||r.agent===a).sort((x,y)=>y.ts-x.ts);
-  const nl=l.filter(r=>!r.sale).length,ns=l.length-nl;
-  $('#logN').textContent=`${fmtDay(d)} — ${ar(nl)} عميل · 🚗 ${ar(ns)} عربية اتباعت`;
+  const nl=l.filter(r=>!r.sale).length,ns=l.filter(r=>r.sale===1).length,nd=l.filter(r=>r.sale===2).length;
+  $('#logN').textContent=`${fmtDay(d)} — ${ar(nl)} عميل · 🚗 ${ar(ns)} عربية اتباعت · 💰 ${ar(nd)} عربون`;
   $('#logT').innerHTML=`<thead><tr><th>الوقت</th><th>السيلز</th><th>النوع</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>`+
-    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.sale?r.car:r.country)}</td></tr>`).join('')
+    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale===2?'<strong>💰 عربون</strong>':r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.sale?r.car:r.country)}</td></tr>`).join('')
     ||`<tr><td colspan="5" class="muted">مفيش حاجة متسجلة في اليوم ده.</td></tr>`)+'</tbody>';
-  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,r.sale?r.car:r.country]));
+  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale===2?'عربون':r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,r.sale?r.car:r.country]));
 }
 $('#fa').addEventListener('change',renderLog);$('#fd').addEventListener('change',renderLog);
 $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -637,7 +674,7 @@ function waNum(raw){let d=String(raw||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦�
   else if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;
   return /^\d{8,15}$/.test(d)?d:''}
 const vipRow=r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],name:r[4],phone:r[5],car:r[6],note:r[7],wa:r[8],st:r[9]||'new',fu:r[10]||'',upd:r[11]||r[1]});
-const VST=[['new','جديد'],['talk','اتكلمنا'],['visit','جاي يعاين'],['sold','اتباع'],['lost','مش مهتم']],VSTN=Object.fromEntries(VST),VOPEN={new:1,talk:1,visit:1};
+const VST=[['new','جديد'],['talk','اتكلمنا'],['visit','جاي يعاين'],['dep','دفع عربون'],['sold','اتباع'],['lost','مش مهتم']],VSTN=Object.fromEntries(VST),VOPEN={new:1,talk:1,visit:1},VPICK={new:1,talk:1,visit:1,dep:1};
 /* محتاج متابعة: مفتوح، ومعاد المتابعة النهارده أو فات — أو مالوش معاد وبقاله ٣ أيام من غير تحديث */
 function dueOf(v){if(!VOPEN[v.st])return 0;if(v.fu)return v.fu<todayK?2:v.fu===todayK?1:0;return Date.now()-v.upd>3*864e5?2:0}
 const fuTxt=v=>v.fu?parse(v.fu).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}):'';
@@ -654,12 +691,12 @@ function vipCard(v,mine){const when=new Date(v.ts).toLocaleDateString('ar-EG',{w
   ${mine&&!v.pending?`<div class="vs" role="group" aria-label="حالة العميل">${VST.map(([k,n])=>`<button data-vst="${k}" data-vid="${id}" aria-pressed="${v.st===k}" style="--sc:var(--v-${k})">${n}</button>`).join('')}</div>
   ${VOPEN[v.st]?`<label class="vfu">⏰ معاد المتابعة <input type="date" data-vfu="${id}" value="${esc(v.fu)}" min="${todayK}">${v.fu?`<button type="button" class="x" data-vfux="${id}">شيل المعاد</button>`:''}</label>`:''}`:''}
   <div class="act">${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${mine&&!v.pending?`<button class="vdel" data-vdel="${id}">مسح</button>`:''}</div></div>`}
-const vOrder=v=>{const d=dueOf(v);return d===2?0:d===1?1:VOPEN[v.st]?2:v.st==='sold'?3:4};
+const vOrder=v=>{const d=dueOf(v);return d===2?0:d===1?1:VPICK[v.st]?2:v.st==='sold'?3:4};
 function renderVipMine(){const all=vipAll(),cnt={all:all.length,due:0,open:0,sold:0,lost:0};
-  for(const v of all){if(dueOf(v))cnt.due++;if(VOPEN[v.st])cnt.open++;else if(v.st in cnt)cnt[v.st]++}
+  for(const v of all){if(dueOf(v))cnt.due++;if(VPICK[v.st])cnt.open++;else if(v.st in cnt)cnt[v.st]++}
   const F=[['all','الكل'],['due','⏰ محتاجين متابعة'],['open','مفتوحين'],['sold','اتباعوا'],['lost','مش مهتمين']];
   $('#vipFl').innerHTML=all.length?F.map(([k,n])=>`<button data-vf="${k}" aria-pressed="${vipF===k}">${n} (${ar(cnt[k])})</button>`).join(''):'';
-  const l=all.filter(v=>vipF==='all'||(vipF==='due'?dueOf(v):vipF==='open'?VOPEN[v.st]:v.st===vipF))
+  const l=all.filter(v=>vipF==='all'||(vipF==='due'?dueOf(v):vipF==='open'?VPICK[v.st]:v.st===vipF))
     .sort((x,y)=>vOrder(x)-vOrder(y)||(x.fu&&y.fu?x.fu.localeCompare(y.fu):x.fu?-1:y.fu?1:0)||y.ts-x.ts);
   $('#vipL').innerHTML=l.length?l.map(v=>vipCard(v,true)).join(''):`<p class="muted" style="margin:0">${!vipLoaded?'بيحمّل…':all.length?'مفيش عملاء هنا.':'لسه مفيش عملاء مهمين.'}</p>`}
 $('#vipFl').addEventListener('click',e=>{const b=e.target.closest('button[data-vf]');if(!b)return;vipF=b.dataset.vf;renderVipMine()});
@@ -733,6 +770,10 @@ function renderMine(){
   if(myRank)rk.textContent=myRank[0]===1?'🥇 انت الأول على الفريق الشهر ده — كمّل!':`🏆 ترتيبك على الفريق الشهر ده: ${ORD[myRank[0]-1]||ar(myRank[0])} من ${ar(myRank[1])}`;
   $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
   $('#mPL').textContent=new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleDateString('ar-EG',{month:'long'});$('#mP').textContent=ar(cnt(r=>r.day.startsWith(prev)));
+  /* العرابين */
+  const dm=myDagg.reduce((x,[day,n])=>x+(day.startsWith(mon)?n:0),0),dl=[...myDeps].sort((x,y)=>y.ts-x.ts);
+  $('#mDepN').textContent=`${ar(dl.length)} عميل دفع عربون ولسه ما كملش · ${ar(dm)} عربون الشهر ده. العربون بيتحسب في التارجت لما يتحوّل لبيعة.`;
+  $('#mDep').innerHTML=dl.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th><th>العميل</th></tr></thead><tbody>'+dl.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td><td>${esc(r.client)||'—'}</td></tr>`).join('')+'</tbody>':'';
   /* العملاء اللي اتوزعوا عليه */
   const lc=f=>{const c=zc();for(const [day,cat,n] of myLeads)if(f(day)&&cat in c)c[cat]+=n;return c};
   const L0=lc(x=>x===t),L7=lc(x=>x>=w&&x<=t),LM=lc(x=>x.startsWith(mon));
@@ -759,8 +800,8 @@ async function api(action,body){
   const j=await r.json();if(!j.ok)throw {code:j.error||'unavailable',j};return j}
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
-  srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],dagg:j.dagg||[],drecent:j.drecent||[],dopen:j.dopen||[],absent:j.absent||[]};writable=j.role==='edit';
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
@@ -780,7 +821,7 @@ async function pull(){
     renderAll()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
