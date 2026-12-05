@@ -438,7 +438,7 @@ function sagg(from,to){
 function show(t){if(!['add','board','log','vip'].includes(t))t='add';
   $$('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   ['add','board','log','vip'].forEach(p=>$('#p-'+p).hidden=p!==t);
-  if(t==='log')renderLog();if(t==='vip'){renderVipTab();loadVip()}}
+  if(t==='log')renderLog();if(t==='vip'){renderVipTab();if(!vipLoaded)loadVip()}}
 $$('.tab').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t;show(b.dataset.t)}));
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 
@@ -666,7 +666,7 @@ $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replac
 /* ---------- render ---------- */
 let rzN=0;addEventListener('resize',()=>{const n=($('#days').clientWidth||innerWidth)<520?7:14;if(n!==rzN){rzN=n;renderBoard()}});
 /* ---------- العملاء المهمين ---------- */
-let vip=[],vipPend=[],vipLoaded=false,vipBusy=false,leadP='d';
+let vip=[],vipPend=[],vipLoaded=false,vipBusy=false,vipW=0,leadP='d';
 const waLink=d=>d?'https://wa.me/'+d:'';
 function waNum(raw){let d=String(raw||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
   const plus=/^\s*(\+|00)/.test(d);d=d.replace(/\D/g,'');
@@ -702,9 +702,9 @@ function renderVipMine(){const all=vipAll(),cnt={all:all.length,due:0,open:0,sol
 $('#vipFl').addEventListener('click',e=>{const b=e.target.closest('button[data-vf]');if(!b)return;vipF=b.dataset.vf;renderVipMine()});
 /* تغيير الحالة / معاد المتابعة — بيظهر فوراً ويتحفظ في الخلفية */
 async function vipUpd(id,patch){const v=vip.find(x=>x.id===id);if(!v)return;const old={st:v.st,fu:v.fu,upd:v.upd};
-  Object.assign(v,patch,{upd:Date.now()});renderVipAny();
+  Object.assign(v,patch,{upd:Date.now()});renderVipAny();vipW++;
   try{const j=await api('vipupd',{id,...patch});vip=j.vip.map(vipRow);try{ls.set('vip',JSON.stringify({pin,vip}))}catch(e){}renderVipAny()}
-  catch(e){Object.assign(v,old);renderVipAny();toast('متحفظش — اتأكد من النت وجرب تاني')}}
+  catch(e){Object.assign(v,old);renderVipAny();toast('متحفظش — اتأكد من النت وجرب تاني')}finally{vipW--}}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(b){if(b.getAttribute('aria-pressed')==='true')return;
     const st2=b.dataset.vst;vipUpd(b.dataset.vid,st2==='sold'||st2==='lost'?{st:st2,fu:''}:{st:st2});toast(st2==='sold'?'🎉 مبروك!':'اتغيرت لـ '+VSTN[st2]);return}
   const x=e.target.closest('button[data-vfux]');if(x)vipUpd(x.dataset.vfux,{fu:''})});
@@ -733,14 +733,14 @@ async function addVip(o){
   const p={id:o.cid,ts:Date.now(),day:todayK,agent:AG[0]&&AG[0].key,name:o.name,phone:o.phone,car:o.car,note:o.note,wa:waNum(o.phone),st:'new',fu:o.fu,upd:Date.now(),pending:true};
   vipPend.unshift(p);$('#vipF').reset();$('#vDup').hidden=true;renderVipMine();toast('⭐ اتضاف');
   const back=()=>{vipPend=vipPend.filter(x=>x!==p);renderVipMine();$('#vPhone').value=o.phone;$('#vName').value=o.name;$('#vCar').value=o.car;$('#vNote').value=o.note;$('#vFu').value=o.fu};
-  for(let i=0;i<3;i++){try{const j=await api('vipadd',o);vip=j.vip.map(vipRow);vipPend=vipPend.filter(x=>x!==p);vipLoaded=true;renderVipMine();return}
+  vipW++;try{for(let i=0;i<3;i++){try{const j=await api('vipadd',o);vip=j.vip.map(vipRow);vipPend=vipPend.filter(x=>x!==p);vipLoaded=true;renderVipMine();return}
     catch(err){if(err&&err.code==='phone'){back();toast('الرقم مش مظبوط');return}
       if(err&&err.code==='dup'){back();const d=err.j||{},dd=d.day?fmtDay(d.day):'';const box=$('#vDup');box.hidden=false;
         box.innerHTML=d.mine?`<strong>الرقم ده عندك في القايمة بالفعل</strong>${d.name?' باسم '+esc(d.name):''}${dd?' — اتضاف '+esc(dd):''}.<div class="b"><button type="button" class="btn" data-dupx>تمام</button></div>`
           :`<strong>⚠️ الرقم ده متسجل عند ${esc(d.who||'سيلز تاني')}</strong>${dd?' من '+esc(dd):''}. لو ضفته برضه، الإدارة هتشوفه متعلّم إنه مكرر.<div class="b"><button type="button" class="btn pri" data-dupok>ضيفه برضه</button><button type="button" class="btn" data-dupx>إلغاء</button></div>`;
         box.dataset.o=JSON.stringify(o);toast(d.mine?'الرقم ده عندك بالفعل':'الرقم ده متسجل عند '+(d.who||'سيلز تاني'));return}
       await new Promise(z=>setTimeout(z,1500*(i+1)))}}
-  back();toast('مقدرتش أحفظ العميل — اتأكد من النت وجرب تاني')}
+  back();toast('مقدرتش أحفظ العميل — اتأكد من النت وجرب تاني')}finally{vipW--}}
 $('#vipF').addEventListener('submit',e=>{e.preventDefault();
   const phone=$('#vPhone').value.trim();if(!waNum(phone)){toast('الرقم مش مظبوط — اكتبه زي 01012345678 أو 0551234567 أو بكود الدولة');$('#vPhone').focus();return}
   addVip({cid:uid(),phone,name:$('#vName').value.trim(),car:$('#vCar').value.trim(),note:$('#vNote').value.trim(),fu:$('#vFu').value||''})});
@@ -749,7 +749,7 @@ $('#vDup').addEventListener('click',e=>{const box=$('#vDup');
   if(e.target.closest('[data-dupok]')){const o=JSON.parse(box.dataset.o||'null');if(o)addVip({...o,cid:uid(),force:true})}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-vdel]');if(!b)return;
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='متأكد؟';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='مسح'}},3000);return}
-  b.disabled=true;b.textContent='…';try{const j=await api('vipdel',{id:b.dataset.vdel});vip=j.vip.map(vipRow);toast('اتمسح');renderVipAny()}catch(err){toast('مقدرتش أمسح — جرب تاني');renderVipAny()}});
+  b.disabled=true;b.textContent='…';vipW++;try{const j=await api('vipdel',{id:b.dataset.vdel});vip=j.vip.map(vipRow);toast('اتمسح');renderVipAny()}catch(err){toast('مقدرتش أمسح — جرب تاني');renderVipAny()}finally{vipW--}});
 $('#mLk').addEventListener('click',e=>{const b=e.target.closest('button[data-lp]');if(!b)return;leadP=b.dataset.lp;renderMine()});
 function renderMine(){
   const a=AG[0];if(!a)return;const t=todayK,mon=t.slice(0,7),now=parse(t);
@@ -801,13 +801,13 @@ async function api(action,body){
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],dagg:j.dagg||[],drecent:j.drecent||[],dopen:j.dopen||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
 function saveCache(j){ls.set('cache',JSON.stringify({pin,at:Date.now(),j}))}
 function loadCache(){try{const c=JSON.parse(ls.get('cache')||'null');if(!c||c.pin!==pin||!c.j)return false;
-  applyData(c.j);try{const v=JSON.parse(ls.get('vip')||'null');if(v&&v.pin===pin){vip=v.vip;vipLoaded=true}}catch(e){}connected=true;fromCache=true;$('#login').hidden=true;renderAll();return true}catch(e){return false}}
+  applyData(c.j);try{const v=JSON.parse(ls.get('vip')||'null');if(v&&v.pin===pin){vip=v.vip;vipLoaded=true}}catch(e){}connected=true;fromCache=true;$('#login').hidden=true;renderAll();renderVipAny();return true}catch(e){return false}}
 let pulling=false;
 async function pull(){
   if(!pin||document.hidden||pulling)return;
@@ -816,9 +816,9 @@ async function pull(){
     if(pin!==pp)return; /* داس خروج والطلب لسه راجع */
     /* لو حصل حفظ وإحنا بنجيب البيانات، نسيب الأحدث */
     if(g!==gen||inflight||queue.length)return;
-    applyData(j);saveCache(j);if(role==='agent'||!$('#p-vip').hidden)loadVip();
+    applyData(j);saveCache(j);if(!Array.isArray(j.vip)&&(role==='agent'||!$('#p-vip').hidden))loadVip();
     if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable||role==='agent'?'':'انت داخل مشاهدة بس.')}
-    renderAll()}
+    renderAll();renderVipAny()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
 function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
