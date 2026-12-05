@@ -205,6 +205,10 @@ if(d&&t&&window.MutationObserver)new MutationObserver(function(){document.title=
 })();
 </script>"""
 out=head+s+_WA_TRACK+_POLISH+'</body></html>'
+# page markup goes straight into #app (not a <template> cloned by JS) so the first paint doesn't wait for the script
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from prerender import prerender
+out=prerender(out)
 os.makedirs(os.path.join(repo,'assets','cars'),exist_ok=True)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(out)
 open(os.path.join(repo,'.nojekyll'),'w').write('')
