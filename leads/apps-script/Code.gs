@@ -56,6 +56,16 @@ function setup() {
   ScriptApp.newTrigger('reportTick').timeBased().everyHours(1).create();
 }
 
+/* تصليح أرقام العملاء المهمين اللي اتحفظت #ERROR! (رقم بيبدأ بـ +) — من لينك الواتساب اللي جنبها */
+function repairPhones() {
+  const s = vipSheet_(), n = s.getLastRow() - 1;
+  if (n < 1) return 0;
+  const v = s.getRange(2, 7, n, 4).getDisplayValues(); let fixed = 0;
+  v.forEach((r, i) => { if (!waNum_(r[0])) { const wa = waFromLink_(r[3]); if (wa) { s.getRange(i + 2, 7).setValue("'+" + wa); fixed++; } } });
+  CacheService.getScriptCache().remove(CACHE_KEY);
+  return fixed;
+}
+
 /* ===================== web app ===================== */
 function doGet() {
   return out_({ ok: true, msg: 'Afandina leads API is running' });
@@ -160,6 +170,10 @@ function vipSheet_() {
   return s;
 }
 
+/* أي نص بيبدأ بـ + أو = أو - الشيت بيفهمه معادلة ويطلع #ERROR! — الـ ' في الأول بتخليه نص زي ما هو (ومش بتظهر) */
+const safe_ = v => { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; };
+const waFromLink_ = v => { const m = String(v || '').match(/wa\.me\/(\d{8,15})/); return m ? m[1] : ''; };
+
 /* رقم واتساب دولي من الرقم اللي السيلز كتبه (مصر / السعودية / أي رقم بكود الدولة) */
 function waNum_(raw) {
   let d = String(raw || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
@@ -180,8 +194,9 @@ function vip_(b, role, me, agents) {
   const ms = v => v instanceof Date ? v.getTime() : +v || 0;
   // [id, وقت الإضافة, اليوم, agent, الاسم, الرقم, العربية, ملاحظات, واتساب, الحالة, معاد المتابعة, آخر تحديث]
   const pack = rows => rows.filter(r => r[0] && !isCanceled_(r[10]) && (!me || String(r[3]) === me))
-    .map(r => [String(r[0]), ms(r[1]), dayStr_(r[2]), String(r[3]), String(r[5]), String(r[6]), String(r[7]), String(r[8]), waNum_(r[6]),
-      vstKey_(r[11]), r[12] ? dayStr_(r[12]) : '', ms(r[13]) || ms(r[1])])
+    .map(r => { const wa = waNum_(r[6]) || waFromLink_(r[9]), ph = waNum_(r[6]) ? String(r[6]) : (wa ? '+' + wa : String(r[6]));
+      return [String(r[0]), ms(r[1]), dayStr_(r[2]), String(r[3]), String(r[5]), ph, String(r[7]), String(r[8]), wa,
+      vstKey_(r[11]), r[12] ? dayStr_(r[12]) : '', ms(r[13]) || ms(r[1])]; })
     .sort((x, y) => y[1] - x[1]).slice(0, 1500);
   if (b.action === 'vip') return { ok: true, vip: pack(read()) };
   if (b.action === 'vipadd' && role !== 'agent') return { ok: false, error: 'viewonly' };
@@ -199,14 +214,14 @@ function vip_(b, role, me, agents) {
       const fu = String(b.fu || '');
       if (!rows.some(r => String(r[0]) === cid)) {
         // الرقم ده متسجل قبل كده؟ (عنده هو = مايتضافش تاني، عند سيلز تاني = تنبيه، ويقدر يضيفه برضه)
-        const dup = rows.find(r => r[0] && !isCanceled_(r[10]) && waNum_(r[6]) === wa);
+        const dup = rows.find(r => r[0] && !isCanceled_(r[10]) && (waNum_(r[6]) || waFromLink_(r[9])) === wa);
         if (dup) {
           if (String(dup[3]) === me) return { ok: false, error: 'dup', mine: true, day: dayStr_(dup[2]), name: String(dup[5]) };
           if (!b.force) { const da = agents.find(a => a.key === String(dup[3])); return { ok: false, error: 'dup', who: da ? da.name : String(dup[4]), day: dayStr_(dup[2]) }; }
         }
         const ag = agents.find(a => a.key === me), now = new Date();
-        s.appendRow([cid, now, today_(), me, ag ? ag.name : me, String(b.name || '').trim().slice(0, 60), phone,
-          String(b.car || '').trim().slice(0, 80), String(b.note || '').trim().slice(0, 200), 'https://wa.me/' + wa, '',
+        s.appendRow([cid, now, today_(), me, ag ? ag.name : me, safe_(String(b.name || '').trim().slice(0, 60)), safe_(phone),
+          safe_(String(b.car || '').trim().slice(0, 80)), safe_(String(b.note || '').trim().slice(0, 200)), 'https://wa.me/' + wa, '',
           VST.new, fuOk(fu) ? fu : '', now]);
         rows.push(s.getRange(s.getLastRow(), 1, 1, VIP_HEAD.length).getValues()[0]);
       }
@@ -440,7 +455,7 @@ function save_(ops, agents) {
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
       const src = SRCS[o.src] ? o.src : ''; // المصدر اختياري
       const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src,
-        o.cat === 'other' ? String(o.country || '').trim().slice(0, 60) : '', ''];
+        o.cat === 'other' ? safe_(String(o.country || '').trim().slice(0, 60)) : '', ''];
       data.push(row); added.push(row); ids.add(cid);
     } else if (o.t === 'undo') {
       if (!CATS[o.cat]) return;
@@ -460,15 +475,15 @@ function save_(ops, agents) {
       const did = String(o.did || ''), di = did ? ddata.findIndex(r => String(r[0]) === did && String(r[3]) === o.agent && !isCanceled_(r[10]) && !r[13]) : -1;
       if (di >= 0) { ddata[di][13] = cid; if (dadded.indexOf(ddata[di]) < 0) dchg[di] = 1; }
       const vid = String(o.vid || (di >= 0 ? ddata[di][12] : '') || ''), v = vid ? vipSet(vid, o.agent, 'sold') : null;
-      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, String(o.car || '').trim().slice(0, 80), '',
-        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : '', di >= 0 ? did : ''];
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, safe_(String(o.car || '').trim().slice(0, 80)), '',
+        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : '', v ? vid : '', di >= 0 ? did : ''];
       sdata.push(row); sadded.push(row); ids.add(cid);
     } else if (o.t === 'dep') {
       const cid = String(o.cid || '');
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
       const vid = String(o.vid || ''), v = vid ? vipSet(vid, o.agent, 'dep') : null;
-      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, '', '', String(o.car || '').trim().slice(0, 80), '',
-        v ? [String(v[5]), String(v[6])].filter(Boolean).join(' · ') : '', v ? vid : '', ''];
+      const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, '', '', safe_(String(o.car || '').trim().slice(0, 80)), '',
+        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : '', v ? vid : '', ''];
       ddata.push(row); dadded.push(row); ids.add(cid);
     } else if (o.t === 'undep') {
       for (let i = ddata.length - 1; i >= 0; i--) {
