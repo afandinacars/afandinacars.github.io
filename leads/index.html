@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -75,6 +75,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
   <button class="tab" role="tab" data-t="add" aria-selected="true">توزيع العملاء</button>
   <button class="tab" role="tab" data-t="board" aria-selected="false">لوحة الأرقام</button>
   <button class="tab" role="tab" data-t="log" aria-selected="false">السجل</button>
+  <button class="tab" role="tab" data-t="vip" aria-selected="false">⭐ العملاء المهمين</button>
 </nav>
 <div class="wrap"><div id="sys" class="note" hidden></div></div>
 
@@ -152,6 +153,28 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
 .mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .mk div{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 12px}
 .mk span{display:block;font-size:13px;opacity:.95}.mk b{font-size:28px;font-weight:800}
+/* العملاء المهمين */
+.vf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vf input,.vf textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:inherit}
+.vf textarea{grid-column:1/-1;min-height:64px;resize:vertical}
+.vf .full{grid-column:1/-1}
+.vf button{grid-column:1/-1;min-height:52px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+@media(max-width:480px){.vf{grid-template-columns:minmax(0,1fr)}}
+.vl{display:grid;gap:10px;margin-top:14px}
+.vc{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.vc b{font-size:16px}.vc .ph{direction:ltr;text-align:end;font-weight:700;unicode-bidi:isolate}
+.vc .car{grid-column:1/-1;font-weight:700}.vc .nt{grid-column:1/-1;color:var(--mute);font-size:14px;white-space:pre-wrap}
+.vc .meta{grid-column:1/-1;color:var(--mute);font-size:13px}
+.vc .act{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
+.wa{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:#128c4b;color:#fff;text-decoration:none;font-weight:800;flex:1}
+.vdel{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;font-weight:700}
+.vdel.sure{background:var(--red);border-color:var(--red);color:#fff}
+.lk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.lk button{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:start;font:inherit}
+.lk button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.lk span{display:block;font-size:13px;color:var(--mute)}.lk b{font-size:28px;font-weight:800}
+.vtbl td .wa{min-height:38px;padding:0 12px;flex:none}
+.vtbl td:first-child{white-space:nowrap}
 #mine table{width:100%;border-collapse:collapse}#mine td,#mine th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start}
 </style>
 <div id="mine">
@@ -163,7 +186,20 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
     <div class="mk"><div><span>النهارده</span><b id="m0">٠</b></div><div><span>آخر ٧ أيام</span><b id="m7">٠</b></div><div><span id="mPL">الشهر اللي فات</span><b id="mP">٠</b></div></div>
   </div></div>
   <div class="wrap" style="padding:20px 0 44px">
-    <div class="box"><h2 style="margin-top:0">التصنيفات الشهر ده</h2><div class="bars" id="mCats"></div></div>
+    <div class="box"><h2 style="margin-top:0">العملاء اللي اتوزعوا عليك</h2>
+      <div class="lk" id="mLk"><button data-lp="d" aria-pressed="true"><span>النهارده</span><b id="mL0">٠</b></button><button data-lp="w" aria-pressed="false"><span>آخر ٧ أيام</span><b id="mL7">٠</b></button><button data-lp="m" aria-pressed="false"><span>الشهر ده</span><b id="mLM">٠</b></button></div>
+      <div class="bars" id="mLCats"></div><p class="muted" id="mConv" style="margin:10px 0 0"></p></div>
+    <div class="box" style="margin-top:14px"><h2 style="margin-top:0">⭐ عملائي المهمين</h2>
+      <p class="muted" style="margin:-6px 0 10px">العميل اللي محتاج متابعة: اكتب رقمه والعربية اللي عايزها. الإدارة بتشوف القايمة دي.</p>
+      <form class="vf" id="vipF" autocomplete="off">
+        <input id="vPhone" type="tel" inputmode="tel" maxlength="30" placeholder="رقم العميل (واتساب) *" required dir="ltr" style="text-align:right">
+        <input id="vName" type="text" maxlength="60" placeholder="اسم العميل">
+        <input id="vCar" class="full" type="text" maxlength="80" placeholder="العربية المطلوبة — مثلاً سورينتو ٢٠٢٣ فل">
+        <textarea id="vNote" maxlength="200" placeholder="ملاحظات (اختياري) — الميزانية، الموعد، ..."></textarea>
+        <button type="submit">⭐ ضيف العميل</button>
+      </form>
+      <div class="vl" id="vipL"></div></div>
+    <div class="box" style="margin-top:14px"><h2 style="margin-top:0">مبيعاتك حسب التصنيف — الشهر ده</h2><div class="bars" id="mCats"></div></div>
     <div class="box" style="margin-top:14px"><h2 style="margin-top:0">عربياتك الشهر ده</h2><table id="mList"></table></div>
   </div>
 </div>
@@ -241,6 +277,16 @@ tr.tot td{font-weight:800;border-bottom:0}
   <p class="muted" id="logN"></p>
   <div class="scroll"><table class="stack" id="logT"></table></div>
 </section>
+<section class="panel" id="p-vip" hidden>
+  <h2>⭐ العملاء المهمين اللي السيلز ضافوهم</h2>
+  <div class="tools">
+    <select id="vfa" aria-label="السيلز"><option value="">كل السيلز</option></select>
+    <input type="search" id="vq" placeholder="دوّر برقم أو اسم أو عربية" style="min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font:inherit;flex:1;min-width:180px">
+    <button class="btn" id="vcsv">نسخ CSV</button>
+  </div>
+  <p class="muted" id="vN">…</p>
+  <div class="scroll"><table class="stack vtbl" id="vT"></table></div>
+</section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -290,7 +336,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 /* ---------- state ---------- */
 let AG=[],AGN={};              // AG: [{key,name,active,target}]
-let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[];  // آخر حاجة جت من الشيت
+let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[],myLeads=[];  // آخر حاجة جت من الشيت
 let pending=[];                // عمليات اتعملت على الموبايل ولسه متأكدتش من الشيت
 let writable=true,pin='',connected=false;
 let todayK=dk(new Date());
@@ -343,10 +389,10 @@ function sagg(from,to){
 }
 
 /* ---------- tabs ---------- */
-function show(t){if(!['add','board','log'].includes(t))t='add';
+function show(t){if(!['add','board','log','vip'].includes(t))t='add';
   $$('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
-  ['add','board','log'].forEach(p=>$('#p-'+p).hidden=p!==t);
-  if(t==='log')renderLog()}
+  ['add','board','log','vip'].forEach(p=>$('#p-'+p).hidden=p!==t);
+  if(t==='log')renderLog();if(t==='vip'){renderVipTab();loadVip()}}
 $$('.tab').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t;show(b.dataset.t)}));
 addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
 
@@ -542,6 +588,51 @@ $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replac
 
 /* ---------- render ---------- */
 let rzN=0;addEventListener('resize',()=>{const n=($('#days').clientWidth||innerWidth)<520?7:14;if(n!==rzN){rzN=n;renderBoard()}});
+/* ---------- العملاء المهمين ---------- */
+let vip=[],vipPend=[],vipLoaded=false,vipBusy=false,leadP='d';
+const waLink=d=>d?'https://wa.me/'+d:'';
+function waNum(raw){let d=String(raw||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+  const plus=/^\s*(\+|00)/.test(d);d=d.replace(/\D/g,'');
+  if(plus)d=d.replace(/^00/,'');else if(/^01[0125]\d{8}$/.test(d))d='2'+d;else if(/^1[0125]\d{8}$/.test(d))d='20'+d;
+  else if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;
+  return /^\d{8,15}$/.test(d)?d:''}
+const vipRow=r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],name:r[4],phone:r[5],car:r[6],note:r[7],wa:r[8]});
+function vipAll(){return [...vipPend,...vip]}
+async function loadVip(){if(!pin||vipBusy||(role!=='agent'&&role!=='edit'&&role!=='view'))return;vipBusy=true;const pp=pin;
+  try{const j=await api('vip');if(pin!==pp)return;vip=j.vip.map(vipRow);vipLoaded=true;try{ls.set('vip',JSON.stringify({pin,vip}))}catch(e){}}catch(e){}
+  finally{vipBusy=false}renderVipAny()}
+function renderVipAny(){if(role==='agent')renderVipMine();else renderVipTab()}
+function vipCard(v,mine){const when=new Date(v.ts).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'});
+  return `<div class="vc"><b>${esc(v.name)||'عميل'}</b><span class="ph">${esc(v.phone)}</span>${v.car?`<div class="car">🚗 ${esc(v.car)}</div>`:''}${v.note?`<div class="nt">${esc(v.note)}</div>`:''}
+  <div class="meta">${when}${v.pending?' · بيتحفظ…':''}</div><div class="act">${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${mine&&!v.pending?`<button class="vdel" data-vdel="${esc(v.id)}">مسح</button>`:''}</div></div>`}
+function renderVipMine(){const l=vipAll();
+  $('#vipL').innerHTML=l.length?l.map(v=>vipCard(v,true)).join(''):`<p class="muted" style="margin:0">${vipLoaded?'لسه مفيش عملاء مهمين.':'بيحمّل…'}</p>`}
+function renderVipTab(){const sel=$('#vfa'),cur=sel.value;
+  sel.innerHTML='<option value="">كل السيلز</option>'+AG.map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join('');sel.value=cur;
+  const q=$('#vq').value.trim().toLowerCase(),a=sel.value;
+  const l=vip.filter(v=>(!a||v.agent===a)&&(!q||[v.name,v.phone,v.car,v.note,AGN[v.agent]].join(' ').toLowerCase().includes(q)));
+  $('#vN').textContent=vipLoaded?`${ar(l.length)} عميل مهم${a||q?` (من ${ar(vip.length)})`:''}`:'بيحمّل…';
+  $('#vT').innerHTML=`<thead><tr><th>اليوم</th><th>السيلز</th><th>العميل</th><th>الرقم</th><th>العربية المطلوبة</th><th>ملاحظات</th><th></th></tr></thead><tbody>`+
+    (l.map(v=>`<tr><td>${esc(parse(v.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}))}</td><td><strong>${esc(AGN[v.agent]||v.agent)}</strong></td><td>${esc(v.name)||'—'}</td><td dir="ltr" style="text-align:right;white-space:nowrap">${esc(v.phone)}</td><td>${esc(v.car)||'—'}</td><td>${esc(v.note)||''}</td><td>${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${writable?` <button class="vdel" data-vdel="${esc(v.id)}">مسح</button>`:''}</td></tr>`).join('')
+    ||`<tr><td colspan="7" class="muted">${vipLoaded?'مفيش عملاء مهمين لسه.':'بيحمّل…'}</td></tr>`)+'</tbody>';
+  $('#vT').dataset.rows=JSON.stringify(l.map(v=>[v.day,AGN[v.agent]||v.agent,v.name,v.phone,v.car,v.note,waLink(v.wa)]))}
+$('#vfa').addEventListener('change',renderVipTab);$('#vq').addEventListener('input',renderVipTab);
+$('#vcsv').addEventListener('click',async()=>{const rows=JSON.parse($('#vT').dataset.rows||'[]');
+  const t=[['اليوم','السيلز','العميل','الرقم','العربية المطلوبة','ملاحظات','واتساب'],...rows].map(r=>r.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\n');
+  try{await navigator.clipboard.writeText(t);toast('اتنسخ — الصقه في Excel أو الشيت')}catch(e){toast('مقدرتش أنسخ')}});
+$('#vipF').addEventListener('submit',async e=>{e.preventDefault();
+  const phone=$('#vPhone').value.trim();if(!waNum(phone)){toast('الرقم مش مظبوط — اكتبه زي 01012345678 أو 0551234567 أو بكود الدولة');$('#vPhone').focus();return}
+  const o={cid:uid(),phone,name:$('#vName').value.trim(),car:$('#vCar').value.trim(),note:$('#vNote').value.trim()};
+  const p={id:o.cid,ts:Date.now(),day:todayK,agent:AG[0]&&AG[0].key,name:o.name,phone:o.phone,car:o.car,note:o.note,wa:waNum(phone),pending:true};
+  vipPend.unshift(p);$('#vipF').reset();renderVipMine();toast('⭐ اتضاف');
+  for(let i=0;i<3;i++){try{const j=await api('vipadd',o);vip=j.vip.map(vipRow);vipPend=vipPend.filter(x=>x!==p);vipLoaded=true;renderVipMine();return}
+    catch(err){if(err&&err.code==='phone'){vipPend=vipPend.filter(x=>x!==p);renderVipMine();toast('الرقم مش مظبوط');return}await new Promise(z=>setTimeout(z,1500*(i+1)))}}
+  vipPend=vipPend.filter(x=>x!==p);renderVipMine();toast('مقدرتش أحفظ العميل — اتأكد من النت وجرب تاني');
+  $('#vPhone').value=o.phone;$('#vName').value=o.name;$('#vCar').value=o.car;$('#vNote').value=o.note});
+document.addEventListener('click',async e=>{const b=e.target.closest('button[data-vdel]');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='متأكد؟';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='مسح'}},3000);return}
+  b.disabled=true;b.textContent='…';try{const j=await api('vipdel',{id:b.dataset.vdel});vip=j.vip.map(vipRow);toast('اتمسح');renderVipAny()}catch(err){toast('مقدرتش أمسح — جرب تاني');renderVipAny()}});
+$('#mLk').addEventListener('click',e=>{const b=e.target.closest('button[data-lp]');if(!b)return;leadP=b.dataset.lp;renderMine()});
 function renderMine(){
   const a=AG[0];if(!a)return;const t=todayK,mon=t.slice(0,7),now=parse(t);
   const prev=dk(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7),w=dk(add(now,-6));
@@ -558,7 +649,16 @@ function renderMine(){
   else pe.textContent=`متأخر شوية — فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;
   $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
   $('#mPL').textContent=new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleDateString('ar-EG',{month:'long'});$('#mP').textContent=ar(cnt(r=>r.day.startsWith(prev)));
+  /* العملاء اللي اتوزعوا عليه */
+  const lc=f=>{const c=zc();for(const [day,cat,n] of myLeads)if(f(day)&&cat in c)c[cat]+=n;return c};
+  const L0=lc(x=>x===t),L7=lc(x=>x>=w&&x<=t),LM=lc(x=>x.startsWith(mon));
+  $('#mL0').textContent=ar(tot(L0));$('#mL7').textContent=ar(tot(L7));$('#mLM').textContent=ar(tot(LM));
+  $$('#mLk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lp===leadP));
+  const LP={d:L0,w:L7,m:LM}[leadP],lt=tot(LP),lm=Math.max(...CAT.map(([c])=>LP[c]));
+  $('#mLCats').innerHTML=lt?CAT.map(([c,n,v])=>bar(n,LP[c],lm,lt,`var(${v})`)).join(''):'<p class="muted" style="margin:0">مفيش عملاء في الفترة دي.</p>';
+  $('#mConv').textContent=tot(LM)?`نسبة التحويل الشهر ده: ${ar(Math.round(N/tot(LM)*100))}٪ (${ar(N)} عربية من ${ar(tot(LM))} عميل)`:'';
   const C=zc();for(const r of mySales)if(r.day.startsWith(mon)&&r.cat in C)C[r.cat]++;const cm=Math.max(...CAT.map(([c])=>C[c]));
+  renderVipMine();
   $('#mCats').innerHTML=N?CAT.map(([c,n,v])=>bar(n,C[c],cm,N,`var(${v})`)).join(''):'<p class="muted" style="margin:0">لسه مفيش مبيعات الشهر ده.</p>';
   const l=mySales.filter(r=>r.day.startsWith(mon)).sort((x,y)=>y.ts-x.ts);
   $('#mList').innerHTML=l.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>'+l.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td></tr>`).join('')+'</tbody>':'<tr><td class="muted">لسه مفيش.</td></tr>';
@@ -576,13 +676,13 @@ async function api(action,body){
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
 function saveCache(j){ls.set('cache',JSON.stringify({pin,at:Date.now(),j}))}
 function loadCache(){try{const c=JSON.parse(ls.get('cache')||'null');if(!c||c.pin!==pin||!c.j)return false;
-  applyData(c.j);connected=true;fromCache=true;$('#login').hidden=true;renderAll();return true}catch(e){return false}}
+  applyData(c.j);try{const v=JSON.parse(ls.get('vip')||'null');if(v&&v.pin===pin){vip=v.vip;vipLoaded=true}}catch(e){}connected=true;fromCache=true;$('#login').hidden=true;renderAll();return true}catch(e){return false}}
 let pulling=false;
 async function pull(){
   if(!pin||document.hidden||pulling)return;
@@ -591,12 +691,12 @@ async function pull(){
     if(pin!==pp)return; /* داس خروج والطلب لسه راجع */
     /* لو حصل حفظ وإحنا بنجيب البيانات، نسيب الأحدث */
     if(g!==gen||inflight||queue.length)return;
-    applyData(j);saveCache(j);
+    applyData(j);saveCache(j);if(role==='agent'||!$('#p-vip').hidden)loadVip();
     if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable||role==='agent'?'':'انت داخل مشاهدة بس.')}
     renderAll()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;fromCache=false;role='';document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
