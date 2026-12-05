@@ -6,7 +6,7 @@
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
-<script src="config.js?v=10"></script>
+<script src="config.js?v=11"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1c,#f3f0f1);--mute:light-dark(#6b6670,#a9a3ab);--line:light-dark(#e7e2e4,#2e2a30);--card:light-dark(#faf7f7,#1d1a1e);--red:#c1121f;--red2:light-dark(#9b0e19,#ef4b56);--c1:#c1121f;--c2:light-dark(#4b3a8c,#9a88e6);--c3:light-dark(#0a7c72,#36c2b2);--c4:light-dark(#b87500,#f2b23c);
+:root{--v-new:#6b6670;--v-talk:#1877f2;--v-visit:#b87500;--v-sold:#0a7a4a;--v-lost:#8a8490;color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1c,#f3f0f1);--mute:light-dark(#6b6670,#a9a3ab);--line:light-dark(#e7e2e4,#2e2a30);--card:light-dark(#faf7f7,#1d1a1e);--red:#c1121f;--red2:light-dark(#9b0e19,#ef4b56);--c1:#c1121f;--c2:light-dark(#4b3a8c,#9a88e6);--c3:light-dark(#0a7c72,#36c2b2);--c4:light-dark(#b87500,#f2b23c);
 --s-fb:#1877f2;--s-ig:light-dark(#c13584,#e45aa6);--s-tt:light-dark(#1b1a1c,#f3f0f1);--s-wa:light-dark(#128c4b,#25d366);--s-ref:light-dark(#b87500,#f2b23c);--s-walk:light-dark(#0a7c72,#36c2b2);--s-other:light-dark(#8a8490,#7d7782)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -175,6 +175,27 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
 .lk span{display:block;font-size:13px;color:var(--mute)}.lk b{font-size:28px;font-weight:800}
 .vtbl td .wa{min-height:38px;padding:0 12px;flex:none}
 .vtbl td:first-child{white-space:nowrap}
+/* حالة العميل والمتابعة */
+.vs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vs button{min-height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;font-size:14px;font-weight:700}
+.vs button[aria-pressed=true]{background:var(--sc);border-color:var(--sc);color:#fff}
+.vfu{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:700;margin-top:4px}
+.vfu input{min-height:40px;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.vfu .x{min-height:40px;padding:0 10px;border:0;background:none;color:var(--mute);cursor:pointer;font:inherit;font-size:13px;text-decoration:underline}
+.due{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:10px;background:var(--red);color:#fff;white-space:nowrap}
+.due.td{background:var(--c4)}
+.vc.late{border:2px solid var(--red);padding:11px}
+.vc.done{opacity:.6}
+.spill{display:inline-block;font-size:13px;font-weight:700;padding:1px 10px;border-radius:10px;background:var(--sc);color:#fff;white-space:nowrap}
+.vfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.vfl button{min-height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font:inherit;font-size:14px;font-weight:700}
+.vfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#vDup{margin:10px 0 0;padding:12px 14px;border-radius:12px;border:2px solid var(--c4);background:var(--bg)}#vDup[hidden]{display:none}
+#vDup .b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.mrank{margin-top:10px;padding:8px 12px;border-radius:12px;background:#fff4d6;color:#1b1a1c;font-weight:800;font-size:16px}.mrank[hidden]{display:none}
+.vtbl select{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.dupb{display:block;font-size:12px;font-weight:700;color:var(--red2);white-space:normal}
+#vipPick[hidden]{display:none}#vipSel{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:0 10px;margin:4px 0 8px}
 #mine table{width:100%;border-collapse:collapse}#mine td,#mine th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start}
 </style>
 <div id="mine">
@@ -182,7 +203,7 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
     <div class="brand"><span id="mName">…</span><small><span id="mDay"></span> · <button id="outMine">خروج</button></small></div>
     <div class="mbig"><div style="font-weight:700" id="mT">مبيعاتك الشهر ده</div>
       <div><b id="mN">٠</b> <span class="of" id="mOf"></span></div>
-      <div class="mbar" id="mBar"><i></i><u></u></div><div class="mpace" id="mPace"></div></div>
+      <div class="mbar" id="mBar"><i></i><u></u></div><div class="mpace" id="mPace"></div><div class="mrank" id="mRank" hidden></div></div>
     <div class="mk"><div><span>النهارده</span><b id="m0">٠</b></div><div><span>آخر ٧ أيام</span><b id="m7">٠</b></div><div><span id="mPL">الشهر اللي فات</span><b id="mP">٠</b></div></div>
   </div></div>
   <div class="wrap" style="padding:20px 0 44px">
@@ -196,8 +217,11 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
         <input id="vName" type="text" maxlength="60" placeholder="اسم العميل">
         <input id="vCar" class="full" type="text" maxlength="80" placeholder="العربية المطلوبة — مثلاً سورينتو ٢٠٢٣ فل">
         <textarea id="vNote" maxlength="200" placeholder="ملاحظات (اختياري) — الميزانية، الموعد، ..."></textarea>
+        <label class="vfu full" style="margin:0">⏰ معاد المتابعة (اختياري) <input id="vFu" type="date"></label>
         <button type="submit">⭐ ضيف العميل</button>
       </form>
+      <div id="vDup" role="alert" hidden></div>
+      <div class="vfl" id="vipFl"></div>
       <div class="vl" id="vipL"></div></div>
     <div class="box" style="margin-top:14px"><h2 style="margin-top:0">مبيعاتك حسب التصنيف — الشهر ده</h2><div class="bars" id="mCats"></div></div>
     <div class="box" style="margin-top:14px"><h2 style="margin-top:0">عربياتك الشهر ده</h2><table id="mList"></table></div>
@@ -256,6 +280,7 @@ tr.tot td{font-weight:800;border-bottom:0}
   <div class="grid2" style="margin-top:18px">
 
     <div class="box"><h2 id="catT">توزيع التصنيفات</h2><div class="bars" id="cats"></div></div>
+    <div class="box"><h2 id="convT">نسبة التحويل</h2><div class="bars" id="conv"></div><p class="muted" style="margin:10px 0 0">من كل ١٠٠ عميل اتوزعوا على السيلز، باع كام عربية.</p></div>
   </div>
   <div class="box" style="margin-top:18px"><h2 id="tblTitle">أعداد السيلز</h2>
     <div class="scroll"><table class="stack" id="tbl"></table></div></div>
@@ -281,6 +306,7 @@ tr.tot td{font-weight:800;border-bottom:0}
   <h2>⭐ العملاء المهمين اللي السيلز ضافوهم</h2>
   <div class="tools">
     <select id="vfa" aria-label="السيلز"><option value="">كل السيلز</option></select>
+    <select id="vfs" aria-label="الحالة"><option value="">كل الحالات</option><option value="due">⏰ محتاجين متابعة</option><option value="new">جديد</option><option value="talk">اتكلمنا</option><option value="visit">جاي يعاين</option><option value="sold">اتباع</option><option value="lost">مش مهتم</option></select>
     <input type="search" id="vq" placeholder="دوّر برقم أو اسم أو عربية" style="min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font:inherit;flex:1;min-width:180px">
     <button class="btn" id="vcsv">نسخ CSV</button>
   </div>
@@ -292,7 +318,7 @@ tr.tot td{font-weight:800;border-bottom:0}
 
 <div class="sheet" id="pick" hidden><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="pickT">
   <h2 id="pickT"></h2><p class="muted" style="margin:0">اختار التصنيف ودوس سجّل.</p>
-  <div id="saleBox"><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
+  <div id="saleBox"><div id="vipPick" hidden><strong style="font-size:14px">⭐ العميل اللي اشترى (اختياري)</strong><select id="vipSel"></select></div><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
   <button class="btn" id="saleOk" style="width:100%;min-height:56px;margin-top:12px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:17px">🚗 سجّل البيعة</button>
   <button class="btn" id="pickX" style="width:100%;margin-top:8px">إلغاء</button>
 </div></div>
@@ -336,7 +362,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 /* ---------- state ---------- */
 let AG=[],AGN={};              // AG: [{key,name,active,target}]
-let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[],myLeads=[];  // آخر حاجة جت من الشيت
+let srv={agg:[],recent:[],sagg:[],srecent:[],absent:[]};let role='',mySales=[],myLeads=[],myRank=null;  // آخر حاجة جت من الشيت
 let pending=[];                // عمليات اتعملت على الموبايل ولسه متأكدتش من الشيت
 let writable=true,pin='',connected=false;
 let todayK=dk(new Date());
@@ -469,15 +495,24 @@ function openPick(a){
   pick={a,k:null};lastFocus=document.activeElement;
   $('#pickT').textContent=`🚗 عربية اتباعت — ${AGN[a]}`;
   $('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  fillVipPick();if(!vipLoaded)loadVip();
   $('#pick').hidden=false;$('#saleCats button').focus();
 }
+/* العملاء المهمين المفتوحين للسيلز ده — يختار منهم اللي اشترى */
+function fillVipPick(){if(!pick)return;const sel=$('#vipSel'),cur=sel.value;
+  const l=vip.filter(v=>v.agent===pick.a&&VOPEN[v.st]).sort((x,y)=>y.upd-x.upd);
+  $('#vipPick').hidden=!l.length;
+  sel.innerHTML='<option value="">— مش من العملاء المهمين —</option>'+l.map(v=>`<option value="${esc(v.id)}">${esc([v.name||'عميل',v.phone,v.car].filter(Boolean).join(' · '))}</option>`).join('');
+  sel.value=l.some(v=>v.id===cur)?cur:''}
+$('#vipSel').addEventListener('change',e=>{const v=vip.find(x=>x.id===e.target.value);if(v&&v.car&&!$('#carIn').value.trim())$('#carIn').value=v.car.slice(0,80)});
 function closePick(){$('#pick').hidden=true;pick=null;lastFocus?.focus?.()}
 $('#pickX').addEventListener('click',closePick);
 $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick()});
 $('#saleOk').addEventListener('click',()=>{if(!pick)return;const {a,k}=pick;
   if(!k){toast('اختار التصنيف الأول');return}
-  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car:$('#carIn').value.trim().slice(0,80)});
+  const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid);if(vv){vv.st='sold';vv.upd=Date.now()}
+  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car:$('#carIn').value.trim().slice(0,80),...(vid?{vid}:{})});
   closePick();toast(`🚗 مبروك! اتسجلت عربية لـ ${AGN[a]}`)});
 
 /* ---------- الحفظ ---------- */
@@ -539,6 +574,11 @@ function renderBoard(){
     `<tr class="tot"><td>الكل</td>${CAT.map(([c])=>`<td class="n">${ar(T[c])}</td>`).join('')}<td class="n">${ar(TT)}</td><td class="n">${ar(S.all)}</td><td class="n">${conv(S.all,TT)}</td></tr></tbody>`;
   const cm=Math.max(...CAT.map(([c])=>T[c]));
   $('#cats').innerHTML=CAT.map(([c,n,v])=>bar(n,T[c],cm,TT,`var(${v})`)).join('');
+  $('#convT').textContent=`نسبة التحويل — ${label}`;
+  const cl=list.filter(r=>r.t).map(r=>({n:r.n,p:r.s/r.t,s:r.s,t:r.t})).sort((x,y)=>y.p-x.p||y.s-x.s);
+  const cmx=Math.max(0.01,...cl.map(r=>r.p),TT?S.all/TT:0);
+  const cb=(n,p,s2,t2,bold)=>`<div class="bar"${bold?' style="font-weight:800"':''}><span>${esc(n)}</span><div class="tr"><i style="width:${(p/cmx*100).toFixed(1)}%;background:var(${bold?'--ink':'--c3'})"></i></div><b>${ar(Math.round(p*100))}٪ <small>(${ar(s2)} من ${ar(t2)})</small></b></div>`;
+  $('#conv').innerHTML=cl.length?cl.map(r=>cb(r.n,r.p,r.s,r.t)).join('')+cb('الفريق',S.all/TT,S.all,TT,1):'<p class="muted" style="margin:0">مفيش عملاء في الفترة دي.</p>';
   const now=parse(todayK),ds=[],N=($('#days').clientWidth||innerWidth)<520?7:14;for(let i=N-1;i>=0;i--)ds.push(dk(add(now,-i)));
   $('#daysT').textContent=N===14?'آخر ١٤ يوم':'آخر ٧ أيام';
   const WD=['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'];
@@ -596,39 +636,80 @@ function waNum(raw){let d=String(raw||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦�
   if(plus)d=d.replace(/^00/,'');else if(/^01[0125]\d{8}$/.test(d))d='2'+d;else if(/^1[0125]\d{8}$/.test(d))d='20'+d;
   else if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;
   return /^\d{8,15}$/.test(d)?d:''}
-const vipRow=r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],name:r[4],phone:r[5],car:r[6],note:r[7],wa:r[8]});
+const vipRow=r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],name:r[4],phone:r[5],car:r[6],note:r[7],wa:r[8],st:r[9]||'new',fu:r[10]||'',upd:r[11]||r[1]});
+const VST=[['new','جديد'],['talk','اتكلمنا'],['visit','جاي يعاين'],['sold','اتباع'],['lost','مش مهتم']],VSTN=Object.fromEntries(VST),VOPEN={new:1,talk:1,visit:1};
+/* محتاج متابعة: مفتوح، ومعاد المتابعة النهارده أو فات — أو مالوش معاد وبقاله ٣ أيام من غير تحديث */
+function dueOf(v){if(!VOPEN[v.st])return 0;if(v.fu)return v.fu<todayK?2:v.fu===todayK?1:0;return Date.now()-v.upd>3*864e5?2:0}
+const fuTxt=v=>v.fu?parse(v.fu).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}):'';
+const dueBadge=v=>{const d=dueOf(v);return d===2?`<span class="due">⏰ ${v.fu?'معاد المتابعة فات':'بقاله '+ar(Math.floor((Date.now()-v.upd)/864e5))+' أيام من غير متابعة'}</span>`:d===1?'<span class="due td">⏰ متابعة النهارده</span>':''};
 function vipAll(){return [...vipPend,...vip]}
+let vipF='all';
 async function loadVip(){if(!pin||vipBusy||(role!=='agent'&&role!=='edit'&&role!=='view'))return;vipBusy=true;const pp=pin;
   try{const j=await api('vip');if(pin!==pp)return;vip=j.vip.map(vipRow);vipLoaded=true;try{ls.set('vip',JSON.stringify({pin,vip}))}catch(e){}}catch(e){}
   finally{vipBusy=false}renderVipAny()}
-function renderVipAny(){if(role==='agent')renderVipMine();else renderVipTab()}
-function vipCard(v,mine){const when=new Date(v.ts).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'});
-  return `<div class="vc"><b>${esc(v.name)||'عميل'}</b><span class="ph">${esc(v.phone)}</span>${v.car?`<div class="car">🚗 ${esc(v.car)}</div>`:''}${v.note?`<div class="nt">${esc(v.note)}</div>`:''}
-  <div class="meta">${when}${v.pending?' · بيتحفظ…':''}</div><div class="act">${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${mine&&!v.pending?`<button class="vdel" data-vdel="${esc(v.id)}">مسح</button>`:''}</div></div>`}
-function renderVipMine(){const l=vipAll();
-  $('#vipL').innerHTML=l.length?l.map(v=>vipCard(v,true)).join(''):`<p class="muted" style="margin:0">${vipLoaded?'لسه مفيش عملاء مهمين.':'بيحمّل…'}</p>`}
+function renderVipAny(){if(role==='agent')renderVipMine();else renderVipTab();fillVipPick()}
+function vipCard(v,mine){const when=new Date(v.ts).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}),d=dueOf(v),id=esc(v.id);
+  return `<div class="vc${d===2?' late':''}${v.st==='sold'||v.st==='lost'?' done':''}"><b>${esc(v.name)||'عميل'}</b><span class="ph">${esc(v.phone)}</span>${v.car?`<div class="car">🚗 ${esc(v.car)}</div>`:''}${v.note?`<div class="nt">${esc(v.note)}</div>`:''}
+  <div class="meta">اتضاف ${when}${v.pending?' · بيتحفظ…':''} ${dueBadge(v)}</div>
+  ${mine&&!v.pending?`<div class="vs" role="group" aria-label="حالة العميل">${VST.map(([k,n])=>`<button data-vst="${k}" data-vid="${id}" aria-pressed="${v.st===k}" style="--sc:var(--v-${k})">${n}</button>`).join('')}</div>
+  ${VOPEN[v.st]?`<label class="vfu">⏰ معاد المتابعة <input type="date" data-vfu="${id}" value="${esc(v.fu)}" min="${todayK}">${v.fu?`<button type="button" class="x" data-vfux="${id}">شيل المعاد</button>`:''}</label>`:''}`:''}
+  <div class="act">${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${mine&&!v.pending?`<button class="vdel" data-vdel="${id}">مسح</button>`:''}</div></div>`}
+const vOrder=v=>{const d=dueOf(v);return d===2?0:d===1?1:VOPEN[v.st]?2:v.st==='sold'?3:4};
+function renderVipMine(){const all=vipAll(),cnt={all:all.length,due:0,open:0,sold:0,lost:0};
+  for(const v of all){if(dueOf(v))cnt.due++;if(VOPEN[v.st])cnt.open++;else if(v.st in cnt)cnt[v.st]++}
+  const F=[['all','الكل'],['due','⏰ محتاجين متابعة'],['open','مفتوحين'],['sold','اتباعوا'],['lost','مش مهتمين']];
+  $('#vipFl').innerHTML=all.length?F.map(([k,n])=>`<button data-vf="${k}" aria-pressed="${vipF===k}">${n} (${ar(cnt[k])})</button>`).join(''):'';
+  const l=all.filter(v=>vipF==='all'||(vipF==='due'?dueOf(v):vipF==='open'?VOPEN[v.st]:v.st===vipF))
+    .sort((x,y)=>vOrder(x)-vOrder(y)||(x.fu&&y.fu?x.fu.localeCompare(y.fu):x.fu?-1:y.fu?1:0)||y.ts-x.ts);
+  $('#vipL').innerHTML=l.length?l.map(v=>vipCard(v,true)).join(''):`<p class="muted" style="margin:0">${!vipLoaded?'بيحمّل…':all.length?'مفيش عملاء هنا.':'لسه مفيش عملاء مهمين.'}</p>`}
+$('#vipFl').addEventListener('click',e=>{const b=e.target.closest('button[data-vf]');if(!b)return;vipF=b.dataset.vf;renderVipMine()});
+/* تغيير الحالة / معاد المتابعة — بيظهر فوراً ويتحفظ في الخلفية */
+async function vipUpd(id,patch){const v=vip.find(x=>x.id===id);if(!v)return;const old={st:v.st,fu:v.fu,upd:v.upd};
+  Object.assign(v,patch,{upd:Date.now()});renderVipAny();
+  try{const j=await api('vipupd',{id,...patch});vip=j.vip.map(vipRow);try{ls.set('vip',JSON.stringify({pin,vip}))}catch(e){}renderVipAny()}
+  catch(e){Object.assign(v,old);renderVipAny();toast('متحفظش — اتأكد من النت وجرب تاني')}}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(b){if(b.getAttribute('aria-pressed')==='true')return;
+    const st2=b.dataset.vst;vipUpd(b.dataset.vid,st2==='sold'||st2==='lost'?{st:st2,fu:''}:{st:st2});toast(st2==='sold'?'🎉 مبروك!':'اتغيرت لـ '+VSTN[st2]);return}
+  const x=e.target.closest('button[data-vfux]');if(x)vipUpd(x.dataset.vfux,{fu:''})});
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-vfu]');if(i){vipUpd(i.dataset.vfu,{fu:i.value||''});if(i.value)toast('⏰ المتابعة '+fuTxt({fu:i.value}));return}
+  const sl=e.target.closest('select[data-vsts]');if(sl)vipUpd(sl.dataset.vsts,sl.value==='sold'||sl.value==='lost'?{st:sl.value,fu:''}:{st:sl.value})});
 function renderVipTab(){const sel=$('#vfa'),cur=sel.value;
   sel.innerHTML='<option value="">كل السيلز</option>'+AG.map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join('');sel.value=cur;
-  const q=$('#vq').value.trim().toLowerCase(),a=sel.value;
-  const l=vip.filter(v=>(!a||v.agent===a)&&(!q||[v.name,v.phone,v.car,v.note,AGN[v.agent]].join(' ').toLowerCase().includes(q)));
-  $('#vN').textContent=vipLoaded?`${ar(l.length)} عميل مهم${a||q?` (من ${ar(vip.length)})`:''}`:'بيحمّل…';
-  $('#vT').innerHTML=`<thead><tr><th>اليوم</th><th>السيلز</th><th>العميل</th><th>الرقم</th><th>العربية المطلوبة</th><th>ملاحظات</th><th></th></tr></thead><tbody>`+
-    (l.map(v=>`<tr><td>${esc(parse(v.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}))}</td><td><strong>${esc(AGN[v.agent]||v.agent)}</strong></td><td>${esc(v.name)||'—'}</td><td dir="ltr" style="text-align:right;white-space:nowrap">${esc(v.phone)}</td><td>${esc(v.car)||'—'}</td><td>${esc(v.note)||''}</td><td>${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${writable?` <button class="vdel" data-vdel="${esc(v.id)}">مسح</button>`:''}</td></tr>`).join('')
-    ||`<tr><td colspan="7" class="muted">${vipLoaded?'مفيش عملاء مهمين لسه.':'بيحمّل…'}</td></tr>`)+'</tbody>';
-  $('#vT').dataset.rows=JSON.stringify(l.map(v=>[v.day,AGN[v.agent]||v.agent,v.name,v.phone,v.car,v.note,waLink(v.wa)]))}
-$('#vfa').addEventListener('change',renderVipTab);$('#vq').addEventListener('input',renderVipTab);
+  const q=$('#vq').value.trim().toLowerCase(),a=sel.value,fs=$('#vfs').value;
+  const byWa={};for(const v of vip)if(v.wa)(byWa[v.wa]=byWa[v.wa]||[]).push(v);
+  const l=vip.filter(v=>(!a||v.agent===a)&&(!fs||(fs==='due'?dueOf(v):v.st===fs))&&(!q||[v.name,v.phone,v.car,v.note,AGN[v.agent]].join(' ').toLowerCase().includes(q)))
+    .sort((x,y)=>(fs==='due'?vOrder(x)-vOrder(y):0)||y.ts-x.ts);
+  const late={};let nl=0;for(const v of vip)if(dueOf(v)===2){nl++;late[v.agent]=(late[v.agent]||0)+1}
+  $('#vN').textContent=vipLoaded?`${ar(l.length)} عميل مهم${a||q||fs?` (من ${ar(vip.length)})`:''}`+(nl?` · ⏰ ${ar(nl)} متأخرين في المتابعة: `+Object.keys(late).sort((x,y)=>late[y]-late[x]).map(k=>`${AGN[k]||k} ${ar(late[k])}`).join(' · '):''):'بيحمّل…';
+  const dupOf=v=>(byWa[v.wa]||[]).filter(x=>x!==v).map(x=>AGN[x.agent]||x.agent);
+  $('#vT').innerHTML=`<thead><tr><th>اليوم</th><th>السيلز</th><th>العميل</th><th>الرقم</th><th>العربية المطلوبة</th><th>الحالة</th><th>المتابعة</th><th>ملاحظات</th><th></th></tr></thead><tbody>`+
+    (l.map(v=>{const dd=dupOf(v);return `<tr><td>${esc(parse(v.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}))}</td><td><strong>${esc(AGN[v.agent]||v.agent)}</strong></td><td>${esc(v.name)||'—'}</td><td dir="ltr" style="text-align:right;white-space:nowrap">${esc(v.phone)}${dd.length?`<span class="dupb" dir="rtl">⚠️ مكرر عند ${esc(dd.join(' و'))}</span>`:''}</td><td>${esc(v.car)||'—'}</td>
+    <td>${writable?`<select data-vsts="${esc(v.id)}" aria-label="الحالة">${VST.map(([k,n])=>`<option value="${k}"${v.st===k?' selected':''}>${n}</option>`).join('')}</select>`:`<span class="spill" style="--sc:var(--v-${v.st})">${VSTN[v.st]||v.st}</span>`}</td>
+    <td>${fuTxt(v)||(VOPEN[v.st]?'—':'')} ${dueBadge(v)}</td><td>${esc(v.note)||''}</td><td>${v.wa?`<a class="wa" href="${waLink(v.wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:''}${writable?` <button class="vdel" data-vdel="${esc(v.id)}">مسح</button>`:''}</td></tr>`}).join('')
+    ||`<tr><td colspan="9" class="muted">${vipLoaded?'مفيش عملاء هنا.':'بيحمّل…'}</td></tr>`)+'</tbody>';
+  $('#vT').dataset.rows=JSON.stringify(l.map(v=>[v.day,AGN[v.agent]||v.agent,v.name,v.phone,v.car,VSTN[v.st]||v.st,v.fu,v.note,waLink(v.wa)]))}
+$('#vfa').addEventListener('change',renderVipTab);$('#vfs').addEventListener('change',renderVipTab);$('#vq').addEventListener('input',renderVipTab);
 $('#vcsv').addEventListener('click',async()=>{const rows=JSON.parse($('#vT').dataset.rows||'[]');
-  const t=[['اليوم','السيلز','العميل','الرقم','العربية المطلوبة','ملاحظات','واتساب'],...rows].map(r=>r.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\n');
+  const t=[['اليوم','السيلز','العميل','الرقم','العربية المطلوبة','الحالة','معاد المتابعة','ملاحظات','واتساب'],...rows].map(r=>r.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\n');
   try{await navigator.clipboard.writeText(t);toast('اتنسخ — الصقه في Excel أو الشيت')}catch(e){toast('مقدرتش أنسخ')}});
-$('#vipF').addEventListener('submit',async e=>{e.preventDefault();
-  const phone=$('#vPhone').value.trim();if(!waNum(phone)){toast('الرقم مش مظبوط — اكتبه زي 01012345678 أو 0551234567 أو بكود الدولة');$('#vPhone').focus();return}
-  const o={cid:uid(),phone,name:$('#vName').value.trim(),car:$('#vCar').value.trim(),note:$('#vNote').value.trim()};
-  const p={id:o.cid,ts:Date.now(),day:todayK,agent:AG[0]&&AG[0].key,name:o.name,phone:o.phone,car:o.car,note:o.note,wa:waNum(phone),pending:true};
-  vipPend.unshift(p);$('#vipF').reset();renderVipMine();toast('⭐ اتضاف');
+async function addVip(o){
+  const p={id:o.cid,ts:Date.now(),day:todayK,agent:AG[0]&&AG[0].key,name:o.name,phone:o.phone,car:o.car,note:o.note,wa:waNum(o.phone),st:'new',fu:o.fu,upd:Date.now(),pending:true};
+  vipPend.unshift(p);$('#vipF').reset();$('#vDup').hidden=true;renderVipMine();toast('⭐ اتضاف');
+  const back=()=>{vipPend=vipPend.filter(x=>x!==p);renderVipMine();$('#vPhone').value=o.phone;$('#vName').value=o.name;$('#vCar').value=o.car;$('#vNote').value=o.note;$('#vFu').value=o.fu};
   for(let i=0;i<3;i++){try{const j=await api('vipadd',o);vip=j.vip.map(vipRow);vipPend=vipPend.filter(x=>x!==p);vipLoaded=true;renderVipMine();return}
-    catch(err){if(err&&err.code==='phone'){vipPend=vipPend.filter(x=>x!==p);renderVipMine();toast('الرقم مش مظبوط');return}await new Promise(z=>setTimeout(z,1500*(i+1)))}}
-  vipPend=vipPend.filter(x=>x!==p);renderVipMine();toast('مقدرتش أحفظ العميل — اتأكد من النت وجرب تاني');
-  $('#vPhone').value=o.phone;$('#vName').value=o.name;$('#vCar').value=o.car;$('#vNote').value=o.note});
+    catch(err){if(err&&err.code==='phone'){back();toast('الرقم مش مظبوط');return}
+      if(err&&err.code==='dup'){back();const d=err.j||{},dd=d.day?fmtDay(d.day):'';const box=$('#vDup');box.hidden=false;
+        box.innerHTML=d.mine?`<strong>الرقم ده عندك في القايمة بالفعل</strong>${d.name?' باسم '+esc(d.name):''}${dd?' — اتضاف '+esc(dd):''}.<div class="b"><button type="button" class="btn" data-dupx>تمام</button></div>`
+          :`<strong>⚠️ الرقم ده متسجل عند ${esc(d.who||'سيلز تاني')}</strong>${dd?' من '+esc(dd):''}. لو ضفته برضه، الإدارة هتشوفه متعلّم إنه مكرر.<div class="b"><button type="button" class="btn pri" data-dupok>ضيفه برضه</button><button type="button" class="btn" data-dupx>إلغاء</button></div>`;
+        box.dataset.o=JSON.stringify(o);toast(d.mine?'الرقم ده عندك بالفعل':'الرقم ده متسجل عند '+(d.who||'سيلز تاني'));return}
+      await new Promise(z=>setTimeout(z,1500*(i+1)))}}
+  back();toast('مقدرتش أحفظ العميل — اتأكد من النت وجرب تاني')}
+$('#vipF').addEventListener('submit',e=>{e.preventDefault();
+  const phone=$('#vPhone').value.trim();if(!waNum(phone)){toast('الرقم مش مظبوط — اكتبه زي 01012345678 أو 0551234567 أو بكود الدولة');$('#vPhone').focus();return}
+  addVip({cid:uid(),phone,name:$('#vName').value.trim(),car:$('#vCar').value.trim(),note:$('#vNote').value.trim(),fu:$('#vFu').value||''})});
+$('#vDup').addEventListener('click',e=>{const box=$('#vDup');
+  if(e.target.closest('[data-dupx]')){box.hidden=true;return}
+  if(e.target.closest('[data-dupok]')){const o=JSON.parse(box.dataset.o||'null');if(o)addVip({...o,cid:uid(),force:true})}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-vdel]');if(!b)return;
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='متأكد؟';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='مسح'}},3000);return}
   b.disabled=true;b.textContent='…';try{const j=await api('vipdel',{id:b.dataset.vdel});vip=j.vip.map(vipRow);toast('اتمسح');renderVipAny()}catch(err){toast('مقدرتش أمسح — جرب تاني');renderVipAny()}});
@@ -647,6 +728,9 @@ function renderMine(){
   else if(N>=tg){pe.textContent='🎉 خلّصت التارجت! كل عربية زيادة بونص.';pe.classList.add('ok')}
   else if(N>=exp){pe.textContent=`ماشي كويس 👌 فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;pe.classList.add('ok')}
   else pe.textContent=`متأخر شوية — فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;
+  const ORD=['الأول','التاني','التالت','الرابع','الخامس','السادس','السابع','التامن','التاسع','العاشر'];
+  const rk=$('#mRank');rk.hidden=!myRank;
+  if(myRank)rk.textContent=myRank[0]===1?'🥇 انت الأول على الفريق الشهر ده — كمّل!':`🏆 ترتيبك على الفريق الشهر ده: ${ORD[myRank[0]-1]||ar(myRank[0])} من ${ar(myRank[1])}`;
   $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
   $('#mPL').textContent=new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleDateString('ar-EG',{month:'long'});$('#mP').textContent=ar(cnt(r=>r.day.startsWith(prev)));
   /* العملاء اللي اتوزعوا عليه */
@@ -672,11 +756,11 @@ function tick(){const t=dk(new Date());if(t!==todayK){const was=todayK;todayK=t;
 /* ---------- connect: Google Sheet via Apps Script ---------- */
 async function api(action,body){
   const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,pin,...body})});
-  const j=await r.json();if(!j.ok)throw {code:j.error||'unavailable'};return j}
+  const j=await r.json();if(!j.ok)throw {code:j.error||'unavailable',j};return j}
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
@@ -696,7 +780,7 @@ async function pull(){
     renderAll()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
