@@ -62,7 +62,7 @@ function repairPhones() {
   if (n < 1) return 0;
   const v = s.getRange(2, 7, n, 4).getDisplayValues(); let fixed = 0;
   v.forEach((r, i) => { if (!waNum_(r[0])) { const wa = waFromLink_(r[3]); if (wa) { s.getRange(i + 2, 7).setValue("'+" + wa); fixed++; } } });
-  CacheService.getScriptCache().remove(CACHE_KEY);
+  CacheService.getScriptCache().removeAll([CACHE_KEY + '_n', VIP_KEY + '_n']);
   return fixed;
 }
 
@@ -100,34 +100,61 @@ function doPost(e) {
       try {
         save_(Array.isArray(b.ops) ? b.ops.slice(0, 100) : [], st.agents);
         st = build_();
+        CacheService.getScriptCache().remove(VIP_KEY + '_n');
       } finally {
         lock.releaseLock();
       }
     }
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
-    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me),
+    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), vip: vipAll_().filter(r => r[3] === me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
       myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]),
       // عرابين السيلز: المفتوحة (لسه ما اتحولتش لبيعة) + عددها في كل يوم آخر ٤٥ يوم
       mydeps: st.d.dopen.filter(r => r[3] === me), mydagg: st.d.dagg.filter(r => r[1] === me).map(r => [r[0], +r[4]]) });
-    return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, st.d));
+    return out_(Object.assign({ ok: true, role: role, me: me, agents: pub, vip: vipAll_() }, st.d));
   } catch (err) {
     return out_({ ok: false, error: 'unavailable', detail: String(err) });
   }
 }
 
 /* كاش على السيرفر: كل اللي الأبليكيشن محتاجه متحسب جاهز، بيتجدد مع كل حفظ أو كل ٣٠ ثانية */
-const CACHE_KEY = 'state_v1', CACHE_SEC = 30;
-function cacheGet_() {
-  try { const c = CacheService.getScriptCache().get(CACHE_KEY); return c ? JSON.parse(c) : null; } catch (e) { return null; }
+const CACHE_KEY = 'state_v1', CACHE_SEC = 30, VIP_KEY = 'vip_v1';
+// الكاش بيشيل لحد ١٠٠ ك للمفتاح — بنقسم البيانات الكبيرة على كذا مفتاح
+function cput_(key, obj, sec) {
+  try {
+    const j = JSON.stringify(obj), n = Math.ceil(j.length / 90000) || 1, m = {};
+    if (n > 9) return;
+    for (let i = 0; i < n; i++) m[key + '_' + i] = j.slice(i * 90000, (i + 1) * 90000);
+    m[key + '_n'] = String(n);
+    CacheService.getScriptCache().putAll(m, sec);
+  } catch (e) {}
 }
+function cget_(key) {
+  try {
+    const c = CacheService.getScriptCache(), n = +c.get(key + '_n');
+    if (!n) return null;
+    const ks = []; for (let i = 0; i < n; i++) ks.push(key + '_' + i);
+    const m = c.getAll(ks); let j = '';
+    for (const k of ks) { if (m[k] == null) return null; j += m[k]; }
+    return JSON.parse(j);
+  } catch (e) { return null; }
+}
+function cacheGet_() { return cget_(CACHE_KEY); }
+/* العملاء المهمين كلهم متجهزين في الكاش — بيتحدّثوا مع أي تعديل */
+function vipAll_() {
+  const c = cget_(VIP_KEY);
+  if (c) return c;
+  const s = vipSheet_(), n = s.getLastRow() - 1;
+  return vipStore_(vipPack_(n > 0 ? s.getRange(2, 1, n, VIP_HEAD.length).getValues() : []));
+}
+function vipStore_(v) { cput_(VIP_KEY, v, 120); return v; }
 function build_() {
   const agents = agents_(), sales = sales_(), d = payload_(sales);
   // مبيعات من أول الشهر اللي فات (لشاشة السيلز)
   const from = shift_(d.today.slice(0, 8) + '01', -1).slice(0, 8) + '01', ms = [];
   sales.forEach(r => { if (r[0] && !isCanceled_(r[10])) { const day = dayStr_(r[2]); if (day >= from) ms.push(compact_(r, day)); } });
   const st = { agents: agents, d: d, ms: ms };
-  try { const j = JSON.stringify(st); if (j.length < 95000) CacheService.getScriptCache().put(CACHE_KEY, j, CACHE_SEC); } catch (e) {}
+  cput_(CACHE_KEY, st, CACHE_SEC);
   return st;
 }
 
@@ -187,18 +214,23 @@ function waNum_(raw) {
   return /^\d{8,15}$/.test(d) ? d : '';
 }
 
+// [id, وقت الإضافة, اليوم, agent, الاسم, الرقم, العربية, ملاحظات, واتساب, الحالة, معاد المتابعة, آخر تحديث]
+function vipPack_(rows) {
+  const ms = v => v instanceof Date ? v.getTime() : +v || 0;
+  return rows.filter(r => r[0] && !isCanceled_(r[10]))
+    .map(r => { const wa = waNum_(r[6]) || waFromLink_(r[9]), ph = waNum_(r[6]) ? String(r[6]) : (wa ? '+' + wa : String(r[6]));
+      return [String(r[0]), ms(r[1]), dayStr_(r[2]), String(r[3]), String(r[5]), ph, String(r[7]), String(r[8]), wa,
+        vstKey_(r[11]), r[12] ? dayStr_(r[12]) : '', ms(r[13]) || ms(r[1])]; })
+    .sort((x, y) => y[1] - x[1]).slice(0, 1500);
+}
+
 /* العملاء المهمين: السيلز بيضيف ويمسح بتوعه — الإدارة (edit/view) بتشوف الكل */
 function vip_(b, role, me, agents) {
   const s = vipSheet_();
   const read = () => { const n = s.getLastRow() - 1; return n > 0 ? s.getRange(2, 1, n, VIP_HEAD.length).getValues() : []; };
-  const ms = v => v instanceof Date ? v.getTime() : +v || 0;
-  // [id, وقت الإضافة, اليوم, agent, الاسم, الرقم, العربية, ملاحظات, واتساب, الحالة, معاد المتابعة, آخر تحديث]
-  const pack = rows => rows.filter(r => r[0] && !isCanceled_(r[10]) && (!me || String(r[3]) === me))
-    .map(r => { const wa = waNum_(r[6]) || waFromLink_(r[9]), ph = waNum_(r[6]) ? String(r[6]) : (wa ? '+' + wa : String(r[6]));
-      return [String(r[0]), ms(r[1]), dayStr_(r[2]), String(r[3]), String(r[5]), ph, String(r[7]), String(r[8]), wa,
-      vstKey_(r[11]), r[12] ? dayStr_(r[12]) : '', ms(r[13]) || ms(r[1])]; })
-    .sort((x, y) => y[1] - x[1]).slice(0, 1500);
-  if (b.action === 'vip') return { ok: true, vip: pack(read()) };
+  const mine = v => me ? v.filter(r => r[3] === me) : v;
+  const pack = rows => mine(vipStore_(vipPack_(rows)));
+  if (b.action === 'vip') return { ok: true, vip: mine(vipAll_()) };
   if (b.action === 'vipadd' && role !== 'agent') return { ok: false, error: 'viewonly' };
   if ((b.action === 'vipdel' || b.action === 'vipupd') && role !== 'agent' && role !== 'edit') return { ok: false, error: 'viewonly' };
   if (['vipadd', 'vipdel', 'vipupd'].indexOf(b.action) < 0) return { ok: false, error: 'bad_action' };
