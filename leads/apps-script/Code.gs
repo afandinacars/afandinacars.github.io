@@ -28,6 +28,8 @@ const SRCS = { fb: 'فيسبوك', ig: 'إنستجرام', tt: 'تيك توك', 
 const EV_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'المصدر', 'src', 'الدولة', 'ملغي'];
 const SALE_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'التصنيف', 'cat', 'مصدر العميل', 'src', 'العربية', 'ملغي'];
 const TARGET_HEAD = 'تارجت الشهر (عربيات مباعة)';
+const VIP_SHEET = 'العملاء المهمين';
+const VIP_HEAD = ['id', 'الوقت', 'اليوم', 'agent', 'السيلز', 'اسم العميل', 'الرقم', 'العربية المطلوبة', 'ملاحظات', 'واتساب', 'ملغي'];
 const PIN_HEAD = 'رقمه السري (بيشوف مبيعاته بس)';
 const TZ = 'Africa/Cairo';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +43,7 @@ function setup() {
   const p = PropertiesService.getScriptProperties();
   p.setProperty('EDIT_PIN', String(EDIT_PIN));
   p.setProperty('VIEW_PIN', String(VIEW_PIN || ''));
-  evSheet_(); saleSheet_(); agentsSheet_(); absSheet_(); setSheet_();
+  evSheet_(); saleSheet_(); vipSheet_(); agentsSheet_(); absSheet_(); setSheet_();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'reportTick').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('reportTick').timeBased().everyHours(1).create();
 }
@@ -58,7 +60,7 @@ function doPost(e) {
     const editPin = p.getProperty('EDIT_PIN'), viewPin = p.getProperty('VIEW_PIN');
     const pin = String(b.pin || '');
     if (!pin) return out_({ ok: false, error: 'pin' });
-    if (['list', 'save', 'events'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
+    if (['list', 'save', 'events', 'vip', 'vipadd', 'vipdel'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
 
     // كل الطلبات بتقرا من الكاش (من غير ما تفتح الشيت). الحفظ بيقفل ويكتب ويحدّث الكاش
     let st = cacheGet_() || build_();
@@ -68,6 +70,7 @@ function doPost(e) {
     if (!role) return out_({ ok: false, error: 'pin' });
     if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
 
+    if (b.action === 'vip' || b.action === 'vipadd' || b.action === 'vipdel') return out_(vip_(b, role, me, st.agents));
     if (b.action === 'events') {
       const day = String(b.day || '');
       if (me || !DAY_RE.test(day)) return out_({ ok: true, events: [], sales: [] });
@@ -84,7 +87,9 @@ function doPost(e) {
       }
     }
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
-    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me) });
+    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me),
+      // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
+      myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]) });
     return out_(Object.assign({ ok: true, role: role, me: me, agents: pub }, st.d));
   } catch (err) {
     return out_({ ok: false, error: 'unavailable', detail: String(err) });
@@ -115,6 +120,70 @@ function head_(s, cols) {
   s.setFrozenRows(1);
   s.getRange(1, 1, 1, cols).setFontWeight('bold').setBackground('#c1121f').setFontColor('#ffffff');
   s.setRightToLeft(true);
+}
+
+function vipSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(VIP_SHEET);
+  if (!s) {
+    s = ss.insertSheet(VIP_SHEET);
+    s.appendRow(VIP_HEAD);
+    s.getRange('C:C').setNumberFormat('@'); s.getRange('G:G').setNumberFormat('@');
+    head_(s, VIP_HEAD.length);
+    s.hideColumns(1); s.hideColumns(4);
+    s.setColumnWidth(6, 160); s.setColumnWidth(7, 140); s.setColumnWidth(8, 180); s.setColumnWidth(9, 220); s.setColumnWidth(10, 220);
+  }
+  return s;
+}
+
+/* رقم واتساب دولي من الرقم اللي السيلز كتبه (مصر / السعودية / أي رقم بكود الدولة) */
+function waNum_(raw) {
+  let d = String(raw || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+  const plus = /^\s*(\+|00)/.test(d);
+  d = d.replace(/\D/g, '');
+  if (plus) d = d.replace(/^00/, '');
+  else if (/^01[0125]\d{8}$/.test(d)) d = '2' + d;          // مصر 01xxxxxxxxx
+  else if (/^1[0125]\d{8}$/.test(d)) d = '20' + d;          // مصر من غير الصفر
+  else if (/^05\d{8}$/.test(d)) d = '966' + d.slice(1);     // السعودية 05xxxxxxxx
+  else if (/^5\d{8}$/.test(d)) d = '966' + d;               // السعودية من غير الصفر
+  return /^\d{8,15}$/.test(d) ? d : '';
+}
+
+/* العملاء المهمين: السيلز بيضيف ويمسح بتوعه — الإدارة (edit/view) بتشوف الكل */
+function vip_(b, role, me, agents) {
+  const s = vipSheet_();
+  const read = () => { const n = s.getLastRow() - 1; return n > 0 ? s.getRange(2, 1, n, VIP_HEAD.length).getValues() : []; };
+  const pack = rows => rows.filter(r => r[0] && !isCanceled_(r[10]) && (!me || String(r[3]) === me))
+    .map(r => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, dayStr_(r[2]), String(r[3]), String(r[5]), String(r[6]), String(r[7]), String(r[8]), waNum_(r[6])])
+    .sort((x, y) => y[1] - x[1]).slice(0, 1500);
+  if (b.action === 'vip') return { ok: true, vip: pack(read()) };
+  if (b.action === 'vipadd' && role !== 'agent') return { ok: false, error: 'viewonly' };
+  if (b.action === 'vipdel' && role !== 'agent' && role !== 'edit') return { ok: false, error: 'viewonly' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const rows = read();
+    if (b.action === 'vipadd') {
+      const cid = String(b.cid || ''), phone = String(b.phone || '').trim().slice(0, 30), wa = waNum_(phone);
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid)) return { ok: false, error: 'bad' };
+      if (!wa) return { ok: false, error: 'phone' };
+      if (!rows.some(r => String(r[0]) === cid)) {
+        const ag = agents.find(a => a.key === me);
+        s.appendRow([cid, new Date(), today_(), me, ag ? ag.name : me, String(b.name || '').trim().slice(0, 60), phone,
+          String(b.car || '').trim().slice(0, 80), String(b.note || '').trim().slice(0, 200), 'https://wa.me/' + wa, '']);
+        rows.push(s.getRange(s.getLastRow(), 1, 1, VIP_HEAD.length).getValues()[0]);
+      }
+    } else {
+      const id = String(b.id || ''), i = rows.findIndex(r => String(r[0]) === id && !isCanceled_(r[10]));
+      if (i >= 0 && (role === 'edit' || String(rows[i][3]) === me)) {
+        const v = 'اتمسح ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+        s.getRange(i + 2, 11).setValue(v); rows[i][10] = v;
+      }
+    }
+    return { ok: true, vip: pack(rows) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function evSheet_() { return logSheet_(EV_SHEET, EV_HEAD, 0); }
