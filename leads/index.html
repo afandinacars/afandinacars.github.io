@@ -752,7 +752,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
   b.disabled=true;b.textContent='…';vipW++;try{const j=await api('vipdel',{id:b.dataset.vdel});vip=j.vip.map(vipRow);toast('اتمسح');renderVipAny()}catch(err){toast('مقدرتش أمسح — جرب تاني');renderVipAny()}finally{vipW--}});
 $('#mLk').addEventListener('click',e=>{const b=e.target.closest('button[data-lp]');if(!b)return;leadP=b.dataset.lp;renderMine()});
 function renderMine(){
-  const a=AG[0];if(!a)return;const t=todayK,mon=t.slice(0,7),now=parse(t);
+  const a=AG[0];if(!a)return;$('#mLk').closest('.box').hidden=!!a.so;$('#mCats').closest('.box').hidden=!!a.so;const t=todayK,mon=t.slice(0,7),now=parse(t);
   const prev=dk(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7),w=dk(add(now,-6));
   const cnt=f=>mySales.filter(f).length,N=cnt(r=>r.day.startsWith(mon)),tg=a.target;
   $('#mName').textContent='أهلاً '+a.name;$('#mDay').textContent=fmtDay(t);
