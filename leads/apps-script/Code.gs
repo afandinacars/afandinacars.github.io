@@ -38,6 +38,7 @@ const VST = { new: 'جديد', talk: 'اتكلمنا', visit: 'جاي يعاين
 const VST_OPEN = { new: 1, talk: 1, visit: 1 }, STALE_DAYS = 3;
 const vstKey_ = v => { v = String(v || '').trim(); for (const k in VST) if (VST[k] === v || k === v) return k; return 'new'; };
 const BACKUP_KEEP = 8; // عدد النسخ الاحتياطية الأسبوعية اللي بتتحفظ (الأقدم بيتكتب عليه)
+const SO_HEAD = 'مبيعات وتارجت بس (من غير توزيع عملاء)؟';
 const PIN_HEAD = 'رقمه السري (بيشوف مبيعاته بس)';
 const TZ = 'Africa/Cairo';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -105,7 +106,7 @@ function doPost(e) {
         lock.releaseLock();
       }
     }
-    const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target }));
+    const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target, so: a.so }));
     if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), vip: vipAll_().filter(r => r[3] === me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
       myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]),
@@ -319,7 +320,8 @@ function agentsSheet_() {
   const h4 = String(s.getRange(1, 4).getValue()).trim();
   if (h4 !== TARGET_HEAD) s.getRange(1, 4).setValue(TARGET_HEAD);
   if (String(s.getRange(1, 5).getValue()).trim() !== PIN_HEAD) { s.getRange(1, 5).setValue(PIN_HEAD); s.getRange('E:E').setNumberFormat('@'); s.setColumnWidth(5, 210); }
-  head_(s, 5);
+  if (String(s.getRange(1, 6).getValue()).trim() !== SO_HEAD) { s.getRange(1, 6).setValue(SO_HEAD); s.getRange(2, 6, 49, 1).insertCheckboxes(); s.setColumnWidth(6, 230); }
+  head_(s, 6);
   return s;
 }
 
@@ -370,7 +372,7 @@ function agents_() {
   const s = agentsSheet_();
   const n = s.getLastRow() - 1;
   if (n < 1) return [];
-  const v = s.getRange(2, 1, n, 5).getValues();
+  const v = s.getRange(2, 1, n, 6).getValues();
   const pp = PropertiesService.getScriptProperties();
   const taken = new Set([pp.getProperty('EDIT_PIN'), pp.getProperty('VIEW_PIN')].filter(Boolean));
   const pinOk = x => /^\d{6}$/.test(x);
@@ -396,7 +398,7 @@ function agents_() {
       s.getRange(i + 2, 5).setNumberFormat('@').setValue(pin);
     }
     taken.add(pin);
-    out.push({ key: key, name: name, active: !hidden, target: Math.max(0, parseInt(r[3], 10) || 0), pin: pin });
+    out.push({ key: key, name: name, active: !hidden, target: Math.max(0, parseInt(r[3], 10) || 0), pin: pin, so: r[5] === true || String(r[5]).toUpperCase() === 'TRUE' });
   });
   return out;
 }

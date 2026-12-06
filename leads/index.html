@@ -445,13 +445,13 @@ addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* ---------- entry cards ---------- */
 let cardsSig=null;
 function renderCards(){
-  const act=active(),sig=act.map(a=>a.key+':'+a.name).join('|');
+  const act=active(),sig=act.map(a=>a.key+':'+a.name+(a.so?':so':'')).join('|');
   const fv=$('#fa').value;
   $('#fa').innerHTML='<option value="">كل السيلز</option>'+AG.map(a=>`<option value="${a.key}">${esc(a.name)}</option>`).join('');
   $('#fa').value=AGN[fv]?fv:'';
   if(sig===cardsSig)return;cardsSig=sig;
-  $('#cards').innerHTML=act.length?act.map(({key:a,name:n})=>`<div class="card" data-a="${a}"><div class="ch"><strong>${esc(n)}</strong><span class="tag" id="nx_${a}" hidden>عليه الدور</span><button class="abs" data-abs="${a}" aria-pressed="false">غايب</button><b id="t_${a}">٠</b></div>
-<div class="mini">${CAT.map(([k,cn,v])=>`<div class="cell" style="--c:var(${v})"><span>${cn}</span><div class="st"><button class="m" data-a="${a}" data-k="${k}" data-s="-1" aria-label="إلغاء آخر عميل ${cn} — ${esc(n)}">−</button><output id="n_${a}_${k}" aria-live="polite">٠</output><button data-a="${a}" data-k="${k}" data-s="1" aria-label="عميل جديد ${cn} — ${esc(n)}">+</button></div></div>`).join('')}</div>
+  $('#cards').innerHTML=act.length?act.map(({key:a,name:n,so})=>`<div class="card" data-a="${a}"><div class="ch"><strong>${esc(n)}</strong>${so?'<span class="tag" style="background:var(--line);color:inherit">مبيعات وتارجت بس</span>':`<span class="tag" id="nx_${a}" hidden>عليه الدور</span><button class="abs" data-abs="${a}" aria-pressed="false">غايب</button><b id="t_${a}">٠</b>`}</div>
+${so?'':`<div class="mini">${CAT.map(([k,cn,v])=>`<div class="cell" style="--c:var(${v})"><span>${cn}</span><div class="st"><button class="m" data-a="${a}" data-k="${k}" data-s="-1" aria-label="إلغاء آخر عميل ${cn} — ${esc(n)}">−</button><output id="n_${a}_${k}" aria-live="polite">٠</output><button data-a="${a}" data-k="${k}" data-s="1" aria-label="عميل جديد ${cn} — ${esc(n)}">+</button></div></div>`).join('')}</div>`}
 <div class="sale"><button class="m" data-unsale="${a}" aria-label="إلغاء آخر عربية اتباعت — ${esc(n)}">−</button><span>مبيعات: <b id="s_${a}">٠</b></span><button class="p" data-sale="${a}">🚗 عربية اتباعت</button></div>
 <div class="sale dep"><button class="m" data-undep="${a}" aria-label="إلغاء آخر عربون — ${esc(n)}">−</button><span>عربون: <b id="d_${a}">٠</b></span><button class="p" data-dep="${a}">💰 دفع عربون</button></div></div>`).join('')
   :'<p class="note">مفيش سيلز لسه. ضيف أسماءهم في تاب "السيلز" في الشيت.</p>';
@@ -463,7 +463,7 @@ function renderEntry(){
   $('#dpick').value=cur.day;$('#dpick').max=today;
   $('#sumDay').textContent=cur.day===today?'عملاء النهارده':cur.day===y?'عملاء امبارح':'عملاء '+fmtDay(cur.day);
   const {m}=agg(cur.day,cur.day),T=zc();
-  for(const {key:a} of active()){const f=m[a]||zc();$('#t_'+a).textContent=ar(tot(f));
+  for(const {key:a,so} of active()){if(so)continue;const f=m[a]||zc();$('#t_'+a).textContent=ar(tot(f));
     for(const [k] of CAT){$(`#n_${a}_${k}`).textContent=ar(f[k]);T[k]+=f[k]}
     const off=vw.absent.has(cur.day+'|'+a);$(`[data-abs="${a}"]`).setAttribute('aria-pressed',off);$(`.card[data-a="${a}"]`).classList.toggle('off',off)}
   const S=sagg(cur.day,cur.day);for(const {key:a} of active())$('#s_'+a).textContent=ar(S.m[a]);
@@ -479,7 +479,7 @@ function renderEntry(){
 function turnOrder(){
   const vw=view(),day=todayK,{m}=agg(day,day),last={};
   for(const r of vw.recent)if(r.day===day&&r.ts>(last[r.agent]||0))last[r.agent]=r.ts;
-  return active().map((a,i)=>({a,i,n:tot(m[a.key]||zc()),t:last[a.key]||0})).filter(x=>!vw.absent.has(day+'|'+x.a.key))
+  return active().map((a,i)=>({a,i,n:tot(m[a.key]||zc()),t:last[a.key]||0})).filter(x=>!x.a.so&&!vw.absent.has(day+'|'+x.a.key))
     .sort((p,q)=>p.n-q.n||p.t-q.t||p.i-q.i);
 }
 function renderTurn(){
@@ -799,7 +799,7 @@ async function api(action,body){
   const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,pin,...body})});
   const j=await r.json();if(!j.ok)throw {code:j.error||'unavailable',j};return j}
 function applyData(j){
-  AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
+  AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0,so:!!a.so}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],dagg:j.dagg||[],drecent:j.drecent||[],dopen:j.dopen||[],absent:j.absent||[]};writable=j.role==='edit';
   role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
