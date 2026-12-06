@@ -603,7 +603,7 @@ function renderBoard(){
   const [from,to,label]=inRange(),{m,src}=agg(from,to),S=sagg(from,to);
   $('#tblTitle').textContent=`أعداد السيلز — ${label}`;$('#catT').textContent=`التصنيفات — ${label}`;
   const DG=dagg(from,to),OD={};for(const r of openDeps())OD[r.agent]=(OD[r.agent]||0)+1;
-  const list=AG.filter(a=>a.active||tot(m[a.key])||S.m[a.key]||DG.m[a.key]||OD[a.key]).map(a=>({n:a.name,...m[a.key],t:tot(m[a.key]),s:S.m[a.key],d:DG.m[a.key],o:OD[a.key]||0})).sort((x,y)=>y.s-x.s||y.d-x.d||y.t-x.t);
+  const list=AG.filter(a=>!a.so&&(a.active||tot(m[a.key])||S.m[a.key]||DG.m[a.key]||OD[a.key])).map(a=>({n:a.name,...m[a.key],t:tot(m[a.key]),s:S.m[a.key],d:DG.m[a.key],o:OD[a.key]||0})).sort((x,y)=>y.s-x.s||y.d-x.d||y.t-x.t);
   const T=zc();for(const [c] of CAT)T[c]=list.reduce((s,r)=>s+r[c],0);const TT=tot(T);
   const conv=(s,t)=>t?ar(Math.round(s/t*100))+'٪':'—';
   $('#tbl').innerHTML=`<thead><tr><th>السيلز</th>${CAT.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">إجمالي العملاء</th><th class="n">🚗 اتباع</th><th class="n">💰 عربون</th><th class="n">💰 عرابين مفتوحة</th><th class="n">نسبة التحويل</th></tr></thead><tbody>`+
