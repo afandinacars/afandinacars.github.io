@@ -646,13 +646,14 @@ function sendPeriod_(from, to, kind, emails) {
     + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + pct(sT, lT) + '</div><div style="font-size:13px">نسبة التحويل (الفترة اللي قبلها ' + pct(sP, lP) + ')</div></div>'
     + '<div><div style="font-size:38px;font-weight:800;line-height:1.2">' + AR(dT) + ' 💰</div><div style="font-size:13px">عربون في الفترة · ' + AR(dO) + ' مفتوحين دلوقتي</div></div></div></div>';
   h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
-  h += '<h3 style="margin:6px 0">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th><th ' + th + '>💰 عربون</th><th ' + th + '>💰 مفتوحة</th>'
-    + (kind === 'month' ? '<th ' + th + '>التارجت</th>' : '') + '<th ' + th + '>⭐ اتضافوا</th><th ' + th + '>⭐ اتباعوا</th><th ' + th + '>⏰ متأخرين في المتابعة</th></tr>';
+  h += '<h3 style="margin:6px 0">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>🚗 اتباع</th><th ' + th + '>💰 عربون</th>'
+    + (kind === 'month' ? '<th ' + th + '>التارجت</th>' : '') + '<th ' + th + '>⭐ مهمين</th></tr>';
   list.forEach(a => {
     const l = L[a.key] || 0, sv = S[a.key] || 0, o = VO[a.key] || 0;
-    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + (a.so ? '—' : AR(l)) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + (a.so ? '—' : pct(sv, l)) + '</td><td ' + td + '>' + AR(DP[a.key] || 0) + '</td><td ' + td + '>' + AR(DOP[a.key] || 0) + '</td>'
-      + (kind === 'month' ? '<td ' + td + '>' + (a.target ? AR(sv) + ' / ' + AR(a.target) + ' (' + AR(Math.round(sv / a.target * 100)) + '٪)' : '—') + '</td>' : '')
-      + '<td ' + td + '>' + AR(VA[a.key] || 0) + '</td><td ' + td + '>' + AR(VS[a.key] || 0) + '</td><td ' + td + (o ? ' style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;color:#c1121f;font-weight:700"' : '') + '>' + AR(o) + '</td></tr>';
+    const sub = t => '<div style="font-size:11px;color:#888;margin-top:2px">' + t + '</div>';
+    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + (a.so ? '—' : AR(l) + sub('تحويل ' + pct(sv, l))) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + AR(DP[a.key] || 0) + (DOP[a.key] ? sub(AR(DOP[a.key]) + ' مفتوح') : '') + '</td>'
+      + (kind === 'month' ? '<td ' + td + '>' + (a.target ? AR(sv) + ' / ' + AR(a.target) + sub(AR(Math.round(sv / a.target * 100)) + '٪') : '—') + '</td>' : '')
+      + '<td ' + td + '>' + AR(VA[a.key] || 0) + ' اتضاف' + sub(AR(VS[a.key] || 0) + ' اتباع' + (o ? ' · <span style="color:#c1121f;font-weight:700">' + AR(o) + ' متأخر</span>' : '')) + '</td></tr>';
   });
   h += '</table>';
   h += '<h3 style="margin:14px 0 6px">حسب التصنيف</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>التصنيف</th><th ' + th + '>عملاء</th><th ' + th + '>اتباع</th><th ' + th + '>التحويل</th></tr>'
@@ -719,13 +720,14 @@ function sendReport_(day, emails) {
   h += '<div style="border:1px solid #eee;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px">';
   h += '<h3 style="margin:6px 0">التصنيفات</h3><p style="margin:0">' + Object.keys(CATS).map(c => CATS[c] + ': <b>' + AR(T[c] || 0) + '</b>').join(' · ') + '</p>';
   if (Object.keys(SRCS).some(k => S[k])) h += '<h3 style="margin:14px 0 6px">المصادر</h3><p style="margin:0">' + (Object.keys(SRCS).filter(k => S[k]).map(k => SRCS[k] + ': <b>' + AR(S[k]) + '</b>').join(' · ') || '—') + '</p>';
-  h += '<h3 style="margin:14px 0 6px">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th ' + th + '>السيلز</th>'
-    + Object.keys(CATS).map(c => '<th ' + th + '>' + CATS[c] + '</th>').join('') + '<th ' + th + '>عملاء النهارده</th><th ' + th + '>💰 عربون النهارده</th><th ' + th + '>💰 عرابين مفتوحة</th><th ' + th + '>اتباع النهارده</th><th ' + th + '>مبيعات الشهر / التارجت</th></tr>';
+  // جدول ضيق يتقري على الموبايل من غير سحب: التصنيفات تحت اسم السيلز
+  h += '<h3 style="margin:14px 0 6px">السيلز</h3><table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ' + th + '>السيلز</th><th ' + th + '>عملاء</th><th ' + th + '>🚗 اتباع</th><th ' + th + '>💰 عربون</th><th ' + th + '>الشهر / التارجت</th></tr>';
   list.forEach(({ a, v }) => {
     const mt = MT[a.key] || 0;
-    const tg = a.target ? AR(mt) + ' / ' + AR(a.target) + ' (' + AR(Math.round(mt / a.target * 100)) + '٪)' : AR(mt);
-    h += '<tr><td ' + td + '><b>' + a.name + '</b></td>' + Object.keys(CATS).map(c => '<td ' + td + '>' + (a.so ? '—' : AR(v[c])) + '</td>').join('')
-      + '<td ' + td + '><b>' + (a.so ? '—' : AR(sum_(v))) + '</b></td><td ' + td + '>' + AR(DD[a.key] || 0) + '</td><td ' + td + '>' + AR(DO[a.key] || 0) + '</td><td ' + td + '>' + AR(SD[a.key] || 0) + '</td><td ' + td + '>' + tg + '</td></tr>';
+    const tg = a.target ? AR(mt) + ' / ' + AR(a.target) : AR(mt);
+    const cats = a.so ? 'مبيعات وتارجت بس' : Object.keys(CATS).filter(c => v[c]).map(c => CATS[c] + ' ' + AR(v[c])).join(' · ');
+    h += '<tr><td ' + td + '><b>' + a.name + '</b>' + (cats ? '<div style="font-size:11px;color:#888;margin-top:2px">' + cats + '</div>' : '') + '</td>'
+      + '<td ' + td + '><b>' + (a.so ? '—' : AR(sum_(v))) + '</b></td><td ' + td + '><b>' + AR(SD[a.key] || 0) + '</b></td><td ' + td + '>' + AR(DD[a.key] || 0) + (DO[a.key] ? ' <span style="color:#888;font-size:11px">(' + AR(DO[a.key]) + ' مفتوح)</span>' : '') + '</td><td ' + td + '>' + tg + '</td></tr>';
   });
   h += '</table><p style="color:#888;font-size:12px;margin-top:14px">التارجت محسوب لحد يوم ' + AR(d) + ' من ' + AR(daysInMonth)
     + '. التقرير ده بيتبعت لوحده كل يوم، وتقدر تغيّر الإيميلات والساعة من تاب "الإعدادات" في الشيت.</p></div></div>';
