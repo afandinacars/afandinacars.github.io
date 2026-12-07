@@ -69,6 +69,8 @@ def _public_inventory(html):
             c['price']=None
         for k in ('krw','auto','encar','draft'): c.pop(k,None)
     inv['pricing']={}
+    # Encar import requests are admin-only (they reveal where a car is bought)
+    if isinstance(inv.get('settings'),dict): inv['settings'].pop('encarQueue',None)
     # order tracking: publish only a SHA-256 of each order code (never the code or the customer's name)
     import hashlib
     _o=[]
