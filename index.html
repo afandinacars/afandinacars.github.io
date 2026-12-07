@@ -1062,7 +1062,7 @@ function cover(c){
 function fillSelect(sel,entries){for(const [v,t] of entries)sel.append(h("option",{value:v},t))}
 function refreshBrandOptions(){
   const sel=$("fBrand"),cur=sel.value;
-  const count={};for(const c of state.cars)if(c.brand&&c.status!=="sold")count[c.brand]=(count[c.brand]||0)+1;
+  const count={};for(const c of state.cars)if(c.brand&&c.status!=="sold"&&!c.draft)count[c.brand]=(count[c.brand]||0)+1;
   const label=(v,ar)=>v+" — "+ar+(count[v]?" ("+count[v]+")":"");
   sel.replaceChildren(h("option",{value:""},"كل الماركات"));
   for(const [g,list] of BRAND_GROUPS){const og=h("optgroup",{label:g});for(const [v,ar] of list)og.append(h("option",{value:v},label(v,ar)));sel.append(og)}
@@ -1130,6 +1130,7 @@ function hayOf(c){
 function filtered(){
   const q=norm($("q").value),br=$("fBrand").value,bd=$("fBody").value,loc=$("fBranch").value,sold=$("fSold").checked,fu=$("fFuel").value,yr=Number($("fYear").value)||0,favOnly=favView;
   let list=state.cars.filter(c=>{
+    if(c.draft)return false;
     if(!sold&&c.status==="sold")return false;
     if(br&&c.brand!==br)return false;
     if(bd&&c.body!==bd)return false;
@@ -1178,7 +1179,7 @@ function render(){
   renderChips();renderCmpBar();renderQuick();renderRecent();renderMarket();
   const more=$("moreWrap");more.hidden=all.length<=shown;
   $("moreBtn").textContent="عرض المزيد ("+(all.length-shown)+" سيارة)";
-  const avail=state.cars.filter(c=>c.status==="available");
+  const avail=state.cars.filter(c=>c.status==="available"&&!c.draft);
   $("stats").replaceChildren(
     h("div",null,h("b",null,avail.length),h("span",null,"سيارة متاحة الآن")),
     h("div",null,h("b",null,avail.filter(c=>c.branch==="kr").length),h("span",null,"في كوريا")),
@@ -1344,14 +1345,14 @@ const qf=new Set();
 function quickPass(c){const groups={};for(const k of qf)(groups[QGROUP[k]]=groups[QGROUP[k]]||[]).push(k);
   return Object.values(groups).every(ks=>ks.some(k=>QUICK.find(q=>q.k===k).test(c)))}
 function renderQuick(){
-  const pool=state.cars.filter(c=>$("fSold").checked||c.status!=="sold");
+  const pool=state.cars.filter(c=>!c.draft&&($("fSold").checked||c.status!=="sold"));
   $("quick").replaceChildren(...QUICK.filter(q=>qf.has(q.k)||pool.some(q.test)).map(q=>{const n=pool.filter(q.test).length;
     const b=h("button",{class:"qchip",type:"button","aria-pressed":String(qf.has(q.k))},q.label,h("small",null,n));
     b.addEventListener("click",()=>{qf.has(q.k)?qf.delete(q.k):qf.add(q.k);shown=PAGE;render()});return b}));
 }
 
 function renderMarket(){
-  const any=state.cars.some(c=>c.status!=="sold"&&isDual(c));
+  const any=state.cars.some(c=>c.status!=="sold"&&!c.draft&&isDual(c));
   $("mkRow").hidden=!any;
   if(any)$("mkRow").replaceChildren(marketSwitch(()=>{render();if($("detail").open&&curCar)openCar(curCar,"pop")}),h("small",null,market?"الأسعار محسوبة للاستلام في "+MARKETS[market].label:"اختار البلد اللي هتستلم فيها عشان يظهر سعر العربيات اللي في كوريا"));
 }
@@ -1872,7 +1873,7 @@ function backupSettings(){
       h("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px"},file,restore)));
 }
 const MGR={q:"",f:"all"};
-const MGR_FILTERS=[["all","الكل",()=>true],["eg","في مصر",c=>/^eg-/.test(c.branch)],["kr","في كوريا",c=>c.branch==="kr"],["sa","في السعودية",c=>/^sa-/.test(c.branch)],["available","متاحة",c=>(c.status||"available")==="available"],["reserved","محجوزة",c=>c.status==="reserved"],["sold","مباعة",c=>c.status==="sold"],["noprice","من غير سعر",c=>{const e=effPrice(c);return !e.pick&&(e.price==null||e.price==="")}]];
+const MGR_FILTERS=[["all","الكل",()=>true],["draft","مسودات Encar",c=>!!c.draft],["eg","في مصر",c=>/^eg-/.test(c.branch)],["kr","في كوريا",c=>c.branch==="kr"],["sa","في السعودية",c=>/^sa-/.test(c.branch)],["available","متاحة",c=>(c.status||"available")==="available"],["reserved","محجوزة",c=>c.status==="reserved"],["sold","مباعة",c=>c.status==="sold"],["noprice","من غير سعر",c=>{const e=effPrice(c);return !e.pick&&(e.price==null||e.price==="")}]];
 function carManagerSection(rowsAll){
   const list=h("div");
   const count=h("span",{style:"color:var(--muted);font-size:.88rem"});
@@ -1895,6 +1896,30 @@ function carManagerSection(rowsAll){
   return h("div",{class:"settings"},
     h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},h("h3",null,"السيارات"),count),
     h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},search),chips,list);
+}
+function encarSettings(){
+  const q=Array.isArray(state.settings.encarQueue)?state.settings.encarQueue:[];
+  const inp=h("input",{type:"url",placeholder:"الصق لينك العربية من Encar…",dir:"ltr","aria-label":"لينك Encar",style:"background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;color:var(--ink);min-width:0;flex:1 1 260px;text-align:left"});
+  const msg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
+  const add=h("button",{class:"btn btn-accent btn-sm",type:"button"},"أضف للاستيراد");
+  add.addEventListener("click",async()=>{
+    msg.textContent="";
+    const m=String(inp.value).match(/encar\.com\/.*?(?:detail\/|carid=)(\d{6,10})/i);
+    if(!m){msg.textContent="ده مش لينك عربية من Encar. افتح العربية على Encar وانسخ اللينك بتاعها.";return}
+    const id=m[1];
+    if(q.some(x=>x.id===id)||state.cars.some(c=>c.encar&&String(c.encar.id)===id)){msg.textContent="العربية دي موجودة بالفعل.";return}
+    const before=JSON.stringify(state);
+    state.settings.encarQueue=q.concat([{id,url:"https://fem.encar.com/cars/detail/"+id,at:new Date().toISOString().slice(0,10)}]);
+    add.disabled=true;if(!(await save())){state=JSON.parse(before);add.disabled=false;return}openManager()});
+  const rows=q.map((x,i)=>{const rm=h("button",{class:"btn btn-danger btn-sm",type:"button"},"شيل");
+    rm.addEventListener("click",async()=>{const before=JSON.stringify(state);state.settings.encarQueue=q.filter((_,j)=>j!==i);if(!(await save()))state=JSON.parse(before);openManager()});
+    const u=safeUrl(x.url);
+    return h("div",{class:"list-row"},h("div",{class:"t"},h("b",{class:"num"},"Encar "+x.id),h("span",null,"اتضافت "+(x.at||""))),u?h("a",{class:"btn btn-line btn-sm",href:u,target:"_blank",rel:"noopener"},"افتح ↗"):null,rm)});
+  return h("div",{class:"settings"},
+    h("h3",null,"استيراد من Encar"),
+    h("p",null,"الصق لينك أي عربية من Encar وأضفها هنا، وبعدين قول لـ Claude «استورد طلبات Encar». هتنزل في «السيارات» كمسودة بمواصفاتها وفحصها وسجل التأمين وأسعار مصر والسعودية، ومش هتظهر للعملاء غير لما تضيف الصور وتدوس «انشر»."),
+    h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},inp,add,msg),
+    rows.length?h("div",null,h("p",{style:"margin-top:6px"},"مستنية الاستيراد ("+rows.length+"):"),...rows):h("p",null,"مفيش طلبات دلوقتي."));
 }
 function trackingSettings(){
   const inp=h("input",{type:"text",inputmode:"numeric",placeholder:"مثلاً 123456789012345",value:state.settings.metaPixel||"",style:"background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;color:var(--ink);min-width:0;flex:1 1 200px;direction:ltr;text-align:left"});
@@ -1929,9 +1954,19 @@ function openManager(){
     const st=h("select",{"aria-label":"الحالة","class":"btn-sm",style:"border:1px solid var(--line);border-radius:8px;background:var(--bg)"});
     fillSelect(st,Object.entries(STATUS));st.value=c.status||"available";
     st.addEventListener("change",async()=>{const old=c.status;c.status=st.value;if(!(await save())){c.status=old;st.value=old}render()});
+    let draftCtl=null;
+    if(c.draft){
+      const enc=safeUrl(c.encar&&c.encar.url);
+      const pub=h("button",{class:"btn btn-accent btn-sm",type:"button"},"انشر");
+      pub.addEventListener("click",async()=>{
+        if(!(c.photos||[]).length){toast("ارفع صور العربية الأول من «تعديل» وشوّش النمرة، وبعدين انشر.",4500);return}
+        const before=JSON.stringify(state);c.draft=false;c.added=state.cars.reduce((m,x)=>Math.max(m,x.added||0),0)+1;c.addedAt=new Date().toISOString().slice(0,10);
+        pub.disabled=true;if(!(await save()))state=JSON.parse(before);refreshBrandOptions();render();openManager()});
+      draftCtl=[h("span",{class:"badge rs"},"مسودة"+((c.photos||[]).length?"":" · بدون صور")),enc?h("a",{class:"btn btn-line btn-sm",href:enc,target:"_blank",rel:"noopener"},"Encar ↗"):null,pub];
+    }
     return h("div",{class:"list-row"},
       h("div",{class:"t"},h("b",null,title(c)+" "+(c.year||"")+(c.sample?" (مثال)":"")),h("span",null,[(BRANCHES[c.branch]||{}).short,c.color].filter(Boolean).join("  ·  "),"  ·  ",c.id)),
-      st,h("button",{class:"btn btn-line btn-sm",type:"button",onclick:()=>openEditor(c)},"تعديل"),h("button",{class:"btn btn-line btn-sm",type:"button",title:"سيارة جديدة بنفس المواصفات",onclick:()=>openEditor(c,true)},"نسخ"),del);
+      draftCtl,st,h("button",{class:"btn btn-line btn-sm",type:"button",onclick:()=>openEditor(c)},"تعديل"),h("button",{class:"btn btn-line btn-sm",type:"button",title:"سيارة جديدة بنفس المواصفات",onclick:()=>openEditor(c,true)},"نسخ"),del);
   });
   const rowsAll=[...state.cars].sort((a,b)=>(b.added||0)-(a.added||0)).map((c,i)=>({c,el:rows[i],hay:norm([title(c),c.trim,c.year,c.color,c.interior,c.id,(BRANCHES[c.branch]||{}).short,STATUS[c.status||"available"],FUEL[c.fuel]].join(" "))}));
   const samples=state.cars.filter(c=>c.sample).length;
@@ -1986,7 +2021,7 @@ function openManager(){
     h("p",null,E.egpUpdated?("سعر الجنيه من XE آخر تحديث: "+E.egpPerUsd+" جنيه للدولار ("+E.egpUpdated+"). بيتحدث تلقائياً كل يوم 9 الصبح بتوقيت مصر، وأي رقم تكتبه بإيدك هيتغير مع التحديث الجاي. لو فضّيت الخانة السعر يرجع يظهر بالدولار ويقف التحديث."):"لو كتبت سعر الجنيه، السعر يظهر للعميل بالجنيه بدل الدولار."),
     h("div",{class:"form"},einputs),
     h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},esave,emsg));
-  body.replaceChildren(clear||"",carManagerSection(rowsAll),backupSettings(),ordersSettings(),reviewsSettings(),settings,egSettings,trackingSettings());
+  body.replaceChildren(clear||"",encarSettings(),carManagerSection(rowsAll),backupSettings(),ordersSettings(),reviewsSettings(),settings,egSettings,trackingSettings());
   if(!$("manager").open)$("manager").showModal();
 }
 $("addCar").addEventListener("click",()=>openEditor(null));
