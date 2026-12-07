@@ -1897,27 +1897,123 @@ function carManagerSection(rowsAll){
     h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},h("h3",null,"السيارات"),count),
     h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},search),chips,list);
 }
+
+/* ---- Encar import: runs in the admin's browser through the owner's Apify connector ---- */
+let mcpApi=null,apifyName=null;
+async function getApify(){
+  if(apifyName)return apifyName;
+  if(!mcpApi){try{mcpApi=await window.claude.use("mcp")}catch(e){mcpApi=null}}
+  if(!mcpApi)throw {code:"no_mcp"};
+  let names=["Apify","apify"];
+  try{const l=await mcpApi.listTools();const have=(l.servers||[]).map(x=>x.server);const hit=names.filter(n=>have.includes(n));if(hit.length)names=hit}catch(e){}
+  apifyName=names[0];return apifyName;
+}
+function firstJson(t){
+  if(t&&typeof t==="object")return t;
+  t=String(t||"");const i=t.search(/[\[{]/);if(i<0)return null;
+  let d=0,str=false,esc=false;
+  for(let k=i;k<t.length;k++){const ch=t[k];
+    if(str){if(esc)esc=false;else if(ch==="\\")esc=true;else if(ch==='"')str=false;continue}
+    if(ch==='"')str=true;else if(ch==="{"||ch==="[")d++;else if(ch==="}"||ch==="]"){d--;if(!d){try{return JSON.parse(t.slice(i,k+1))}catch(e){return null}}}}
+  return null;
+}
+async function apifyCall(tool,input){
+  let name=await getApify(),r;
+  try{r=await mcpApi.callTool(name,tool,input,{cache:false})}
+  catch(e){if(e&&e.code==="server_not_connected"&&name==="Apify"){apifyName="apify";r=await mcpApi.callTool("apify",tool,input,{cache:false})}else throw e}
+  const txt=(r.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n");
+  return firstJson(r.structuredContent||txt)||{};
+}
+const ENC_COLOR={"White":"أبيض","Pearl white":"أبيض لؤلؤي","Black":"أسود","Gray":"رمادي","Dark gray":"رمادي غامق","Silver":"فضي","Silver gray":"فضي","Blue":"أزرق","Red":"أحمر","Brown":"بني","Green":"أخضر","Beige":"بيج","Gold":"ذهبي","Orange":"برتقالي","Yellow":"أصفر","Purple":"بنفسجي","Navy":"كحلي"};
+const ENC_MODEL={"canival":"Carnival","santafe":"Santa Fe","avante":"Avante","ray":"Ray","grandeur":"Grandeur"};
+function encCar(x){
+  const fuelT=String(x.fuelType||"");const fuel=/hybrid/i.test(fuelT)?"hybrid":/electric/i.test(fuelT)?"ev":/diesel/i.test(fuelT)?"diesel":/lpg/i.test(fuelT)?"lpg":"petrol";
+  const bt=String(x.bodyType||"");const body=/suv/i.test(bt)?"suv":/mpv|van/i.test(bt)?"van":/light/i.test(bt)?"hatch":/truck|pickup|cargo/i.test(bt)?"pickup":"sedan";
+  const mg=String(x.modelGroupEnglish||x.modelGroup||"").trim();const model=ENC_MODEL[mg.toLowerCase()]||(/^[A-Z]{4,}$/.test(mg)?mg[0]+mg.slice(1).toLowerCase():mg);
+  const grade=String(x.gradeEnglish||x.grade||"").trim();
+  const claims=(x.accidentCount||0),fixd=(x.replacedParts||[]).length;
+  const clean=!claims&&!(x.ownDamageCount||0)&&!(x.otherDamageCount||0)&&!(x.totalLossCount||0)&&!(x.floodDamageCount||0)&&!x.inspectionAccident&&!x.inspectionSimpleRepair&&x.inspectionFlooded!==true&&!fixd;
+  const lines=["العربية في كوريا وجاهزة للشحن لمصر أو السعودية.","",[x.makeEnglish,model,grade,x.year].filter(Boolean).join(" ").toUpperCase()];
+  if(x.firstRegistration)lines.push("- أول تسجيل: "+x.firstRegistration);
+  if(x.mileage!=null)lines.push("- ممشى: "+fmt(x.mileage)+" كم");
+  lines.push("- الوقود: "+FUEL[fuel]);
+  lines.push(clean?"- فحص Encar: بدون حوادث، بدون تغيير أو سمكرة":"- فحص Encar: "+(x.inspectionAccident?"فيه حادثة مسجلة":"")+(fixd?" قطع متغيّرة: "+(x.replacedParts||[]).join("، "):"")+(x.inspectionSimpleRepair?" سمكرة بسيطة":""));
+  lines.push(claims?"- سجل التأمين: "+claims+" مطالبات":"- سجل التأمين: بدون أي مطالبات");
+  return {car:{id:"enc-"+x.id,brand:x.makeEnglish||"",model,trim:grade,year:Number(x.year)||null,km:x.mileage!=null?Number(x.mileage):null,body,
+    cc:fuel==="ev"?null:(Number(x.displacement)||null),hp:null,fuel,trans:/auto/i.test(String(x.transmission||""))?"اتوماتيك":(x.transmission||""),
+    drive:/AWD|4WD/i.test(grade)?"awd":"",seats:Number(x.seats)||null,color:ENC_COLOR[x.color]||x.color||"",interior:"",
+    inspection:clean?"سليمة: بدون حوادث وبدون مطالبات تأمين (Encar)":"راجع التقرير: فيه ملاحظات في الفحص أو التأمين",
+    branch:"kr",status:"available",price:null,currency:"USD",krw:Number(x.price)||null,auto:"both",note:lines.join("\n"),
+    photos:[],report:[],video:"",sample:false,draft:true,
+    encar:{id:String(x.id),url:"https://fem.encar.com/cars/detail/"+x.id,firstRegistration:x.firstRegistration||"",photosCount:x.photosCount||0,clean,claims,wasRental:!!x.wasRentalCar,importedAt:new Date().toISOString().slice(0,10)}},
+    clean,images:Array.isArray(x.images)?x.images:(x.imageUrl?[x.imageUrl]:[])};
+}
+async function encPhoto(url){
+  const o=await apifyCall("apify--web-fetch",{method:"GET",path:"/",query:{url,formats:["raw"]}});
+  let b=o.body;if(typeof b==="string"){try{b=JSON.parse(b)}catch(e){b=null}}
+  const raw=b&&b.raw;if(!raw)throw new Error("no image");
+  const bin=atob(raw);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const blob=new Blob([u8],{type:(b.fetch&&b.fetch.contentType)||"image/jpeg"});
+  const full=await assetsApi.upload(await shrink(blob,1600,.82));let t=null;try{t=(await assetsApi.upload(await shrink(blob,480,.72))).id}catch(e){}
+  return t?{id:full.id,t}:{id:full.id};
+}
+async function encarImport(id,say){
+  if(!assetsApi)throw {code:"no_assets"};
+  say("بسحب بيانات العربية من Encar…");
+  let run=await apifyCall("call-actor",{actor:"silentflow/encar-scraper",input:{startUrls:["https://fem.encar.com/cars/detail/"+id],maxItems:1},callOptions:{maxTotalChargeUsd:0.05},waitSecs:45});
+  for(let i=0;i<4&&run.runId&&!/SUCCEEDED|FAILED|ABORTED|TIMED/.test(run.status||"");i++){say("لسه بيسحب…");run=await apifyCall("get-actor-run",{runId:run.runId,waitSecs:30})}
+  if(run.status!=="SUCCEEDED")throw new Error("Encar run "+(run.status||"?"));
+  const ds=run.storages&&run.storages.datasets&&run.storages.datasets.default&&run.storages.datasets.default.id;
+  if(!ds)throw new Error("no dataset");
+  const page=await apifyCall("get-dataset-items",{datasetId:ds,limit:1});
+  const x=(page.items||[])[0];if(!x)throw {code:"not_found"};
+  const {car,clean,images}=encCar(x);
+  const imgs=images.slice(0,10);let done=0;
+  for(const u of imgs){if(!/^https:\/\/ci\.encar\.com\//.test(u))continue;say("بنزّل الصور "+(done+1)+" من "+imgs.length+"…");try{car.photos.push(await encPhoto(u))}catch(e){}done++}
+  car.added=state.cars.reduce((m,c)=>Math.max(m,c.added||0),0)+1;car.addedAt=new Date().toISOString().slice(0,10);
+  return {car,clean};
+}
+function encErr(e){
+  const c=e&&e.code;
+  if(c==="no_mcp")return "الاستيراد الأوتوماتيك مش متاح في العرض ده. افتح لوحة الإدارة من claude.ai.";
+  if(c==="no_assets")return "رفع الصور مش متاح على الحساب ده.";
+  if(c==="server_not_connected")return "Apify مش متوصل. ضيفه من claude.ai ← Settings ← Connectors.";
+  if(c==="needs_reauth")return "Apify محتاج تسجيل دخول تاني من claude.ai ← Settings ← Connectors.";
+  if(c==="not_in_manifest"||c==="approval_required")return "لازم توافق إن الصفحة تستخدم Apify. دوس الزرار تاني ووافق.";
+  if(c==="not_found")return "العربية مش موجودة على Encar (ممكن اتباعت).";
+  if(c==="server_unavailable"||c==="upstream_error")return "Apify مش بيرد دلوقتي. جرب كمان شوية.";
+  return "الاستيراد ما نجحش"+(e&&e.message?" ("+String(e.message).slice(0,80)+")":"")+". جرب تاني.";
+}
 function encarSettings(){
   const q=Array.isArray(state.settings.encarQueue)?state.settings.encarQueue:[];
   const inp=h("input",{type:"url",placeholder:"الصق لينك العربية من Encar…",dir:"ltr","aria-label":"لينك Encar",style:"background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;color:var(--ink);min-width:0;flex:1 1 260px;text-align:left"});
   const msg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const add=h("button",{class:"btn btn-accent btn-sm",type:"button"},"أضف للاستيراد");
+  const add=h("button",{class:"btn btn-accent btn-sm",type:"button"},"استورد");
   add.addEventListener("click",async()=>{
     msg.textContent="";
     const m=String(inp.value).match(/encar\.com\/.*?(?:detail\/|carid=)(\d{6,10})/i);
     if(!m){msg.textContent="ده مش لينك عربية من Encar. افتح العربية على Encar وانسخ اللينك بتاعها.";return}
     const id=m[1];
     if(q.some(x=>x.id===id)||state.cars.some(c=>c.encar&&String(c.encar.id)===id)){msg.textContent="العربية دي موجودة بالفعل.";return}
-    const before=JSON.stringify(state);
-    state.settings.encarQueue=q.concat([{id,url:"https://fem.encar.com/cars/detail/"+id,at:new Date().toISOString().slice(0,10)}]);
-    add.disabled=true;if(!(await save())){state=JSON.parse(before);add.disabled=false;return}openManager()});
+    add.disabled=true;inp.disabled=true;msg.style.color="var(--muted)";
+    try{
+      const {car,clean}=await encarImport(id,t=>{msg.textContent=t});
+      const before=JSON.stringify(state);state.cars.push(car);
+      state.settings.encarQueue=q.filter(x=>x.id!==id);
+      if(!(await save())){state=JSON.parse(before);throw new Error("save")}
+      refreshBrandOptions();render();openManager();
+      toast((clean?"✓ اتضافت مسودة: ":"⚠ اتضافت مسودة بس فيها ملاحظات فحص/تأمين: ")+title(car)+" "+(car.year||"")+" — "+car.photos.length+" صورة",6000);
+    }catch(e){
+      add.disabled=false;inp.disabled=false;msg.style.color="var(--accent)";msg.textContent=encErr(e);
+      if(e&&e.code==="no_mcp"&&!q.some(x=>x.id===id)){const before=JSON.stringify(state);state.settings.encarQueue=q.concat([{id,url:"https://fem.encar.com/cars/detail/"+id,at:new Date().toISOString().slice(0,10)}]);if(!(await save()))state=JSON.parse(before);else openManager()}
+    }});
   const rows=q.map((x,i)=>{const rm=h("button",{class:"btn btn-danger btn-sm",type:"button"},"شيل");
     rm.addEventListener("click",async()=>{const before=JSON.stringify(state);state.settings.encarQueue=q.filter((_,j)=>j!==i);if(!(await save()))state=JSON.parse(before);openManager()});
     const u=safeUrl(x.url);
     return h("div",{class:"list-row"},h("div",{class:"t"},h("b",{class:"num"},"Encar "+x.id),h("span",null,"اتضافت "+(x.at||""))),u?h("a",{class:"btn btn-line btn-sm",href:u,target:"_blank",rel:"noopener"},"افتح ↗"):null,rm)});
   return h("div",{class:"settings"},
     h("h3",null,"استيراد من Encar"),
-    h("p",null,"الصق لينك أي عربية من Encar وأضفها هنا، وبعدين قول لـ Claude «استورد طلبات Encar». هتنزل في «السيارات» كمسودة بمواصفاتها وفحصها وسجل التأمين وأسعار مصر والسعودية، ومش هتظهر للعملاء غير لما تضيف الصور وتدوس «انشر»."),
+    h("p",null,"الصق لينك أي عربية من Encar ودوس «استورد». في أقل من دقيقة هتنزل في «السيارات» كمسودة بمواصفاتها وصورها وفحصها وسجل التأمين وأسعار مصر والسعودية (حوالي 0.01$ من Apify). مش هتظهر للعملاء غير لما تشوّش النمرة من «تعديل» وتدوس «انشر»."),
     h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},inp,add,msg),
     rows.length?h("div",null,h("p",{style:"margin-top:6px"},"مستنية الاستيراد ("+rows.length+"):"),...rows):h("p",null,"مفيش طلبات دلوقتي."));
 }
