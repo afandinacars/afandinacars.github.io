@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <title>عملاء أفندينا اليومي</title>
 <meta name="theme-color" content="#c1121f">
 <meta name="robots" content="noindex,nofollow">
@@ -823,13 +825,15 @@ async function pull(){
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
 function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myTop=[];myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+/* بيصحّي سيرفر جوجل وبيفتح الاتصال وانت لسه بتكتب الكود، فالدخول يبقى أسرع */
+function warm(){try{fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:'{"action":"ping"}',keepalive:true}).catch(()=>{})}catch(e){}}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());
 
 tick();renderCards();renderAll();show(location.hash.slice(1)); /* بعد ما كل المتغيرات اتعرّفت */
 if(API_URL.startsWith('PASTE')){$('#login').hidden=true;sys('لسه محتاج تحط لينك Apps Script في config.js.',true)}
-else{pin=ls.get('pin')||'';if(pin){loadCache();pull()}else logout()}
+else{pin=ls.get('pin')||'';if(pin){loadCache();pull()}else{logout();warm()}}
 setInterval(()=>{tick();pull()},20000);
 if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();pull()}});
