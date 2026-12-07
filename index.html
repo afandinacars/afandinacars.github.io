@@ -1054,7 +1054,7 @@ const isNew=c=>{if(!c.addedAt)return false;const d=new Date(c.addedAt+"T00:00:00
 function statusBadge(c){const cls={available:"av",reserved:"rs",sold:"sd"}[c.status]||"av";return h("span",{class:"badge "+cls},STATUS[c.status]||"متاحة")}
 function cover(c){
   const p=(c.photos||[])[0];
-  if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p)+" 1200w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});
+  if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p).replace(/\.jpg$/,"-m.jpg")+" 900w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});
   return svg(ICON[c.body]||ICON.suv,"sil");
 }
 

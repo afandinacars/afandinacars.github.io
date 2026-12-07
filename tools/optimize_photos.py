@@ -2,7 +2,8 @@
 
 Usage: python3 -I tools/optimize_photos.py <admin index.html> <repo dir>
 
-Full photos ("id") are capped at 1600px (JPEG q82), thumbnails ("t") at 480px (q72).
+Full photos ("id") are capped at 1600px (JPEG q82), thumbnails ("t") at 480px (q72),
+and each full photo gets a 900px medium copy "<id>-m.jpg" (q76) for phone cards and car pages.
 Files already within the limit are left untouched, so running it again changes nothing.
 """
 import json, os, re, sys
@@ -33,4 +34,21 @@ for p in pics:
             done += 1
         except Exception as e:
             print('skip', aid, e, file=sys.stderr)
-print('optimized', done)
+# medium copy (900px) of every full photo: phone cards and car pages use it instead of the 1600px file
+mid = 0
+for p in pics:
+    aid = p.get('id')
+    if not aid:
+        continue
+    f = os.path.join(repo, 'assets', 'cars', aid + '.jpg')
+    m = os.path.join(repo, 'assets', 'cars', aid + '-m.jpg')
+    if not os.path.exists(f) or os.path.exists(m):
+        continue
+    try:
+        im = ImageOps.exif_transpose(Image.open(f)).convert('RGB')
+        im.thumbnail((900, 900), Image.LANCZOS)
+        im.save(m, 'JPEG', quality=76, optimize=True, progressive=True)
+        mid += 1
+    except Exception as e:
+        print('skip mid', aid, e, file=sys.stderr)
+print('optimized', done, 'medium', mid)

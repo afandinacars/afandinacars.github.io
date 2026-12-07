@@ -91,7 +91,7 @@ _FIX=[
  ('MARKETS[k].flag+" "+MARKETS[k].label','MARKETS[k].label'),
  # card photos were the small thumbnail (≤480px) stretched across a phone screen: let phones pick the full photo
  ('if(p)return h("img",{src:thumbUrl(p),alt:title(c),loading:"lazy"});',
-  'if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p)+" 1200w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});'),
+  'if(p)return h("img",{src:thumbUrl(p),srcset:thumbUrl(p)!==photoUrl(p)?thumbUrl(p)+" 480w, "+photoUrl(p).replace(/\\.jpg$/,"-m.jpg")+" 900w":null,sizes:"(max-width:640px) 100vw, 360px",alt:title(c),loading:"lazy"});'),
  # Korea cars showed no price at all on the card until a country was picked: say so on the photo
  ('const e=effPrice(c);\n  if(e.pick)return null;',
   'const e=effPrice(c);\n  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد فوق عشان يظهر السعر");'),
@@ -261,7 +261,8 @@ for c in _inv.get('cars',[]):
     rows="".join(f"<tr><th>{E(k)}</th><td>{E(v)}</td></tr>" for k,v in specs if v not in (None,""))
     phs=[x for x in (c.get('photos') or []) if x.get('id')]
     gal="".join(f'<img src="{SITE}assets/cars/{E(x.get("t") or x["id"])}.jpg" data-full="{SITE}assets/cars/{E(x["id"])}.jpg" alt="{E(seo_t)} — صورة {i+1}" loading="{"eager" if i==0 else "lazy"}" width="480" height="360">' for i,x in enumerate(phs))
-    hero=f'<img class="hero" src="{E(img)}" alt="{E(seo_t)}" fetchpriority="high">' if phs else ''
+    _mid=img[:-4]+'-m.jpg'
+    hero=f'<img class="hero" src="{E(_mid)}" srcset="{E(_mid)} 900w, {E(img)} 1600w" sizes="(max-width:900px) 100vw, 900px" alt="{E(seo_t)}" fetchpriority="high">' if phs else ''
     note=E(c.get('note') or '').replace('\n','<br>')
     title_line=(f"مرحباً أفندينا موتورز، أستفسر عن {c.get('brand') or ''} {c.get('model') or ''} {c.get('trim') or ''} موديل {c.get('year') or ''}").split()
     def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line)+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
