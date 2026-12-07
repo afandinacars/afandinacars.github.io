@@ -650,7 +650,7 @@ function sendPeriod_(from, to, kind, emails) {
     + (kind === 'month' ? '<th ' + th + '>التارجت</th>' : '') + '<th ' + th + '>⭐ اتضافوا</th><th ' + th + '>⭐ اتباعوا</th><th ' + th + '>⏰ متأخرين في المتابعة</th></tr>';
   list.forEach(a => {
     const l = L[a.key] || 0, sv = S[a.key] || 0, o = VO[a.key] || 0;
-    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + AR(l) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + pct(sv, l) + '</td><td ' + td + '>' + AR(DP[a.key] || 0) + '</td><td ' + td + '>' + AR(DOP[a.key] || 0) + '</td>'
+    h += '<tr><td ' + td + '><b>' + a.name + '</b></td><td ' + td + '>' + (a.so ? '—' : AR(l)) + '</td><td ' + td + '><b>' + AR(sv) + '</b></td><td ' + td + '>' + (a.so ? '—' : pct(sv, l)) + '</td><td ' + td + '>' + AR(DP[a.key] || 0) + '</td><td ' + td + '>' + AR(DOP[a.key] || 0) + '</td>'
       + (kind === 'month' ? '<td ' + td + '>' + (a.target ? AR(sv) + ' / ' + AR(a.target) + ' (' + AR(Math.round(sv / a.target * 100)) + '٪)' : '—') + '</td>' : '')
       + '<td ' + td + '>' + AR(VA[a.key] || 0) + '</td><td ' + td + '>' + AR(VS[a.key] || 0) + '</td><td ' + td + (o ? ' style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;color:#c1121f;font-weight:700"' : '') + '>' + AR(o) + '</td></tr>';
   });
@@ -724,8 +724,8 @@ function sendReport_(day, emails) {
   list.forEach(({ a, v }) => {
     const mt = MT[a.key] || 0;
     const tg = a.target ? AR(mt) + ' / ' + AR(a.target) + ' (' + AR(Math.round(mt / a.target * 100)) + '٪)' : AR(mt);
-    h += '<tr><td ' + td + '><b>' + a.name + '</b></td>' + Object.keys(CATS).map(c => '<td ' + td + '>' + AR(v[c]) + '</td>').join('')
-      + '<td ' + td + '><b>' + AR(sum_(v)) + '</b></td><td ' + td + '>' + AR(DD[a.key] || 0) + '</td><td ' + td + '>' + AR(DO[a.key] || 0) + '</td><td ' + td + '>' + AR(SD[a.key] || 0) + '</td><td ' + td + '>' + tg + '</td></tr>';
+    h += '<tr><td ' + td + '><b>' + a.name + '</b></td>' + Object.keys(CATS).map(c => '<td ' + td + '>' + (a.so ? '—' : AR(v[c])) + '</td>').join('')
+      + '<td ' + td + '><b>' + (a.so ? '—' : AR(sum_(v))) + '</b></td><td ' + td + '>' + AR(DD[a.key] || 0) + '</td><td ' + td + '>' + AR(DO[a.key] || 0) + '</td><td ' + td + '>' + AR(SD[a.key] || 0) + '</td><td ' + td + '>' + tg + '</td></tr>';
   });
   h += '</table><p style="color:#888;font-size:12px;margin-top:14px">التارجت محسوب لحد يوم ' + AR(d) + ' من ' + AR(daysInMonth)
     + '. التقرير ده بيتبعت لوحده كل يوم، وتقدر تغيّر الإيميلات والساعة من تاب "الإعدادات" في الشيت.</p></div></div>';
