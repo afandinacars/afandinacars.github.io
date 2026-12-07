@@ -205,7 +205,7 @@ body.agent .hero,body.agent .tabs,body.agent main{display:none}
     <div class="brand"><span id="mName">…</span><small><span id="mDay"></span> · <button id="outMine">خروج</button></small></div>
     <div class="mbig"><div style="font-weight:700" id="mT">مبيعاتك الشهر ده</div>
       <div><b id="mN">٠</b> <span class="of" id="mOf"></span></div>
-      <div class="mbar" id="mBar"><i></i><u></u></div><div class="mpace" id="mPace"></div><div class="mrank" id="mRank" hidden></div></div>
+      <div class="mbar" id="mBar"><i></i><u></u></div><div class="mpace" id="mPace"></div><div class="mrank" id="mRank" hidden></div><div class="mrank" id="mTop" hidden></div></div>
     <div class="mk"><div><span>النهارده</span><b id="m0">٠</b></div><div><span>آخر ٧ أيام</span><b id="m7">٠</b></div><div><span id="mPL">الشهر اللي فات</span><b id="mP">٠</b></div></div>
   </div></div>
   <div class="wrap" style="padding:20px 0 44px">
@@ -366,7 +366,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 /* ---------- state ---------- */
 let AG=[],AGN={};              // AG: [{key,name,active,target}]
-let srv={agg:[],recent:[],sagg:[],srecent:[],dagg:[],drecent:[],dopen:[],absent:[]};let role='',mySales=[],myLeads=[],myRank=null,myDeps=[],myDagg=[];  // آخر حاجة جت من الشيت
+let srv={agg:[],recent:[],sagg:[],srecent:[],dagg:[],drecent:[],dopen:[],absent:[]};let role='',mySales=[],myLeads=[],myRank=null,myTop=[],myDeps=[],myDagg=[];  // آخر حاجة جت من الشيت
 let pending=[];                // عمليات اتعملت على الموبايل ولسه متأكدتش من الشيت
 let writable=true,pin='',connected=false;
 let todayK=dk(new Date());
@@ -766,6 +766,7 @@ function renderMine(){
   else if(N>=exp){pe.textContent=`ماشي كويس 👌 فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;pe.classList.add('ok')}
   else pe.textContent=`متأخر شوية — فاضلك ${ar(tg-N)} عربية في ${ar(left)} يوم`;
   const ORD=['الأول','التاني','التالت','الرابع','الخامس','السادس','السابع','التامن','التاسع','العاشر'];
+  const tp=$('#mTop');tp.hidden=!myTop.length;if(myTop.length)tp.textContent='👑 التوب سيلز الشهر ده: '+myTop.join(' و ');
   const rk=$('#mRank');rk.hidden=!myRank;
   if(myRank)rk.textContent=myRank[0]===1?'🥇 انت الأول على الفريق الشهر ده — كمّل!':`🏆 ترتيبك على الفريق الشهر ده: ${ORD[myRank[0]-1]||ar(myRank[0])} من ${ar(myRank[1])}`;
   $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
@@ -801,7 +802,7 @@ async function api(action,body){
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0,so:!!a.so}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],dagg:j.dagg||[],drecent:j.drecent||[],dopen:j.dopen||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myTop=Array.isArray(j.top)?j.top:[];myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;
@@ -821,7 +822,7 @@ async function pull(){
     renderAll();renderVipAny()}
   catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
-function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
+function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myTop=[];myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();pin=toEn($('#pinIn').value.trim());if(!pin)return;
   $('#pinErr').textContent='بيتأكد…';await pull();if(connected){ls.set('pin',pin);$('#pinIn').value='';$('#pinErr').textContent=''}});
 $('#out').addEventListener('click',()=>logout());$('#outMine').addEventListener('click',()=>logout());

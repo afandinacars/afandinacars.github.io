@@ -107,7 +107,7 @@ function doPost(e) {
       }
     }
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target, so: a.so }));
-    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), vip: vipAll_().filter(r => r[3] === me),
+    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), top: top_(st), vip: vipAll_().filter(r => r[3] === me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
       myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]),
       // عرابين السيلز: المفتوحة (لسه ما اتحولتش لبيعة) + عددها في كل يوم آخر ٤٥ يوم
@@ -166,6 +166,14 @@ function rank_(st, me) {
   const act = st.agents.filter(a => a.active), mine = c[me] || 0;
   if (!act.some(a => c[a.key])) return null;
   return [1 + act.filter(a => (c[a.key] || 0) > mine).length, act.length];
+}
+
+/* التوب سيلز الشهر ده — الاسم بس من غير أي أرقام (لو متعادلين بيرجع الأسماء كلها) */
+function top_(st) {
+  const mon = st.d.today.slice(0, 7), c = {};
+  st.ms.forEach(r => { if (String(r[2]).slice(0, 7) === mon) c[r[3]] = (c[r[3]] || 0) + 1; });
+  const mx = Math.max(0, ...st.agents.filter(a => a.active).map(a => c[a.key] || 0));
+  return mx ? st.agents.filter(a => a.active && (c[a.key] || 0) === mx).map(a => a.name) : [];
 }
 
 function out_(o) {
