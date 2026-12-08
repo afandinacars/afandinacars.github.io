@@ -1,7 +1,7 @@
 """Build the public GitHub Pages copy of the Afandina showroom from the artifact HTML.
 usage: python3 build_static.py <artifact_html> <repo_dir>
 Maps /_blob/<id> -> assets/<file>; car photos -> assets/cars/<id>.jpg (must be copied separately)."""
-import sys,re,os,json
+import sys,re,os,json,hashlib
 src,repo=sys.argv[1],sys.argv[2]
 s=open(src,encoding='utf-8').read()
 # strip any doctype skeleton the artifact service added
@@ -35,6 +35,11 @@ def _public_inventory(html):
     P=inv.get('pricing') or {}; E=P.get('eg') or {}
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
     inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
+    # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
+    for c in inv['cars']:
+        if re.match(r'^enc-?\d',str(c.get('id',''))):
+            c['id']='c'+hashlib.sha256(str(c['id']).encode()).hexdigest()[:9]
+            print('WARN: renamed an Encar-based car id for the public copy',file=sys.stderr)
     for c in inv.get('cars',[]):
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
         krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
@@ -72,7 +77,6 @@ def _public_inventory(html):
     # Encar import requests are admin-only (they reveal where a car is bought)
     if isinstance(inv.get('settings'),dict): inv['settings'].pop('encarQueue',None)
     # order tracking: publish only a SHA-256 of each order code (never the code or the customer's name)
-    import hashlib
     _o=[]
     for o in inv.get('orders') or []:
         code=re.sub(r'[^A-Z0-9]','',str(o.get('code') or '').upper())
@@ -254,7 +258,7 @@ for c in _inv.get('cars',[]):
         q=pr.get(k) or {}
         if isinstance(q.get('price'),(int,float)): plines.append(f"{lbl}: {int(q['price']):,} {CUR.get(q.get('currency'),q.get('currency') or '')}"+(f" ({q['note']})" if q.get('note') else ""))
     if not plines: plines=[ptxt]
-    desc2=f"{seo_t}. "+" · ".join(plines+bits[1:] if False else plines+bits)+". سيارة كورية من أفندينا موتورز، تواصل على واتساب."
+    desc2=f"{seo_t}. "+" · ".join(plines+bits)+". سيارة كورية من أفندينا موتورز، تواصل على واتساب."
     specs=[("الماركة",c.get('brand')),("الموديل",c.get('model')),("الفئة",c.get('trim')),("سنة الصنع",c.get('year')),
       ("الممشى",f"{int(c['km']):,} كم" if isinstance(c.get('km'),(int,float)) else None),("الوقود",FUEL.get(c.get('fuel') or '')),
       ("المحرك",f"{int(c['cc']):,} سي سي" if isinstance(c.get('cc'),(int,float)) else None),("القوة",f"{c['hp']} حصان" if c.get('hp') else None),
@@ -270,7 +274,7 @@ for c in _inv.get('cars',[]):
     def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line)+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
     btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">واتساب مصر</a>' if c.get('branch')!='sa-ryd' else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
     others=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and o.get('id')!=c.get('id')]
-    olinks="".join(f'<li><a href="{SITE}car/{E(o["id"])}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
+    olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":seo_t,"item":url}]}]}
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(seo_t)} | أفندينا موتورز</title><meta name="description" content="{E(desc2[:300])}">
@@ -313,9 +317,8 @@ ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(-
 try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{method:"POST",mode:"cors",keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script>
 </body></html>"""
     os.makedirs(os.path.join(cdir,cid),exist_ok=True)
-    open(os.path.join(cdir,cid,'index.html'),'w',encoding='utf-8').write(page)
     urls.append(url)
-    offer={"@type":"Offer","availability":"https://schema.org/InStock","url":url}
+    offer={"@type":"Offer","availability":"https://schema.org/"+("LimitedAvailability" if c.get('status')=='reserved' else "InStock"),"url":url}
     if isinstance(price,(int,float)) and cur in ("EGP","SAR","USD"): offer.update(price=int(price),priceCurrency=cur)
     item={"@type":"Car","name":name,"brand":{"@type":"Brand","name":c.get('brand')},"model":c.get('model'),"image":img,"url":url,"offers":offer}
     if c.get('year'): item["vehicleModelDate"]=str(c['year'])
