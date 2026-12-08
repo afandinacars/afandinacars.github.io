@@ -3,6 +3,37 @@ usage: python3 build_static.py <artifact_html> <repo_dir>
 Maps /_blob/<id> -> assets/<file>; car photos -> assets/cars/<id>.jpg (must be copied separately)."""
 import sys,re,os,json,hashlib
 src,repo=sys.argv[1],sys.argv[2]
+# optional 3rd argument: a folder of car JSON files exported from the staff dashboard's database
+STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
+_TXT=('brand','model','trim','body','fuel','trans','drive','color','interior','inspection','branch','status','currency','note','video','addedAt')
+_NUMS=('year','km','cc','hp','seats','krw','price')
+def _staff_cars():
+    out=[]
+    if not STAFF_DIR or not os.path.isdir(STAFF_DIR): return out
+    for fn in sorted(os.listdir(STAFF_DIR)):
+        if not fn.endswith('.json'): continue
+        try: d=json.load(open(os.path.join(STAFF_DIR,fn),encoding='utf-8'))
+        except Exception: print('WARN: bad staff car file',fn,file=sys.stderr); continue
+        if not isinstance(d,dict): continue
+        cid=re.sub(r'[^A-Za-z0-9-]','',str(d.get('id') or fn[:-5]))
+        if not cid or not d.get('brand') or not d.get('model'): continue
+        c={'id':cid}
+        for k in _TXT:
+            if isinstance(d.get(k),str): c[k]=d[k][:4000]
+        for k in _NUMS:
+            v=d.get(k)
+            if isinstance(v,(int,float)) and not isinstance(v,bool): c[k]=v
+        if c.get('status') not in ('available','reserved','sold'): c['status']='available'
+        if d.get('auto') in ('both','eg','sa'): c['auto']=d['auto']
+        c['photos']=[{k:v for k,v in ph.items() if k in ('id','t') and isinstance(v,str) and re.fullmatch(r'[0-9a-f]{32}',v)}
+                     for ph in (d.get('photos') or []) if isinstance(ph,dict) and re.fullmatch(r'[0-9a-f]{32}',str(ph.get('id','')))]
+        c['report']=[]
+        if d.get('hidden') is True or not c['photos']: c['draft']=True
+        c['sample']=False
+        out.append(c)
+    return out
+STAFF=_staff_cars()
+STAFF_PHOTOS={x for c in STAFF for p in c['photos'] for x in (p.get('id'),p.get('t')) if x}
 s=open(src,encoding='utf-8').read()
 # strip any doctype skeleton the artifact service added
 i=s.find('<title>'); 
@@ -33,6 +64,12 @@ def _public_inventory(html):
     pat=r'(<script type="application/json" id="inventory">)(.*?)(</script>)'
     m=re.search(pat,html,re.S); inv=json.loads(m.group(2).replace('\\u003c','<'))
     P=inv.get('pricing') or {}; E=P.get('eg') or {}
+    # cars added from the staff dashboard join the showroom (newest after the admin's own)
+    have={c.get('id') for c in inv.get('cars',[])}
+    top=max([c.get('added') or 0 for c in inv.get('cars',[])]+[0])
+    for n,c in enumerate(sorted(STAFF,key=lambda c:c.get('addedAt') or '')):
+        if c['id'] in have: continue
+        c['added']=top+1+n; inv.setdefault('cars',[]).append(c)
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
     inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
     # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
@@ -375,4 +412,6 @@ if _links:
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
 _imgs=[p for c in inv['cars'] if not c.get('draft') for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
-print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x})))
+# photo ids to copy from the admin artifact (staff photos come from the staff dashboard instead)
+print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x}-STAFF_PHOTOS)))
+if STAFF_DIR: print('STAFF_PHOTOS '+json.dumps(sorted(STAFF_PHOTOS)),file=sys.stderr)

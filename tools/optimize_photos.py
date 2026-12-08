@@ -14,6 +14,15 @@ s = open(html, encoding='utf-8').read()
 inv = json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>', s, re.S).group(1).replace('\\u003c', '<'))
 pics = [p for c in inv['cars'] for p in (c.get('photos') or []) + (c.get('report') or [])]
 pics += [r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'), dict)]
+# optional 3rd argument: folder of staff-dashboard car JSON files (their photos need the same treatment)
+if len(sys.argv) > 3 and os.path.isdir(sys.argv[3]):
+    for fn in os.listdir(sys.argv[3]):
+        if fn.endswith('.json'):
+            try:
+                d = json.load(open(os.path.join(sys.argv[3], fn), encoding='utf-8'))
+                pics += [{k: v for k, v in p.items() if k in ('id', 't') and re.fullmatch(r'[0-9a-f]{32}', str(v))} for p in (d.get('photos') or []) if isinstance(p, dict) and re.fullmatch(r'[0-9a-f]{32}', str(p.get('id', '')))]
+            except Exception:
+                pass
 
 done = 0
 for p in pics:
