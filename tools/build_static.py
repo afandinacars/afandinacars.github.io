@@ -73,6 +73,12 @@ def _public_inventory(html):
         elif mode:
             c['price']=None
         for k in ('krw','auto','encar','draft'): c.pop(k,None)
+        # where a car is bought stays private: no "Encar" in the public notes or inspection line
+        for k in ('note','inspection'):
+            if isinstance(c.get(k),str):
+                v=re.sub(r'\s*\((?:فحص\s*)?Encar\)',lambda m:' (فحص كوريا)' if 'فحص' in m.group(0) else '',c[k],flags=re.I)
+                v=re.sub(r'فحص\s+Encar','الفحص في كوريا',v,flags=re.I)
+                c[k]=re.sub(r'(?i)\bencar\b','كوريا',v)
     inv['pricing']={}
     # Encar import requests are admin-only (they reveal where a car is bought)
     if isinstance(inv.get('settings'),dict): inv['settings'].pop('encarQueue',None)
@@ -113,6 +119,25 @@ def _public_fixes(html):
     return html
 s=_public_inventory(s)
 s=_public_fixes(s)
+# admin-only Encar import code (it calls the owner's Apify connector) has no use for visitors: leave it out
+def _drop_encar_code(html):
+    a=html.find('/* ---- Encar import:')
+    b=html.find('function encarSettings(){')
+    if a<0 or b<a:
+        print('WARN: Encar code block not found',file=sys.stderr); return html
+    i=html.find('{',b); d=0; end=-1
+    for k in range(i,len(html)):
+        ch=html[k]
+        if ch=='{': d+=1
+        elif ch=='}':
+            d-=1
+            if d==0: end=k+1; break
+    if end<0: return html
+    html=html[:a]+'function encarSettings(){return ""}'+html[end:]
+    for x,y in (('"مسودات Encar"','"مسودات"'),('"Encar ↗"','"المصدر ↗"'),('"افتح الإعلان على Encar وشوف لسه موجود ولا لا (ببلاش)"','""')):
+        html=html.replace(x,y)
+    return html
+s=_drop_encar_code(s)
 s=s.replace('<span>أنت تشاهد المعرض كمدير — التعديلات تظهر للعملاء بعد الحفظ.</span>','<span></span>',1)
 s=re.sub(r'<a class="btn btn-line btn-sm" href="https://dash\.cloudflare\.com/[^"]*"[^>]*>.*?</a>','',s,flags=re.S)
 KNOWN={"f12fd7cb2e7041627339683dc8e6eb93":"assets/logo.png","c609bd84c88433314a1323d4fdd3fff5":"assets/logo-t.webp","cdb8170f55023d47599e147bc23f4ff5":"assets/hero-bmw.webp",

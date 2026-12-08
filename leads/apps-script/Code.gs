@@ -49,6 +49,7 @@ function setup() {
   if (String(EDIT_PIN) === '1234') throw new Error('غيّر EDIT_PIN لرقم سري خاص بيك قبل ما تشغّل setup.');
   if (VIEW_PIN && String(VIEW_PIN) === '0000') throw new Error('غيّر VIEW_PIN لرقم سري خاص بيك، أو خليه فاضي \'\' لو مش عايز رقم مشاهدة.');
   if (VIEW_PIN && String(VIEW_PIN) === String(EDIT_PIN)) throw new Error('رقم المشاهدة لازم يبقى مختلف عن رقم الموزّع.');
+  if (!/^\d{6,}$/.test(String(EDIT_PIN)) || (VIEW_PIN && !/^\d{6,}$/.test(String(VIEW_PIN)))) throw new Error('الرقم السري لازم يبقى ٦ أرقام أو أكتر.');
   const p = PropertiesService.getScriptProperties();
   p.setProperty('EDIT_PIN', String(EDIT_PIN));
   p.setProperty('VIEW_PIN', String(VIEW_PIN || ''));
@@ -77,16 +78,23 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     const p = PropertiesService.getScriptProperties();
     const editPin = p.getProperty('EDIT_PIN'), viewPin = p.getProperty('VIEW_PIN');
-    const pin = String(b.pin || '');
+    let pin = String(b.pin || '');
     if (!pin) return out_({ ok: false, error: 'pin' });
     if (['list', 'save', 'events', 'vip', 'vipadd', 'vipdel', 'vipupd'].indexOf(b.action) < 0) return out_({ ok: false, error: 'bad_action' });
+
+    // بعد أول دخول الموبايل بيبعت "مفتاح جلسة" بدل الرقم السري (الرقم نفسه مش بيتخزن على الموبايل)
+    const viaTok = TOK_RE.test(pin);
+    if (viaTok) { pin = tokPin_(pin); if (!pin) return out_({ ok: false, error: 'pin' }); }
+    // حماية من تجربة أرقام كتير: لو المحاولات الغلط كترت، الدخول بالرقم بيتقفل شوية (اللي داخلين بالفعل بيكملوا عادي)
+    else if (fails_() >= MAX_FAILS) return out_({ ok: false, error: 'locked' });
 
     // كل الطلبات بتقرا من الكاش (من غير ما تفتح الشيت). الحفظ بيقفل ويكتب ويحدّث الكاش
     let st = cacheGet_() || build_();
     // edit = الموزّع · view = يشوف كله · agent = سيلز بيشوف مبيعاته هو بس
     let role = editPin && pin === editPin ? 'edit' : (viewPin && pin === viewPin ? 'view' : null), me = null;
     if (!role) { const a = st.agents.find(x => x.active && x.pin === pin); if (a) { role = 'agent'; me = a.key; } }
-    if (!role) return out_({ ok: false, error: 'pin' });
+    if (!role) { if (!viaTok) failed_(); return out_({ ok: false, error: 'pin' }); }
+    const tok = viaTok ? null : newTok_(pin);
     if (b.action === 'save' && role !== 'edit') return out_({ ok: false, error: 'viewonly' });
 
     if (/^vip/.test(b.action)) return out_(vip_(b, role, me, st.agents));
@@ -107,14 +115,52 @@ function doPost(e) {
       }
     }
     const pub = st.agents.filter(a => !me || a.key === me).map(a => ({ key: a.key, name: a.name, active: a.active, target: a.target, so: a.so }));
-    if (me) return out_({ ok: true, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), top: top_(st), vip: vipAll_().filter(r => r[3] === me),
+    if (me) return out_({ ok: true, tok: tok, role: role, me: me, agents: pub, today: st.d.today, mysales: st.ms.filter(r => r[3] === me), rank: rank_(st, me), top: top_(st), vip: vipAll_().filter(r => r[3] === me),
       // عملاء السيلز (عدد بس) آخر ٤٥ يوم: [اليوم، التصنيف، العدد]
       myleads: st.d.agg.filter(r => r[1] === me).map(r => [r[0], r[2], +r[4]]),
       // عرابين السيلز: المفتوحة (لسه ما اتحولتش لبيعة) + عددها في كل يوم آخر ٤٥ يوم
       mydeps: st.d.dopen.filter(r => r[3] === me), mydagg: st.d.dagg.filter(r => r[1] === me).map(r => [r[0], +r[4]]) });
-    return out_(Object.assign({ ok: true, role: role, me: me, agents: pub, vip: vipAll_() }, st.d));
+    return out_(Object.assign({ ok: true, tok: tok, role: role, me: me, agents: pub, vip: vipAll_() }, st.d));
   } catch (err) {
-    return out_({ ok: false, error: 'unavailable', detail: String(err) });
+    console.error(err); // التفاصيل في سجل Apps Script (Executions) بس، مش بتتبعت للموبايل
+    return out_({ ok: false, error: 'unavailable' });
+  }
+}
+
+/* ===================== دخول آمن ===================== */
+// مفتاح الجلسة: ٣٢ حرف عشوائي، بيتحفظ هنا (مش على الموبايل) ومعاه الرقم السري، وبيخلص بعد ٦٠ يوم
+// لو غيّرت رقم سري لحد، المفاتيح القديمة بتاعته بتبطل لوحدها
+const TOK_RE = /^t[0-9a-f]{32}$/, TOK_DAYS = 60, MAX_FAILS = 20, FAIL_MIN = 15;
+// مفتاح واحد لكل رقم سري (كل أجهزة الشخص بتاخد نفس المفتاح) — فعدد المفاتيح محدود بعدد الأرقام
+function newTok_(pin) {
+  const p = PropertiesService.getScriptProperties(), now = Date.now();
+  const h = 'tokp_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'afandina:' + pin)).slice(0, 22);
+  const old = p.getProperty(h);
+  if (old && tokPin_(old) === pin) return old;
+  const t = 't' + Utilities.getUuid().replace(/-/g, '');
+  if (old) p.deleteProperty('tok_' + old);
+  p.setProperties({ [h]: t, ['tok_' + t]: JSON.stringify({ p: pin, x: now + TOK_DAYS * 864e5 }) });
+  return t;
+}
+function tokPin_(t) {
+  try { const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('tok_' + t) || 'null'); return v && v.x > Date.now() ? String(v.p) : ''; }
+  catch (e) { return ''; }
+}
+// عداد المحاولات الغلط في آخر ربع ساعة (على مستوى السيرفر كله)
+function fails_() { return +(CacheService.getScriptCache().get('pinfail') || 0); }
+function failed_() {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(5000); } catch (e) {}
+  const c = CacheService.getScriptCache(), n = fails_() + 1;
+  c.put('pinfail', String(n), FAIL_MIN * 60);
+  try { lock.releaseLock(); } catch (e) {}
+  Utilities.sleep(1500); // كل محاولة غلط بتتأخر، عشان التجربة السريعة تبقى مستحيلة
+  if (n === MAX_FAILS) {
+    try {
+      const st = settings_();
+      if (st.emails.length) MailApp.sendEmail({ to: st.emails.join(','), name: 'أفندينا موتورز', subject: '⚠️ عملاء أفندينا — محاولات دخول غلط كتير',
+        htmlBody: 'حصل ' + MAX_FAILS + ' محاولة دخول برقم سري غلط في أقل من ' + FAIL_MIN + ' دقيقة. الدخول بالرقم السري اتقفل ' + FAIL_MIN + ' دقيقة، واللي داخلين بالفعل شغالين عادي.<br>لو مش انتوا، غيّر الأرقام السرية من تاب "السيلز" ومن الإعدادات.' });
+    } catch (e) { console.error('alert', e); }
   }
 }
 

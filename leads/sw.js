@@ -1,6 +1,6 @@
 /* عملاء أفندينا — نسخة من الأبليكيشن على الموبايل عشان يفتح فوراً حتى من غير نت.
    بيعرض النسخة المحفوظة على طول، ويجيب الأحدث في الخلفية (بتظهر المرة الجاية). */
-const CACHE = 'afandina-leads-v4';
+const CACHE = 'afandina-leads-v5';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(x => new Request(x, { cache: 'reload' })))).then(() => self.skipWaiting()));

@@ -817,12 +817,15 @@ async function pull(){
   pulling=true;const g=gen,pp=pin;
   try{const j=await api('list');
     if(pin!==pp)return; /* داس خروج والطلب لسه راجع */
+    /* السيرفر بيدّي مفتاح جلسة: بنحفظه بدل الرقم السري، فالرقم نفسه مش بيفضل على الموبايل */
+    if(j.tok&&j.tok!==pin){pin=j.tok;if(ls.get('pin'))ls.set('pin',pin)}
     /* لو حصل حفظ وإحنا بنجيب البيانات، نسيب الأحدث */
     if(g!==gen||inflight||queue.length)return;
     applyData(j);saveCache(j);if(!Array.isArray(j.vip)&&(role==='agent'||!$('#p-vip').hidden))loadVip();
     if(!connected||fromCache){connected=true;fromCache=false;$('#login').hidden=true;sys(writable||role==='agent'?'':'انت داخل مشاهدة بس.')}
     renderAll();renderVipAny()}
-  catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
+  catch(e){if(e&&e.code==='pin'){logout('الرقم السري غلط');return}
+    if(e&&e.code==='locked'){if(!connected){pin='';$('#pinErr').textContent='محاولات دخول غلط كتير. جرب تاني بعد ربع ساعة.'}return}if(!connected)sys('مش قادر أوصل للشيت… اتأكد من النت.',true);else if(fromCache)sys('مفيش نت دلوقتي — الأرقام اللي قدامك من آخر مرة اتفتح فيها.',true)}
   finally{pulling=false}}
 function logout(msg){pin='';connected=false;fromCache=false;role='';vip=[];vipPend=[];vipLoaded=false;myLeads=[];myRank=null;myTop=[];myDeps=[];myDagg=[];ls.set('vip','');document.body.classList.remove('agent');ls.set('pin','');ls.set('cache','');$('#login').hidden=false;$('#pinErr').textContent=msg||'';$('#pinIn').focus()}
 /* بيصحّي سيرفر جوجل وبيفتح الاتصال وانت لسه بتكتب الكود، فالدخول يبقى أسرع */
