@@ -345,7 +345,7 @@ for c in _inv.get('cars',[]):
 <meta property="og:title" content="{E(seo_t)} — أفندينا موتورز"><meta property="og:description" content="{E(desc)}">
 <meta property="og:image" content="{E(img)}"><meta property="og:url" content="{E(url)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{E(img)}">
-<link rel="icon" href="{SITE}assets/logo.png"><link rel="apple-touch-icon" href="{SITE}assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="{SITE}assets/favicon-64.png"><link rel="apple-touch-icon" href="{SITE}assets/apple-touch-icon.png">
 <script type="application/ld+json">@@LD@@</script>
 <style>:root{{--bg:#F3F5F7;--card:#fff;--fg:#0B1E28;--mut:#4F6370;--line:#DDE3E8;--acc:#D2241F;--navy:#002838;--gold:#F0C56A}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#0B1419;--card:#13212A;--fg:#E8EEF2;--mut:#9DB0BC;--line:#22343F;color-scheme:dark}}}}
@@ -410,6 +410,10 @@ _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t
 if _links:
     idx=idx.replace('</body>','<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_links+'</ul></nav></body>',1)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
+# speed fixes (small favicon, inventory/JSON-LD moved below the markup, no per-card forced layout,
+# animations paused until load and while off screen) — see tools/speedup.py
+from speedup import run as _speedup
+_speedup(repo)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
 _imgs=[p for c in inv['cars'] if not c.get('draft') for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
 # photo ids to copy from the admin artifact (staff photos come from the staff dashboard instead)

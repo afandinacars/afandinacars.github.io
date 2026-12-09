@@ -1,0 +1,111 @@
+"""Speed fixes for the public showroom page (index.html), applied after every build.
+
+Usage (also called at the end of build_static.py):  python3 -I tools/speedup.py <repo dir>
+Every step checks whether it is already done, so running it again changes nothing.
+
+What it does:
+ 1. (Google Fonts stays as is: making its stylesheet non-blocking let the font swap in after
+    first paint and push the hero down, a visible jump.)
+ 2. Favicon: points the tab icon at a 64px PNG instead of the 84 KB full logo.
+ 3. Moves the 90 KB inventory JSON from above the page markup to just before the main script,
+    and the search-engine JSON-LD from <head> to the end of <body>, so the hero paints sooner.
+ 4. setupReveal(): reads every card position first, then adds the classes (was one forced
+    layout per card).
+ 5. Endless CSS animations (hero slideshow, route map, WhatsApp pulse, arrow) wait until the
+    page has loaded and stop while they are off screen.
+"""
+import os, re, sys
+
+REVEAL_OLD = 'els.forEach((el,i)=>{el.classList.add("rv");if(el.getBoundingClientRect().top>innerHeight){el.classList.add("below");el.style.transitionDelay=(i%4)*70+"ms";io.observe(el)}});'
+REVEAL_NEW = 'const tops=els.map(el=>el.getBoundingClientRect().top),vh=innerHeight;els.forEach((el,i)=>{el.classList.add("rv");if(tops[i]>vh){el.classList.add("below");el.style.transitionDelay=(i%4)*70+"ms";io.observe(el)}});'
+ANIM_MARK = 'id="anim-ctl"'
+ANIM = ('<style id="anim-ctl">html:not(.anim-on) .hero-slides img,html:not(.anim-on) .hero-arrow,'
+        'html:not(.anim-on) .fab-btn::before,html:not(.anim-on) .route-map .path,'
+        '.anim-off,.anim-off *,.anim-off::before{animation-play-state:paused!important}</style>')
+ANIM_JS = ('<script id="anim-js">(function(){var d=document.documentElement;'
+           'function on(){d.classList.add("anim-on")}'
+           'function go(){("requestIdleCallback" in window)?requestIdleCallback(on,{timeout:2500}):setTimeout(on,1200)}'
+           'if(document.readyState==="complete")go();else addEventListener("load",go);'
+           'if(!("IntersectionObserver" in window))return;'
+           'var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle("anim-off",!e.isIntersecting)})});'
+           'document.querySelectorAll(".hero-slides,.route-map").forEach(function(el){io.observe(el)})'
+           '})();</script>')
+
+
+def speedup(html):
+    head_end = html.find('</head>')
+    # 2. small favicon
+    html = html.replace('<link rel="icon" href="assets/logo.png">',
+                        '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">', 1)
+    # 3a. inventory JSON after the markup, right before the main script (first copy only: the
+    #     second one sits inside a JS string used by the admin export)
+    inv = re.search(r'<script type="application/json" id="inventory">.*?</script>', html, re.S)
+    main_at = html.find('<script id="main">')
+    if inv and main_at > inv.end() and html.find('<div id="app">') > inv.start():
+        block = inv.group(0)
+        html = html[:inv.start()] + html[inv.end():]
+        main_at = html.find('<script id="main">')
+        html = html[:main_at] + block + html[main_at:]
+    # 3b. JSON-LD from <head> to the end of <body>
+    head_end = html.find('</head>')
+    lds = [m for m in re.finditer(r'<script type="application/ld\+json">.*?</script>', html[:head_end], re.S)]
+    if lds:
+        blocks = ''.join(m.group(0) for m in lds)
+        for m in reversed(lds):
+            html = html[:m.start()] + html[m.end():]
+        i = html.rfind('</body>')
+        html = html[:i] + blocks + html[i:] if i > 0 else html + blocks
+    # 3c. hold the space of the market switch and quick-filter chips the script fills in,
+    #     so the cars under them don't jump down when it runs
+    if 'id="hold-space"' not in html and inv:
+        try:
+            import json
+            cars = json.loads(inv.group(0).split('>', 1)[1].rsplit('</script>', 1)[0].replace('\\u003c', '<')).get('cars') or []
+        except Exception:
+            cars = []
+        live = [c for c in cars if c.get('status') != 'sold' and not c.get('draft')]
+        dual = any(c.get('auto') == 'both' or ((c.get('prices') or {}).get('eg') and (c.get('prices') or {}).get('sa')) for c in live)
+        css = '#quick:empty{display:block;min-height:40px}'
+        if dual:
+            html = html.replace('<div class="mk-row" id="mkRow" hidden=""></div>', '<div class="mk-row" id="mkRow"></div>', 1)
+            css += '#mkRow:empty{min-height:58px}'
+        if live:
+            html = html.replace('</head>', '<style id="hold-space">' + css + '</style></head>', 1)
+    # 4. no forced layout per card
+    html = html.replace(REVEAL_OLD, REVEAL_NEW, 1)
+    # 5. animations
+    if ANIM_MARK not in html:
+        html = html.replace('</head>', ANIM + '</head>', 1)
+        i = html.rfind('</body>')
+        html = html[:i] + ANIM_JS + html[i:] if i > 0 else html + ANIM_JS
+    return html
+
+
+def favicon(repo):
+    out = os.path.join(repo, 'assets', 'favicon-64.png')
+    src = os.path.join(repo, 'assets', 'logo-t.png')
+    if os.path.exists(out) or not os.path.exists(src):
+        return
+    from PIL import Image
+    im = Image.open(src).convert('RGBA')
+    im.thumbnail((64, 64), Image.LANCZOS)
+    canvas = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    canvas.paste(im, ((64 - im.width) // 2, (64 - im.height) // 2), im)
+    canvas.save(out, 'PNG', optimize=True)
+
+
+def run(repo):
+    favicon(repo)
+    p = os.path.join(repo, 'index.html')
+    s = open(p, encoding='utf-8').read()
+    t = speedup(s)
+    if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
+        t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
+    if REVEAL_NEW not in t:
+        print('WARN: speedup: reveal hook not found', file=sys.stderr)
+    if t != s:
+        open(p, 'w', encoding='utf-8').write(t)
+
+
+if __name__ == '__main__':
+    run(sys.argv[1] if len(sys.argv) > 1 else '.')
