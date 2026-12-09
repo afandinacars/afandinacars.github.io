@@ -79,6 +79,10 @@ def _public_inventory(html):
             print('WARN: renamed an Encar-based car id for the public copy',file=sys.stderr)
     for c in inv.get('cars',[]):
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
+        # Mercedes, BMW and Genesis ship to Saudi only: Riyadh formula, never an Egypt price
+        if mode and re.search(r'mercedes|benz|bmw|genesis',str(c.get('brand','')),re.I):
+            mode='sa'
+            if isinstance(c.get('prices'),dict): c['prices'].pop('eg',None)
         krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
         if mode=='both':
             # customer picks Egypt or Saudi on the page: publish both final prices, never the inputs
