@@ -64,6 +64,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .offer{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:1rem;background:rgba(240,197,106,.14);border:1px solid rgba(240,197,106,.55);border-radius:12px;padding:.5rem .85rem}
 .offer span{background:var(--hero-gold);color:#2A1E04;font-weight:700;font-size:.8rem;border-radius:999px;padding:.12rem .6rem;white-space:nowrap}
 .offer b{font-family:var(--f-display);font-weight:700;color:#fff;font-size:1rem}
+.guide-btn{display:flex;width:fit-content;align-items:center;gap:8px;margin-top:.7rem;color:var(--hero-gold);text-decoration:none;font-weight:700;font-size:.95rem;border:1px solid rgba(240,197,106,.55);border-radius:10px;padding:.5rem .85rem;background:rgba(0,26,38,.35)}
+.guide-btn:hover{background:var(--hero-gold);color:#2A1E04}
+.guide-btn svg{width:18px;height:18px;flex:none}
 .stat{display:flex;gap:22px;flex-wrap:wrap;margin-top:1.25rem}
 .stat div{display:flex;flex-direction:column}
 .stat b{font-family:var(--f-display);font-size:1.6rem;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
@@ -637,6 +640,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
           <h1>سيارات كورية مفحوصة، جاهزة في مصر والسعودية</h1>
           <p>بنختار العربية من السوق الكوري بتقرير الفحص والممشى الحقيقي، ونشحنها لحد عندك. ولو العربية اللي في دماغك مش معروضة، ابعتلنا المواصفات ونجيبهالك.</p>
           <div class="offer" id="offer"><span>عرض حالياً</span><b>50% عند التعاقد و50% عند وصول العربية</b></div>
+          <a class="guide-btn" href="https://afandinacars.com/saudi/import-cost/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 11h7M9 15h7M9 7h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>دليل تكلفة الاستيراد للسعودية<span aria-hidden="true">←</span></a>
           <div class="stat" id="stats"><div><b>60</b><span>سيارة متاحة الآن</span></div><div><b>54</b><span>في كوريا</span></div><div><b>3</b><span>فروع في مصر والسعودية</span></div></div>
           <div class="cta-row" id="heroCta"><a class="btn btn-accent hero-main" href="#cars">شوف العربيات المتاحة<span aria-hidden="true" class="hero-arrow">↓</span></a><a class="btn btn-ghost" href="#request">اطلب عربية مش معروضة</a></div>
         </div>
@@ -2067,7 +2071,8 @@ $("manage").addEventListener("click",openManager);
   }catch(e){}
 })();
 })();
-</script><script>
+</script>
+<script>
 /* hero slides: each one is fetched ~2.5s before its turn (slides change every 6s), not all at once */
 addEventListener("load",function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i,n){setTimeout(function(){var ss=i.getAttribute("data-srcset");if(ss)i.srcset=ss;i.src=i.getAttribute("data-src")},Math.max(0,(n+1)*6000-2500-performance.now()))})});
 (function(){var pending=null;
