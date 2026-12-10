@@ -61,3 +61,22 @@ for p in pics:
     except Exception as e:
         print('skip mid', aid, e, file=sys.stderr)
 print('optimized', done, 'medium', mid)
+# WebP copy of every car photo (full, medium and thumbnail): same picture, about 25% smaller.
+# The site shows the .webp and falls back to the .jpg; a copy is (re)made when missing or older.
+wd = 0
+cars_dir = os.path.join(repo, 'assets', 'cars')
+for fn in os.listdir(cars_dir):
+    if not fn.endswith('.jpg'):
+        continue
+    f = os.path.join(cars_dir, fn)
+    w = f[:-4] + '.webp'
+    if os.path.exists(w) and os.path.getmtime(w) >= os.path.getmtime(f):
+        continue
+    try:
+        Image.open(f).convert('RGB').save(w, 'WEBP', quality=82, method=6)
+        if os.path.getsize(w) >= os.path.getsize(f):  # no gain: keep a byte-identical-size copy out of the way
+            Image.open(f).convert('RGB').save(w, 'WEBP', quality=78, method=6)
+        wd += 1
+    except Exception as e:
+        print('skip webp', fn, e, file=sys.stderr)
+print('webp', wd)

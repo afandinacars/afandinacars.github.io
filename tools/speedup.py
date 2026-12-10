@@ -139,6 +139,53 @@ def lazy_notes(repo, html):
     return html
 
 
+# ---- WebP car photos (same picture, ~25% smaller); the .jpg files stay as the fallback ----
+WEBP_FALLBACK = ('<script id="webp-fallback">addEventListener("error",function(e){var t=e.target;'
+                 'if(t&&t.tagName==="IMG"&&/\\.webp(\\?|$)/.test(t.currentSrc||t.src)&&!t.dataset.jpg){t.dataset.jpg=1;'
+                 'if(t.srcset)t.srcset=t.srcset.replace(/\\.webp/g,".jpg");t.src=t.src.replace(/\\.webp/g,".jpg")}},true)</script>')
+PHOTO_OLD = ('const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+".jpg":"";',
+             'const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".jpg":"";',
+             'photoUrl(p).replace(/\\.jpg$/,"-m.jpg")')
+PHOTO_NEW = ('const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+".webp":"";',
+             'const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".webp":"";',
+             'photoUrl(p).replace(/\\.webp$/,"-m.webp")')
+_IMG_TAG = re.compile(r'<img\b[^>]*>')
+_CAR_JPG = re.compile(r'(assets/cars/)([0-9a-f]{32}(?:-m)?)\.jpg')
+
+
+def webp_html(html, repo, main=False):
+    """Point car photos in <img> tags at the .webp copy when it exists; og:image, JSON-LD
+    and share links keep the .jpg (WhatsApp/Facebook previews)."""
+    if main:
+        if PHOTO_OLD[0] in html:
+            for o, n in zip(PHOTO_OLD, PHOTO_NEW):
+                html = html.replace(o, n, 1)
+    def fix(m):
+        def one(mm):
+            if os.path.exists(os.path.join(repo, 'assets', 'cars', mm.group(2) + '.webp')):
+                return mm.group(1) + mm.group(2) + '.webp'
+            return mm.group(0)
+        return _CAR_JPG.sub(one, m.group(0))
+    html = _IMG_TAG.sub(fix, html)
+    if ('.webp' in html) and 'id="webp-fallback"' not in html:
+        i = html.find('</head>')
+        if i > 0:
+            html = html[:i] + WEBP_FALLBACK + html[i:]
+    return html
+
+
+def webp_pages(repo):
+    for top in ('car', 'cars', 'saudi', 'egypt'):
+        for root, _, files in os.walk(os.path.join(repo, top)):
+            for fn in files:
+                if fn.endswith('.html'):
+                    p = os.path.join(root, fn)
+                    s = open(p, encoding='utf-8').read()
+                    t = webp_html(s, repo)
+                    if t != s:
+                        open(p, 'w', encoding='utf-8').write(t)
+
+
 def favicon(repo):
     out = os.path.join(repo, 'assets', 'favicon-64.png')
     src = os.path.join(repo, 'assets', 'logo-t.png')
@@ -158,12 +205,14 @@ def run(repo):
     s = open(p, encoding='utf-8').read()
     t = speedup(s)
     t = lazy_notes(repo, t)
+    t = webp_html(t, repo, main=True)
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
     if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
         print('WARN: speedup: reveal hook not found', file=sys.stderr)
     if t != s:
         open(p, 'w', encoding='utf-8').write(t)
+    webp_pages(repo)
 
 
 if __name__ == '__main__':
