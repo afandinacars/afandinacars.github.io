@@ -452,12 +452,14 @@ ul.cards a{{display:flex;flex-direction:column;gap:4px;background:var(--card);bo
 ul.cards img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}}ul.cards b,ul.cards span{{padding:0 12px}}ul.cards span{{color:var(--mut);font-size:.9rem}}
 .cta{{display:inline-block;margin:18px 0;background:#1FA855;color:#fff;font-weight:700;text-decoration:none;padding:.8rem 1.2rem;border-radius:12px}}
 .rel{{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}}.rel a{{border:1px solid var(--line);border-radius:999px;padding:.3rem .8rem;text-decoration:none;color:var(--fg);background:var(--card);font-size:.9rem}}
-h2{{font-size:1.15rem;margin:1.6rem 0 .3rem}}details{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.7rem 1rem;margin:.5rem 0}}summary{{cursor:pointer;font-weight:700}}details p{{margin:.5rem 0 0;color:var(--mut)}}
+h2{{font-size:1.15rem;margin:1.6rem 0 .3rem}}.offer{{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF6E0;border:1px solid #E9C46A;border-radius:12px;padding:.5rem .85rem;margin:.2rem 0 1rem}}.offer span{{background:#E9B949;color:#2A1E04;font-weight:700;font-size:.8rem;border-radius:999px;padding:.1rem .6rem}}.offer b{{color:#2A1E04}}
+details{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.7rem 1rem;margin:.5rem 0}}summary{{cursor:pointer;font-weight:700}}details p{{margin:.5rem 0 0;color:var(--mut)}}
 .guide p,.guide li{{max-width:75ch}}.guide table{{border-collapse:collapse;width:100%;background:var(--card);border-radius:12px;overflow:hidden}}.guide th,.guide td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right}}.guide a{{color:var(--acc)}}
 footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}</style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
 <body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a></header>
 <main><nav class="crumb"><a href="{SITE}">المعرض</a>{cr}</nav><h1>{E(h1)}</h1><p class="intro">{E(intro)}</p>
+<p class="offer"><span>عرض حالياً</span><b>{"50% عند التعاقد و50% عند وصول السيارة" if sa else "50% عند التعاقد و50% عند وصول العربية"}</b></p>
 {extra}{('<ul class="cards">'+li+'</ul>') if li else ''}
 <a class="cta" href="{SITE}#request">{E(cta)}</a>
 {faqh}
@@ -500,7 +502,7 @@ _sa_brands=sorted({k["brand"] for k in _sa_cards})
 SA_FAQ=[("هل السعر المعروض شامل الجمارك والضريبة والتوصيل؟","نعم. السعر اللي تشوفه بالريال شامل سعر السيارة في كوريا والشحن والجمارك وضريبة القيمة المضافة والتخليص والتوصيل لين الرياض."),
         ("وش الماركات اللي عندكم؟","متوفر عندنا حالياً: "+"، ".join(_ar(x) for x in _sa_brands)+"، ونقدر ندوّر لك على أي موديل ثاني في كوريا."),
         ("هل السيارات مفحوصة؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص، وأغلبها معها تقرير فحص Encar الكوري."),
-        ("هل فيه تقسيط؟","حالياً ما نقدم تقسيط، والدفع يكون كامل."),
+        ("كيف يكون الدفع؟","عرض حالياً: تدفع 50% عند التعاقد و50% الباقية عند وصول السيارة."),
         ("كيف أحجز أو أشوف السيارة؟","كلمنا واتساب على 966569634665+ أو زور معرضنا في الرياض: معارض القادسية، شارع وادي السرح، حي القادسية."),
         ("ما لقيت السيارة اللي أبيها، وش أسوي؟","اطلبها من نموذج الطلب في الموقع (الماركة والموديل والسنة والميزانية) ونبحث لك عنها في كوريا ونرسل لك الخيارات.")]
 _sa_models=[]
