@@ -102,6 +102,43 @@ def speedup(html):
     return html
 
 
+NOTE_OLD = 'c.note&&h("div",{class:"note"},c.note)'
+NOTE_FN = ('let _notesP=null;function noteBox(c){if(c.note)return h("div",{class:"note"},c.note);if(!c.hn)return null;'
+           'const d=h("div",{class:"note"},"…");'
+           '(_notesP||(_notesP=fetch("assets/notes.json?v=__V__").then(r=>r.json()).catch(()=>({}))))'
+           '.then(m=>{const t=m&&m[c.id];if(t){c.note=t;d.textContent=t}else d.remove()});return d}\n')
+
+
+def lazy_notes(repo, html):
+    """Car descriptions only show in the car's detail view, so ship them as a separate
+    cached file (assets/notes.json) that loads the first time a visitor opens a car."""
+    import json, hashlib
+    if NOTE_OLD not in html or 'function setupReveal(root){' not in html:
+        return html
+    m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
+    if not m:
+        return html
+    try:
+        inv = json.loads(m.group(2).replace('\\u003c', '<'))
+    except Exception:
+        return html
+    notes = {}
+    for c in inv.get('cars') or []:
+        if isinstance(c.get('note'), str) and c['note'].strip():
+            notes[c['id']] = c.pop('note')
+            c['hn'] = 1
+    if not notes:
+        return html
+    body = json.dumps(notes, ensure_ascii=False, separators=(',', ':'))
+    open(os.path.join(repo, 'assets', 'notes.json'), 'w', encoding='utf-8').write(body)
+    ver = hashlib.sha1(body.encode()).hexdigest()[:10]
+    js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    html = html[:m.start(2)] + js + html[m.end(2):]
+    html = html.replace(NOTE_OLD, 'noteBox(c)', 1)
+    html = html.replace('function setupReveal(root){', NOTE_FN.replace('__V__', ver) + 'function setupReveal(root){', 1)
+    return html
+
+
 def favicon(repo):
     out = os.path.join(repo, 'assets', 'favicon-64.png')
     src = os.path.join(repo, 'assets', 'logo-t.png')
@@ -120,6 +157,7 @@ def run(repo):
     p = os.path.join(repo, 'index.html')
     s = open(p, encoding='utf-8').read()
     t = speedup(s)
+    t = lazy_notes(repo, t)
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
     if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
