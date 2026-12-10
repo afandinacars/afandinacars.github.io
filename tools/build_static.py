@@ -406,7 +406,8 @@ try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{metho
     if isinstance(c.get('km'),(int,float)): item["mileageFromOdometer"]={"@type":"QuantitativeValue","value":c['km'],"unitCode":"KMT"}
     items.append(item); _seo_links.append((url,seo_t))
     _cards.append({"url":url,"t":seo_t,"img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
-                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved'})
+                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',
+                   "psa":next((x for x in plines if x.startswith('السعودية:')),None) or (plines[0] if 'sa' in _mk and _mk!={'eg','sa'} else "السعر عند التواصل")})
     _ld1=dict(item);_ld1['name']=seo_t;_ld1['description']=desc2[:500]
     if phs: _ld1['image']=[SITE+'assets/cars/'+x['id']+'.jpg' for x in phs[:8]]
     ld1['@graph'][0]=_ld1
@@ -417,20 +418,24 @@ _ldir=os.path.join(repo,'cars')
 if os.path.isdir(_ldir): _sh.rmtree(_ldir)
 for _d in ('saudi','egypt'):
     if os.path.isdir(os.path.join(repo,_d)): _sh.rmtree(os.path.join(repo,_d))
-def _landing(path,title,h1,intro,cards,crumbs,related):
+def _landing(path,title,h1,intro,cards,crumbs,related,canonical=None,faq=None,extra='',sa=False):
     E=lambda t:_h.escape(str(t),quote=True)
-    url=SITE+path
-    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+k["img"]+'" alt="'+E(k["t"])+'" loading="lazy" width="480" height="360">') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(" · ".join(k["p"]))}{" · محجوزة" if k["reserved"] else ""}</span></a></li>''' for k in cards)
+    url=SITE+path; canon=canonical or url
+    _pl=lambda k:(k["psa"].replace('السعودية: ','') if sa else " · ".join(k["p"]))
+    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+k["img"]+'" alt="'+E(k["t"])+'" loading="lazy" width="480" height="360">') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(_pl(k))}{(" · محجوزة" if k["reserved"] else "")}</span></a></li>''' for k in cards)
     rel="".join(f'<a href="{E(SITE+u)}">{E(t)}</a>' for u,t in related)
     cr="".join(f' › <a href="{E(SITE+u)}">{E(t)}</a>' for u,t in crumbs)
     ld={"@context":"https://schema.org","@graph":[
         {"@type":"CollectionPage","name":title,"url":url,"description":intro[:300],"isPartOf":{"@type":"WebSite","name":"أفندينا موتورز","url":SITE}},
         {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE}]+[{"@type":"ListItem","position":i+2,"name":t,"item":SITE+u} for i,(u,t) in enumerate(crumbs)]},
         {"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":i+1,"url":k["url"],"name":k["t"]} for i,k in enumerate(cards)]}]}
+    if faq: ld["@graph"].append({"@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faq]})
+    faqh=("<h2>"+("أسئلة شائعة" )+"</h2>"+"".join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q,a in faq)) if faq else ''
+    cta=("ما لقيت السيارة اللي تبيها؟ اطلبها ونجيبها لك من كوريا" if sa else "مش لاقي العربية اللي عايزها؟ اطلبها ونجيبها لك من كوريا")
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(intro[:300])}">
-<link rel="canonical" href="{E(url)}"><meta name="theme-color" content="#002838">
-<meta property="og:type" content="website"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="ar_EG">
+<link rel="canonical" href="{E(canon)}"><meta name="theme-color" content="#002838">
+<meta property="og:type" content="website"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="{'ar_SA' if sa else 'ar_EG'}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(intro[:200])}"><meta property="og:url" content="{E(url)}">
 <meta property="og:image" content="{E(next((k['img'] for k in cards if k['img']),SITE+'assets/og-cover.jpg'))}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="64x64" href="{SITE}assets/favicon-64.png"><link rel="apple-touch-icon" href="{SITE}assets/apple-touch-icon.png">
@@ -447,12 +452,15 @@ ul.cards a{{display:flex;flex-direction:column;gap:4px;background:var(--card);bo
 ul.cards img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}}ul.cards b,ul.cards span{{padding:0 12px}}ul.cards span{{color:var(--mut);font-size:.9rem}}
 .cta{{display:inline-block;margin:18px 0;background:#1FA855;color:#fff;font-weight:700;text-decoration:none;padding:.8rem 1.2rem;border-radius:12px}}
 .rel{{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}}.rel a{{border:1px solid var(--line);border-radius:999px;padding:.3rem .8rem;text-decoration:none;color:var(--fg);background:var(--card);font-size:.9rem}}
-h2{{font-size:1.15rem;margin:1.6rem 0 .3rem}}footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}</style>
+h2{{font-size:1.15rem;margin:1.6rem 0 .3rem}}details{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.7rem 1rem;margin:.5rem 0}}summary{{cursor:pointer;font-weight:700}}details p{{margin:.5rem 0 0;color:var(--mut)}}
+.guide p,.guide li{{max-width:75ch}}.guide table{{border-collapse:collapse;width:100%;background:var(--card);border-radius:12px;overflow:hidden}}.guide th,.guide td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right}}.guide a{{color:var(--acc)}}
+footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}</style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
 <body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a></header>
 <main><nav class="crumb"><a href="{SITE}">المعرض</a>{cr}</nav><h1>{E(h1)}</h1><p class="intro">{E(intro)}</p>
-<ul class="cards">{li}</ul>
-<a class="cta" href="{SITE}#request">مش لاقي العربية اللي عايزها؟ اطلبها ونجيبها لك من كوريا</a>
+{extra}{('<ul class="cards">'+li+'</ul>') if li else ''}
+<a class="cta" href="{SITE}#request">{E(cta)}</a>
+{faqh}
 {('<h2>صفحات قريبة</h2><nav class="rel">'+rel+'</nav>') if rel else ''}
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer></body></html>"""
     os.makedirs(os.path.join(repo,path),exist_ok=True)
@@ -482,7 +490,56 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         intro2=(f"{_ar(B,M)} ({B} {M}){yt} مستوردة من كوريا الجنوبية للبيع في {w2}: {_n(len(v))} متاحة عند أفندينا موتورز بالصور والمواصفات والممشى ونتيجة الفحص. "
                 +("السعر شامل التوصيل للرياض. " if w2=="السعودية" else "")+"كلمنا على واتساب للسعر النهائي.")
         _landing(f"cars/{b}/{m}/",f"{_ar(B,M)} {B} {M}{yt} للبيع في {w2}",f"{_ar(B,M)} للبيع — {B} {M}",intro2,v,
-                 [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")])
+                 [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")]
+                 +([(f"saudi/{b}/{m}/",_ar(B,M)+" للبيع في الرياض")] if 'sa' in mk2 else []),
+                 canonical=(SITE+f"saudi/{b}/{m}/" if mk2=={'sa'} else None))
+# ---- Saudi: a Riyadh page per model, an import-cost guide and a FAQ, in Saudi wording ----
+def _ns(n): return "سيارة وحدة" if n==1 else ("سيارتين" if n==2 else (f"{n} سيارات" if 3<=n<=10 else f"{n} سيارة"))
+_sa_cards=[k for k in _cards if 'sa' in k["mk"]]
+_sa_brands=sorted({k["brand"] for k in _sa_cards})
+SA_FAQ=[("هل السعر المعروض شامل الجمارك والضريبة والتوصيل؟","نعم. السعر اللي تشوفه بالريال شامل سعر السيارة في كوريا والشحن والجمارك وضريبة القيمة المضافة والتخليص والتوصيل لين الرياض."),
+        ("وش الماركات اللي عندكم؟","متوفر عندنا حالياً: "+"، ".join(_ar(x) for x in _sa_brands)+"، ونقدر ندوّر لك على أي موديل ثاني في كوريا."),
+        ("هل السيارات مفحوصة؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص، وأغلبها معها تقرير فحص Encar الكوري."),
+        ("هل فيه تقسيط؟","حالياً ما نقدم تقسيط، والدفع يكون كامل."),
+        ("كيف أحجز أو أشوف السيارة؟","كلمنا واتساب على 966569634665+ أو زور معرضنا في الرياض: معارض القادسية، شارع وادي السرح، حي القادسية."),
+        ("ما لقيت السيارة اللي أبيها، وش أسوي؟","اطلبها من نموذج الطلب في الموقع (الماركة والموديل والسنة والميزانية) ونبحث لك عنها في كوريا ونرسل لك الخيارات.")]
+_sa_models=[]
+for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
+    for m in sorted({k["m"] for k in cs if k["m"] and 'sa' in k["mk"]}):
+        v=[k for k in cs if k["m"]==m and 'sa' in k["mk"]]
+        if not v: continue
+        B,M=v[0]["brand"],v[0]["model"]
+        yrs=sorted({k["year"] for k in v if k["year"]}); yt=(f" {yrs[0]}" if len(yrs)==1 else (f" {yrs[0]}–{yrs[-1]}" if yrs else ""))
+        _sa_models.append((f"saudi/{b}/{m}/",f"{_ar(B,M)} للبيع في الرياض",B,M,yt,v,b,m))
+for path,label,B,M,yt,v,b,m in _sa_models:
+    intro=(f"تبي {_ar(B,M)} ({B} {M}){yt}؟ عندنا {_ns(len(v))} مستوردة من كوريا الجنوبية، كل وحدة بصورها ومواصفاتها والممشى ونتيجة الفحص. "
+           "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب.")
+    rel=[(u,t) for u,t,*_ in _sa_models if u!=path and _[0]==B][:8]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟"),("saudi/","كل السيارات في السعودية")]
+    _landing(path,f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا",f"{_ar(B,M)} للبيع في الرياض — {B} {M}",intro,v,
+             [("saudi/","السعودية"),(path,_ar(B,M))],rel,faq=SA_FAQ[:2]+SA_FAQ[4:5],sa=True)
+# guide page
+_ex,_seen=[],set()
+for k in _sa_cards:
+    if k["psa"] and k["psa"]!="السعر عند التواصل" and (k["b"],k["m"]) not in _seen: _seen.add((k["b"],k["m"])); _ex.append(k)
+_ex=_ex[:10]
+_rows="".join(f'<tr><td><a href="{_h.escape(k["url"])}">{_h.escape(k["t"])}</a></td><td>{_h.escape(k["psa"].replace("السعودية: ",""))}</td></tr>' for k in _ex)
+_guide=('<section class="guide">'
+  '<p>لما تستورد سيارة من كوريا الجنوبية للسعودية، السعر النهائي ما هو سعر السيارة بس. هذي البنود اللي تدخل في الحساب:</p><ol>'
+  '<li><b>سعر السيارة في كوريا</b>: يكون بالوون الكوري ويتحول للدولار حسب سعر الصرف يوم الشراء.</li>'
+  '<li><b>الشحن البحري</b>: من ميناء في كوريا لين ميناء العقبة.</li>'
+  '<li><b>الجمارك السعودية</b>: 5% على السيارات.</li>'
+  '<li><b>ضريبة القيمة المضافة</b>: 15%.</li>'
+  '<li><b>النقل البري والتخليص</b>: من العقبة لين السعودية وتخليص الأوراق.</li>'
+  '<li><b>التوصيل</b>: لين الرياض.</li></ol>'
+  '<p>في أفندينا موتورز نحسب لك كل هذا مقدماً: <b>السعر المعروض بالريال على كل سيارة شامل كل البنود اللي فوق لين الرياض</b>، فما تتفاجأ بأي مبلغ زيادة.</p>'
+  +(('<h2>أمثلة من سياراتنا المتوفرة الحين</h2><table><thead><tr><th>السيارة</th><th>السعر شامل كل شي لين الرياض</th></tr></thead><tbody>'+_rows+'</tbody></table>') if _rows else '')+
+  '<h2>ليش كوريا؟</h2><p>السيارات الكورية المستعملة (الفئات الكورية الداخلية) تكون غالباً ممشاها قليل ومواصفاتها عالية، وأغلب السيارات عندنا معها تقرير فحص Encar، فتعرف حالة السيارة قبل ما تشتريها.</p>'
+  '</section>')
+_landing("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟ الجمارك والشحن والتوصيل للرياض",
+         "كم تكلفة استيراد سيارة من كوريا للسعودية؟",
+         "دليل مختصر: وش البنود اللي تدخل في سعر السيارة المستوردة من كوريا للسعودية (الشحن، الجمارك 5%، الضريبة 15%، التخليص، التوصيل للرياض)، مع أسعار حقيقية من سياراتنا المتوفرة.",
+         [],[("saudi/","السعودية"),("saudi/import-cost/","تكلفة الاستيراد")],[(u,t) for u,t,*_ in _sa_models][:12]+[("saudi/","كل السيارات في السعودية")],faq=SA_FAQ,extra=_guide,sa=True)
+_landings.append(("saudi/import-cost/","تكلفة استيراد سيارة من كوريا للسعودية"))
 for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار شامل الشحن من كوريا والجمارك والتوصيل للرياض، ومعرضنا في الرياض (معارض القادسية، شارع وادي السرح). "),
                               ('eg','egypt/',"مصر","معارضنا في العاشر من رمضان (سكاي دجلة مول) ومدينة نصر. ")):
     cs=[k for k in _cards if code in k["mk"]]
@@ -490,7 +547,13 @@ for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار 
     brands=sorted({k["brand"] for k in cs})
     intro=(f"سيارات مستوردة من كوريا الجنوبية للبيع في {where}: {_n(len(cs))} متاحة دلوقتي من "+"، ".join(_ar(x) for x in brands)+". "
            +extra+"كل عربية بصورها ومواصفاتها والممشى ونتيجة الفحص، وتقدر تطلب أي عربية مش موجودة ونجيبها لك.")
-    _landing(path,f"سيارات للبيع في {where} — مستوردة من كوريا",f"سيارات مستوردة من كوريا للبيع في {where}",intro,cs,[(path,f"سيارات للبيع في {where}")],
+    if code=='sa':
+        intro=(f"سيارات مستوردة من كوريا الجنوبية للبيع في السعودية: {_ns(len(cs))} متوفرة الحين من "+"، ".join(_ar(x) for x in brands)+". "
+               "الأسعار بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، ومعرضنا في الرياض (معارض القادسية، شارع وادي السرح). كل سيارة بصورها ومواصفاتها والممشى ونتيجة الفحص، وتقدر تطلب أي سيارة مو موجودة ونجيبها لك.")
+        _landing(path,"سيارات للبيع في الرياض والسعودية — مستوردة من كوريا","سيارات مستوردة من كوريا للبيع في السعودية",intro,cs,[(path,"سيارات للبيع في السعودية")],
+                 [(u,t) for u,t,*_ in _sa_models]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟")]+[(u,t) for u,t in _landings if not u.startswith('saudi/')],faq=SA_FAQ,sa=True)
+    else:
+        _landing(path,f"سيارات للبيع في {where} — مستوردة من كوريا",f"سيارات مستوردة من كوريا للبيع في {where}",intro,cs,[(path,f"سيارات للبيع في {where}")],
              [(u,t) for u,t in _landings])
     _landings.append((path,f"سيارات للبيع في {where}"))
 today=_dt.date.today().isoformat()
