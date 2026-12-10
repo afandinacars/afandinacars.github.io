@@ -2389,7 +2389,8 @@ $("manage").addEventListener("click",openManager);
   }catch(e){}
 })();
 })();
-</script><script>
+</script>
+<script>
 /* hero slides: each one is fetched ~2.5s before its turn (slides change every 6s), not all at once */
 addEventListener("load",function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;document.querySelectorAll(".hero-slides img[data-src]").forEach(function(i,n){setTimeout(function(){var ss=i.getAttribute("data-srcset");if(ss)i.srcset=ss;i.src=i.getAttribute("data-src")},Math.max(0,(n+1)*6000-2500-performance.now()))})});
 (function(){var pending=null;
