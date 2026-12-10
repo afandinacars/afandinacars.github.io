@@ -669,6 +669,31 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
   .filter-toggle{display:inline-flex!important}
 }
 @media (min-width:1000px){.filter-toggle{display:none!important}}
+
+/* filter row on top: one button per filter, each opens its own panel (phones: the full-screen sheet) */
+.shop{display:block}
+.fside,#fToggle{display:none!important}
+.fbar-wrap{position:relative;min-height:44px}
+.fbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin-inline:-2px}
+.fbar::-webkit-scrollbar{display:none}
+.fpill{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:.55rem 1rem;font-weight:600;font-size:.92rem;cursor:pointer;white-space:nowrap;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.fpill:hover{border-color:#B9C4CB}
+.fpill b{color:var(--accent);font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.fpill i{width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin-top:-3px;opacity:.55;transition:transform .2s ease}
+.fpill.open i{transform:rotate(-135deg);margin-top:3px}
+.fpill.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.fpill.open{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.fpill-all{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fpill-all:hover{border-color:var(--ink);opacity:.92}
+.fpill-all svg{width:17px;height:17px}
+.fpill-all .f-count{background:var(--accent);color:#fff}
+.fpop{position:absolute;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px -18px rgba(11,30,40,.42);display:flex;flex-direction:column;max-height:min(68vh,560px);overflow:hidden}
+.fpop-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+.fpop-head b{font-family:var(--f-display);font-size:1rem}
+.fpop-body{overflow:auto;padding:4px 16px 12px;overscroll-behavior:contain}
+.fpop-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface)}
+@media (prefers-reduced-motion:no-preference){.fpop{animation:popin .16s ease-out}@keyframes popin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
+@media (min-width:700px){#fSheet{width:min(560px,100vw);margin:0 0 0 auto;box-shadow:-20px 0 60px -20px rgba(0,0,0,.4)}}
 </style>
 <template id="shell"></template>
 
@@ -737,10 +762,10 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
           <input id="q" type="search" placeholder="ابحث بالاسم: سورينتو، كيا 2026، هايبرد…" aria-label="بحث" autocomplete="off"></label>
         <button class="btn btn-line filter-toggle" id="fToggle" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>فلترة<span class="f-count" id="fCount" hidden=""></span></button>
       </div>
+      <div class="fbar-wrap"><div class="fbar" id="fBar" role="toolbar" aria-label="فلترة العربيات"></div></div>
       <div class="mk-row" id="mkRow"></div>
     </div>
     <div class="shop">
-      <aside class="fside" id="fSide" aria-label="فلترة العربيات"></aside>
       <div class="results">
         <section class="recent" id="recent" hidden="" aria-labelledby="recentTitle"><h2 id="recentTitle">شُفتها مؤخراً<button type="button" id="recentClear">مسح</button></h2><div class="recent-row" id="recentRow"></div></section>
         <div class="res-bar"><span class="res-count" id="count"></span><label class="sort-box"><span>الترتيب</span><select id="fSort">
@@ -1314,7 +1339,7 @@ function renderSide(){
 }
 /* phone: full-screen sheet with categories on one side and options on the other */
 let sheetSec="car";
-function goSec(k){sheetSec=k;secOpen[k]=true;renderFilters()}
+function goSec(k){sheetSec=k;if(wide()&&!($("fSheet")&&$("fSheet").open))popK=k;renderFilters()}
 function ensureSheet(){
   let d=$("fSheet");if(d)return d;
   d=h("dialog",{id:"fSheet","aria-label":"فلترة العربيات"});
@@ -1335,12 +1360,51 @@ function renderSheet(){
     h("div",{class:"fs-foot"},show));
   pane.scrollTop=st;
 }
-function renderFilters(){renderSide();renderSheet()}
+const ICON_FILTER=["0 0 24 24",'<path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'];
+const wide=()=>matchMedia("(min-width:1000px)").matches;
+let popK=null;
+function openSheet(){const d=ensureSheet();if(!d.open){d.showModal();document.documentElement.style.overflow="hidden"}popK=null;renderBar();renderSheet()}
+function clearSec(k){
+  if(k==="car"){F.b.clear();F.m.clear();F.t.clear()}else if(k==="mk"){market=null;F.p1=F.p2=null}else if(k==="price"){F.p1=F.p2=null}
+  else if(k==="year"){F.y1=F.y2=0}else if(k==="km"){F.k1=F.k2=null}else if(k==="st"){F.nw=F.sold=false}else if(F[k]&&F[k].clear)F[k].clear();
+  apply();
+}
+function renderBar(){
+  const bar=$("fBar");if(!bar)return;
+  const n=activeCount();
+  const all=h("button",{type:"button",class:"fpill fpill-all","aria-haspopup":"dialog"},svg(ICON_FILTER),"كل الفلاتر",n?h("span",{class:"f-count"},n):null);
+  all.addEventListener("click",e=>{e.stopPropagation();sheetSec=popK||sheetSec;openSheet()});
+  const pills=SECS.map(x=>{const sm=x.sum();
+    const b=h("button",{type:"button",class:"fpill"+(sm?" on":"")+(popK===x.k?" open":""),"aria-expanded":String(popK===x.k)},h("span",null,x.label),sm?h("b",null,sm):null,h("i",{"aria-hidden":"true"}));
+    b.dataset.k=x.k;
+    b.addEventListener("click",e=>{e.stopPropagation();if(!wide()){sheetSec=x.k;openSheet();return}popK=popK===x.k?null:x.k;renderBar()});return b});
+  const sl=bar.scrollLeft;bar.replaceChildren(all,...pills);bar.scrollLeft=sl;
+  let pop=$("fPop");
+  if(!popK||!wide()){if(pop)pop.remove();return}
+  const sec=SECS.find(x=>x.k===popK);
+  const st=pop&&pop.dataset.k===popK?pop.querySelector(".fpop-body").scrollTop:0;
+  if(!pop){pop=h("div",{id:"fPop",class:"fpop",role:"dialog","aria-label":sec.label});pop.addEventListener("click",e=>e.stopPropagation());bar.parentNode.append(pop)}
+  pop.dataset.k=popK;pop.setAttribute("aria-label",sec.label);
+  const total=state.cars.filter(c=>passes(c)).length;
+  const done=h("button",{class:"btn btn-accent btn-sm",type:"button"},total?"اعرض "+total+" عربية":"مفيش عربيات بالمواصفات دي");done.addEventListener("click",()=>{popK=null;renderBar()});
+  const clr=h("button",{class:"f-reset",type:"button",disabled:sec.sum()?null:true},"مسح");clr.addEventListener("click",()=>clearSec(sec.k));
+  const x=h("button",{class:"x",type:"button","aria-label":"إغلاق"},"×");x.addEventListener("click",()=>{popK=null;renderBar()});
+  pop.replaceChildren(h("div",{class:"fpop-head"},h("b",null,sec.label),x),h("div",{class:"fpop-body"},sec.body()),h("div",{class:"fpop-foot"},clr,done));
+  pop.querySelector(".fpop-body").scrollTop=st;
+  const pill=bar.querySelector('[data-k="'+popK+'"]');const wr=bar.parentNode.getBoundingClientRect(),pr=pill.getBoundingClientRect();
+  const w=Math.min(popK==="car"?400:350,wr.width);
+  const right=Math.max(0,Math.min(wr.right-pr.right,wr.width-w));
+  pop.style.width=w+"px";pop.style.right=right+"px";pop.style.left="auto";
+}
+document.addEventListener("click",()=>{if(popK){popK=null;renderBar()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&popK){popK=null;renderBar()}});
+addEventListener("resize",()=>{if(popK&&!wide()){popK=null;renderBar()}});
+function renderFilters(){renderBar();renderSheet()}
 function refreshBrandOptions(){renderFilters()}
 $("q").addEventListener("input",apply);
 $("fSort").addEventListener("change",()=>{shown=PAGE;render()});
 $("fToggle").addEventListener("click",()=>{const d=ensureSheet();d.showModal();document.documentElement.style.overflow="hidden";renderSheet()});
-let _sideW=matchMedia("(min-width:1000px)");(_sideW.addEventListener?_sideW.addEventListener("change",renderFilters):_sideW.addListener(renderFilters));
+let _sideW=matchMedia("(min-width:1000px)");(_sideW.addEventListener?_sideW.addEventListener("change",()=>{popK=null;renderFilters()}):_sideW.addListener(()=>{popK=null;renderFilters()}));
 /* filters live in the page address, so a filtered list can be shared as a link */
 const URL_KEYS=["q","b","m","t","y1","y2","k1","k2","p1","p2","f","bd","s","c","l","mk","sort","sold","new"];
 function readUrl(){
