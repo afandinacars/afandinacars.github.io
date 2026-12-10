@@ -148,9 +148,6 @@ _FIX=[
  # Korea cars showed no price at all on the card until a country was picked: say so on the photo
  ('const e=effPrice(c);\n  if(e.pick)return null;',
   'const e=effPrice(c);\n  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد فوق عشان يظهر السعر");'),
- # "14 سيارة معروضة" next to "13 متاحة": mention the reserved ones
- ('all.length+" سيارة معروضة";',
-  'all.length+" سيارة معروضة"+((r=>r?" — منها "+r+" محجوزة":"")(all.filter(c=>c.status==="reserved").length));'),
 ]
 def _public_fixes(html):
     for a,b in _FIX:
