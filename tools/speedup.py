@@ -32,6 +32,19 @@ ANIM_JS = ('<script id="anim-js">(function(){var d=document.documentElement;'
            '})();</script>')
 
 
+IO_OLD = 'const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){en.target.classList.remove("below");io.unobserve(en.target)}},{rootMargin:"0px 0px -8% 0px"});'
+REVEAL_IO = ('const io=new IntersectionObserver(es=>{for(const en of es){const t=en.target;'
+             'if(en.isIntersecting){t.classList.remove("below");io.unobserve(t)}'
+             'else if(!t.dataset.rv){if(en.boundingClientRect.top>(en.rootBounds?en.rootBounds.bottom:innerHeight)){t.classList.add("below");t.style.transitionDelay=(Number(t.dataset.rvi)%4)*70+"ms"}else io.unobserve(t)}'
+             't.dataset.rv=1}},{rootMargin:"0px 0px -8% 0px"});'
+             'els.forEach((el,i)=>{el.classList.add("rv");el.dataset.rvi=i;io.observe(el)});')
+FMT_OLD = 'const fmt=n=>Number(n).toLocaleString("en-US");'
+FMT_NEW = 'const _nf=new Intl.NumberFormat("en-US");const fmt=n=>_nf.format(Number(n));'
+CV_MARK = 'id="cv-css"'
+CV_CSS = ('<style id="cv-css">.about,.steps,.reviews,.branches,.req,.track,.site-foot{content-visibility:auto;contain-intrinsic-size:auto 900px}'
+          '.grid>.card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 575px}</style>')
+
+
 def speedup(html):
     head_end = html.find('</head>')
     # 2. small favicon
@@ -78,6 +91,14 @@ def speedup(html):
         html = html.replace('</head>', ANIM + '</head>', 1)
         i = html.rfind('</body>')
         html = html[:i] + ANIM_JS + html[i:] if i > 0 else html + ANIM_JS
+    # 6. reveal without any forced layout: the observer itself says what is below the fold
+    if IO_OLD in html and REVEAL_NEW in html:
+        html = html.replace(IO_OLD, '', 1).replace(REVEAL_NEW, REVEAL_IO, 1)
+    # 7. one shared number formatter instead of a new one per price/km
+    html = html.replace(FMT_OLD, FMT_NEW, 1)
+    # 8. skip layout/paint of sections and cards that are off screen until they come near
+    if CV_MARK not in html:
+        html = html.replace('</head>', CV_CSS + '</head>', 1)
     return html
 
 
@@ -101,7 +122,7 @@ def run(repo):
     t = speedup(s)
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
-    if REVEAL_NEW not in t:
+    if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
         print('WARN: speedup: reveal hook not found', file=sys.stderr)
     if t != s:
         open(p, 'w', encoding='utf-8').write(t)
