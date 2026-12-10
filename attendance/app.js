@@ -2,11 +2,12 @@
 "use strict";
 const CFG = window.APP_CONFIG || {};
 const TZ = "Africa/Cairo";
+const ZONES = {"Africa/Cairo":"مصر", "Asia/Riyadh":"السعودية", "Asia/Dubai":"الإمارات", "Asia/Kuwait":"الكويت", "Asia/Qatar":"قطر", "Asia/Bahrain":"البحرين", "Asia/Muscat":"عمان", "Asia/Seoul":"كوريا"};
 const WD = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 const LEAVE_TYPES = {annual:"سنوية",casual:"عارضة",sick:"مرضية",unpaid:"بدون مرتب",permission:"إذن"};
 const STATUS = {ok:"حاضر",late:"متأخر",abs:"غياب",leave:"إجازة",off:"عطلة",wait:"لسه",open:"داخل الشغل",noout:"بدون انصراف",future:"—"};
 const TOKEN_KEY = "afandina_att_token";
-const S = {token:null, me:null, mode:"me", my:null, ad:null, tab:"today", todayFilter:"", lastReport:null};
+const S = {skew:0, token:null, me:null, mode:"me", my:null, ad:null, tab:"today", todayFilter:"", lastReport:null};
 const $ = id => document.getElementById(id);
 
 /* ---------- helpers ---------- */
@@ -22,11 +23,18 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat()) { if (k == null || k === false) continue; e.append(k instanceof Node ? k : document.createTextNode(String(k))); }
   return e;
 }
-function cairo(d = new Date()) {
+// الوقت بتوقيت منطقة معينة. skew بيظبط فرق ساعة الموبايل عن ساعة السيرفر
+function zoned(tz, d) {
+  d = d || new Date(Date.now() + S.skew);
   const p = {};
-  for (const x of new Intl.DateTimeFormat("en-CA", {timeZone:TZ, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"}).formatToParts(d)) p[x.type] = x.value;
+  for (const x of new Intl.DateTimeFormat("en-CA", {timeZone:tz || TZ, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"}).formatToParts(d)) p[x.type] = x.value;
   return {date:`${p.year}-${p.month}-${p.day}`, min:(+p.hour)*60 + (+p.minute), h:p.hour, m:p.minute, s:p.second};
 }
+function cairo(d) { return zoned(TZ, d); }
+function tzOf(br) { return br && br.tz ? br.tz : TZ; }
+function nowFor(br) { return zoned(tzOf(br)); }
+function syncClock(iso) { const t = Date.parse(iso); if (t) S.skew = t - Date.now(); }
+function zoneNote(br) { return br && tzOf(br) !== TZ ? ` (بتوقيت ${ZONES[tzOf(br)] || tzOf(br)})` : ""; }
 function wday(date) { return new Date(date + "T12:00:00Z").getUTCDay(); }
 function addDays(date, n) { const d = new Date(date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function datesBetween(a, b) { const out = []; if (!a || !b || b < a) return out; let d = a, g = 0; while (d <= b && g < 400) { out.push(d); d = addDays(d, 1); g++; } return out; }
@@ -45,7 +53,7 @@ function setMsg(el, text, good) { el.className = "msg " + (good ? "good" : "err"
 function evalDay(date, day, branch, leaveSet, now) {
   const off = !!(branch && Array.isArray(branch.off) && branch.off.includes(wday(date)));
   const r = {date, status:"future", late:0, ded:0, early:0, ot:0, worked:0, off, inMin:null, outMin:null, workday:!off};
-  const st = branch ? hm(branch.start) : hm("09:00"), en = branch ? hm(branch.end) : hm("17:00"), g = branch ? (+branch.grace || 0) : 0;
+  const st = branch ? hm(branch.start) : hm("09:00"), en = branch ? hm(branch.end) : hm("18:00"), g = branch ? (+branch.grace || 0) : 0;
   if (day && day.inMin != null) {
     r.inMin = day.inMin; r.outMin = day.outMin ?? null;
     if (!off && day.inMin > st + g) r.late = day.inMin - st;
@@ -114,7 +122,7 @@ function whenGoogle(fn) { let n = 0; (function wait() { if (window.google && goo
 
 async function start() {
   $("view").replaceChildren(h("div", {class:"panel"}, h("div", {class:"empty-state", text:"جاري فتح حسابك…"})));
-  try { S.me = await api("me"); }
+  try { S.me = await api("me"); if (S.me.now) syncClock(S.me.now.iso); }
   catch (e) { if (e.code !== "auth") notice("مقدرناش نفتح السيستم", e.message); return; }
   $("logout").hidden = false;
   if (S.me.isAdmin) {
@@ -165,19 +173,19 @@ function registerForm() {
   return f;
 }
 async function loadMy() {
-  try { S.my = await api("myMonth", {ym:cairo().date.slice(0, 7)}); fillPunch(); fillMonth(); }
+  try { S.my = await api("myMonth", {ym:nowFor(myBranch()).date.slice(0, 7)}); fillPunch(); fillMonth(); }
   catch (e) { const d = $("myDays"); if (d) d.replaceChildren(h("div", {class:"empty-state", text:e.message})); }
 }
 function myBranch() { return branchOf(S.me.branches, S.me.employee.branchId); }
 let confirmOut = false;
 function fillPunch() {
   const box = $("punchCard"); if (!box) return;
-  const now = cairo(), br = myBranch(), emp = S.me.employee;
+  const br = myBranch(), now = nowFor(br), emp = S.me.employee;
   const day = S.my ? S.my.days.find(d => d.date === now.date) : null;
   const head = h("div", {class:"card-head"},
     h("div", null, h("div", {class:"d", text:fmtDate(now.date)}), h("div", {class:"clock", id:"clock", text:`${now.h}:${now.m}:${now.s}`})),
     h("div", {style:"text-align:left"}, h("div", {style:"font-weight:600", text:emp.name}),
-      h("div", {class:"d", text:br ? `فرع ${br.name} · ${fmtT(hm(br.start))} – ${fmtT(hm(br.end))}` : "لم يحدد الفرع"})));
+      h("div", {class:"d", text:br ? `فرع ${br.name} · ${fmtT(hm(br.start))} – ${fmtT(hm(br.end))}${zoneNote(br)}` : "لم يحدد الفرع"})));
   const slot = (lbl, min) => h("div", {class:"slot"}, h("span", {class:"lbl", text:lbl}), h("span", {class:"stamp" + (min == null ? " empty" : ""), text:min == null ? "--:--" : fmtT(min)}));
   const body = h("div", {class:"card-body"}), msg = msgEl();
   if (!S.my) body.append(h("button", {class:"bigbtn", disabled:true, text:"جاري التحميل…"}));
@@ -218,7 +226,7 @@ function getPos() {
 }
 function fillMonth() {
   if (!$("myStats") || !S.my) return;
-  const now = cairo(), ym = now.date.slice(0, 7), br = myBranch(), ls = leaveSet(S.my.leaves);
+  const br = myBranch(), now = nowFor(br), ym = now.date.slice(0, 7), ls = leaveSet(S.my.leaves);
   const byDate = {}; S.my.days.forEach(d => byDate[d.date] = d);
   const rows = datesBetween(ym + "-01", now.date).map(d => evalDay(d, byDate[d], br, ls, now));
   const t = summarize(rows, now);
@@ -236,7 +244,7 @@ function fillMonth() {
     : [h("div", {class:"empty-state", text:"مفيش طلبات لسه."})]));
 }
 function leaveForm() {
-  const msg = msgEl(), today = cairo().date;
+  const msg = msgEl(), today = nowFor(myBranch()).date;
   const f = h("form", {class:"panel"},
     h("h2", {text:"طلب إجازة أو إذن"}),
     h("div", {class:"grid2"},
@@ -278,7 +286,7 @@ async function openTab(k) {
   drawTab();
 }
 async function loadAdmin() {
-  try { S.ad = await api("adminToday"); S.ad.at = new Date(); S.me.branches = S.ad.branches; }
+  try { S.ad = await api("adminToday"); syncClock(S.ad.now.iso); S.ad.at = new Date(); S.me.branches = S.ad.branches; }
   catch (e) { if ($("tabBody")) $("tabBody").replaceChildren(h("div", {class:"panel"}, h("div", {class:"empty-state", text:e.message}))); return; }
   if (S.mode === "admin" && $("tabs")) { renderTabs(); if (S.tab !== "report" && S.tab !== "settings") drawTab(); }
 }
@@ -294,18 +302,18 @@ function branchSelect(id, val, withAll, onchange) {
     S.ad.branches.map(b => { const o = h("option", {value:b.id}, b.name); if (b.id === val) o.selected = true; return o; }));
 }
 function tabToday() {
-  const d = S.ad, now = d.now;
+  const d = S.ad, now = cairo();
   const active = d.employees.filter(e => e.status === "active" && (!S.todayFilter || e.branchId === S.todayFilter));
   const rows = active.map(e => {
-    const br = branchOf(d.branches, e.branchId), day = d.today.find(x => x.email === e.email);
-    return {e, br, day, ev:evalDay(now.date, day, br, leaveSet(d.leaves.filter(l => l.email === e.email)), now)};
+    const br = branchOf(d.branches, e.branchId), bn = nowFor(br), day = d.today.find(x => x.email === e.email && x.date === bn.date);
+    return {e, br, day, ev:evalDay(bn.date, day, br, leaveSet(d.leaves.filter(l => l.email === e.email)), bn)};
   });
   const cnt = {in:0, late:0, abs:0, leave:0, wait:0};
   rows.forEach(r => { const s = r.ev.status; if (r.ev.inMin != null) cnt.in++; if (s in cnt) cnt[s]++; });
   const order = {abs:0, late:1, wait:2, open:3, noout:3, ok:4, leave:5, off:6};
   rows.sort((a, b) => (order[a.ev.status] ?? 9) - (order[b.ev.status] ?? 9));
   return h("div", {class:"panel"},
-    h("div", {class:"spread"}, h("div", null, h("h2", {text:fmtDate(now.date)}), h("span", {class:"small muted", text:`آخر تحديث ${fmtT(cairo(d.at).min)} · بيتحدّث كل دقيقة`})),
+    h("div", {class:"spread"}, h("div", null, h("h2", {text:fmtDate(now.date)}), h("span", {class:"small muted", text:`آخر تحديث ${fmtT(cairo(d.at).min)} بتوقيت مصر · بيتحدّث كل دقيقة. وقت كل موظف بتوقيت فرعه.`})),
       h("div", {class:"row"}, branchSelect("todayBranch", S.todayFilter, true, e => { S.todayFilter = e.target.value; drawTab(); }), h("button", {class:"btn sm", text:"تحديث", onclick:loadAdmin}))),
     h("div", {class:"stats"}, [["حضروا", cnt.in], ["متأخرين", cnt.late], ["غايبين", cnt.abs], ["إجازة", cnt.leave], ["لسه", cnt.wait]].map(([a, b]) => h("div", {class:"stat"}, h("b", {text:String(b)}), h("span", {text:a})))),
     rows.length ? h("div", {class:"tablewrap"}, h("table", null,
@@ -374,13 +382,14 @@ function tabReport() {
     h("div", {class:"grid2"}, h("label", {class:"f"}, "الشهر", m), h("label", {class:"f"}, "الفرع", sel), h("div", {class:"f", style:"justify-content:flex-end"}, go)), out);
 }
 function buildReport(d, ym, bf, out) {
-  const now = d.now, start = ym + "-01", end = monthEnd(ym), last = end < now.date ? end : now.date;
+  const now = cairo(), start = ym + "-01", end = monthEnd(ym), last = end < now.date ? end : now.date;
   if (start > now.date) return out.replaceChildren(h("div", {class:"empty-state", text:"الشهر ده لسه مجاش."}));
   const emps = d.employees.filter(e => e.status !== "pending" && (!bf || e.branchId === bf));
   const rows = emps.map(e => {
-    const br = branchOf(d.branches, e.branchId), byDate = {};
+    const br = branchOf(d.branches, e.branchId), bn = nowFor(br), byDate = {};
     d.days.filter(x => x.email === e.email).forEach(x => byDate[x.date] = x);
-    const t = summarize(datesBetween(start, last).map(dt => evalDay(dt, byDate[dt], br, leaveSet(d.leaves.filter(l => l.email === e.email)), now)), now);
+    const bl = end < bn.date ? end : bn.date;
+    const t = summarize(datesBetween(start, bl).map(dt => evalDay(dt, byDate[dt], br, leaveSet(d.leaves.filter(l => l.email === e.email)), bn)), bn);
     return {name:e.name, branch:br ? br.name : "—", t};
   }).sort((a, b) => a.name.localeCompare(b.name, "ar"));
   S.lastReport = {ym, rows};
@@ -390,7 +399,7 @@ function buildReport(d, ym, bf, out) {
     h("div", {class:"spread"}, h("span", {class:"small muted", text:`من ${fmtDate(start, {weekday:undefined})} لحد ${fmtDate(last, {weekday:undefined})}`}), h("button", {class:"btn sm", text:"تنزيل Excel (CSV)", onclick:exportCsv})),
     h("div", {class:"tablewrap"}, h("table", null, h("thead", null, h("tr", null, cols.map(c => h("th", {text:c[0]})))),
       h("tbody", null, rows.map(r => h("tr", null, cols.map(c => h("td", {class:c[2] || "", text:String(c[1](r))}))))))),
-    h("p", {class:"small muted", text:"التأخير بيتحسب من ميعاد بداية الدوام لو الموظف جه بعد فترة السماح. أي شغل في يوم الإجازة الأسبوعية بيتحسب إضافي. الخصم: من 16 لـ 30 دقيقة تأخير ربع يوم، من 31 لـ 60 نص يوم، وأكتر من ساعة يوم كامل. البيانات الخام كلها موجودة في الشيت."})));
+    h("p", {class:"small muted", text:"كل فرع بيتحسب بتوقيته (فرع الرياض بتوقيت السعودية). التأخير بيتحسب من ميعاد بداية الدوام لو الموظف جه بعد فترة السماح. أي شغل في يوم الإجازة الأسبوعية بيتحسب إضافي. الخصم: من 16 لـ 30 دقيقة تأخير ربع يوم، من 31 لـ 60 نص يوم، وأكتر من ساعة يوم كامل. البيانات الخام كلها موجودة في الشيت."})));
 }
 function exportCsv() {
   const r = S.lastReport; if (!r) return;
@@ -414,8 +423,10 @@ function tabSettings() {
         h("div", {class:"grid2"},
           h("label", {class:"f"}, "اسم الفرع", h("input", {id:"bn" + i, value:b.name || "", oninput:e => b.name = e.target.value})),
           h("label", {class:"f"}, "بداية الدوام", h("input", {id:"bs" + i, type:"time", value:b.start || "09:00", oninput:e => b.start = e.target.value})),
-          h("label", {class:"f"}, "نهاية الدوام", h("input", {id:"be" + i, type:"time", value:b.end || "17:00", oninput:e => b.end = e.target.value})),
+          h("label", {class:"f"}, "نهاية الدوام", h("input", {id:"be" + i, type:"time", value:b.end || "18:00", oninput:e => b.end = e.target.value})),
           h("label", {class:"f"}, "فترة السماح (دقيقة)", h("input", {id:"bg" + i, type:"number", min:"0", max:"120", value:String(b.grace ?? 15), oninput:e => b.grace = Math.max(0, +e.target.value || 0)})),
+          h("label", {class:"f"}, "توقيت الفرع", h("select", {id:"bz" + i, onchange:e => b.tz = e.target.value},
+            Object.entries(ZONES).map(([z, n]) => { const o = h("option", {value:z}, n); if (tzOf(b) === z) o.selected = true; return o; }))),
           h("label", {class:"f"}, "نطاق الموقع (متر)", h("input", {id:"br" + i, type:"number", min:"30", max:"2000", value:String(b.radius || 150), oninput:e => b.radius = +e.target.value || 150}))),
         h("div", {class:"f"}, "أيام الإجازة الأسبوعية", h("div", {class:"days"}, WD.map((dn, wd) => h("label", null,
           h("input", {type:"checkbox", id:`bo${i}-${wd}`, checked:b.off.includes(wd), onchange:e => { if (e.target.checked) { if (!b.off.includes(wd)) b.off.push(wd); } else b.off = b.off.filter(x => x !== wd); }}), dn)))),
@@ -434,8 +445,8 @@ function tabSettings() {
     save.disabled = false;
   };
   return h("div", {class:"panel"}, h("h2", {text:"الفروع ومواعيد الدوام"}),
-    h("p", {class:"small muted", text:"المواعيد دي هي اللي بيتحسب عليها التأخير والإضافي، والوقت كله بتوقيت القاهرة. عشان تحدد موقع الفرع، افتح الصفحة دي وانت واقف جوه الفرع واضغط \"استخدم موقعي الحالي\"."}), box,
-    h("div", {class:"row"}, h("button", {class:"btn", type:"button", text:"+ إضافة فرع", onclick:() => { list.push({id:"", name:"", start:"09:00", end:"17:00", grace:15, off:[5], lat:null, lng:null, radius:150}); draw(); }}), save), msg);
+    h("p", {class:"small muted", text:"المواعيد دي هي اللي بيتحسب عليها التأخير والإضافي، وكل فرع بيتحسب بالتوقيت اللي مختاره ليه. إيميل التذكير بيتبعت لكل فرع على ميعاد بداية دوامه. عشان تحدد موقع الفرع، افتح الصفحة دي وانت واقف جوه الفرع واضغط \"استخدم موقعي الحالي\"."}), box,
+    h("div", {class:"row"}, h("button", {class:"btn", type:"button", text:"+ إضافة فرع", onclick:() => { list.push({id:"", name:"", start:"09:00", end:"18:00", grace:15, off:[5], lat:null, lng:null, radius:150, tz:TZ}); draw(); }}), save), msg);
 }
 
 /* ---------- boot ---------- */
@@ -450,7 +461,7 @@ function boot() {
     if (t) { S.token = t; start(); } else showLogin();
   });
   setInterval(() => {
-    const c = $("clock"); if (c) { const n = cairo(); c.textContent = `${n.h}:${n.m}:${n.s}`; }
+    const c = $("clock"); if (c) { const n = S.me && S.me.employee ? nowFor(myBranch()) : cairo(); c.textContent = `${n.h}:${n.m}:${n.s}`; }
     if (S.token && jwtExp(S.token) < Date.now()) signOut();
   }, 1000);
 }

@@ -5,12 +5,16 @@
  */
 const CLIENT_ID = 'PUT_YOUR_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com';
 
-const TZ = 'Africa/Cairo';
+const TZ = 'Africa/Cairo'; // التوقيت الافتراضي لو الفرع ملوش توقيت
 const APP_URL = 'https://afandinacars.com/attendance/';
-const REMIND_HOUR = 9; // ساعة إيميل التذكير (بتوقيت القاهرة)
+// إيميل التذكير بيتبعت لكل فرع على ميعاد بداية دوامه وبتوقيته (مصر 9 الصبح، الرياض 12 الضهر).
+// عشان يتبعت قبل الميعاد بربع ساعة مثلاً اكتب -15، وبعده بعشر دقايق اكتب 10.
+const REMIND_OFFSET_MIN = 0;
+// التوقيتات المسموحة للفروع
+const ZONES = ['Africa/Cairo', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Seoul'];
 const SHEETS = {
   Settings:   ['key', 'value'],
-  Branches:   ['id', 'name', 'start', 'end', 'grace', 'off', 'lat', 'lng', 'radius'],
+  Branches:   ['id', 'name', 'start', 'end', 'grace', 'off', 'lat', 'lng', 'radius', 'tz'],
   Employees:  ['email', 'name', 'phone', 'branchId', 'status', 'createdAt'],
   Attendance: ['date', 'email', 'name', 'branchId', 'inTime', 'outTime', 'inMin', 'outMin',
                'inLat', 'inLng', 'inDist', 'outLat', 'outLng', 'outDist'],
@@ -36,8 +40,9 @@ function setup() {
   }
   const br = ss.getSheetByName('Branches');
   if (br.getLastRow() < 2) {
-    br.appendRow(['b10ram', 'العاشر من رمضان', '09:00', '17:00', '15', '5', '', '', '150']);
-    br.appendRow(['bnasr', 'مدينة نصر', '09:00', '17:00', '15', '5', '', '', '150']);
+    br.appendRow(['b10ram', 'العاشر من رمضان', '09:00', '18:00', '15', '5', '', '', '150', 'Africa/Cairo']);
+    br.appendRow(['bnasr', 'مدينة نصر', '09:00', '18:00', '15', '5', '', '', '150', 'Africa/Cairo']);
+    br.appendRow(['briyadh', 'الرياض', '12:00', '20:00', '15', '5', '', '', '150', 'Asia/Riyadh']);
   }
   installReminder();
   const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('ورقة1');
@@ -49,37 +54,53 @@ function installReminder() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'remind') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('remind').timeBased().atHour(REMIND_HOUR).nearMinute(0).everyDays(1).inTimezone(TZ).create();
+  // بيصحى كل ربع ساعة ويشوف كل فرع جه ميعاد تذكيره ولا لأ
+  ScriptApp.newTrigger('remind').timeBased().everyMinutes(15).create();
 }
 
 function remind() {
-  const t = now();
-  const wd = new Date(t.date + 'T12:00:00Z').getUTCDay();
+  const props = PropertiesService.getScriptProperties();
   const brs = branches();
-  const done = rows('Attendance').filter(function (a) { return a.date === t.date; }).map(function (a) { return a.email; });
-  const onLeave = rows('Leaves').filter(function (l) {
-    return l.status === 'approved' && l.type !== 'permission' && l.from <= t.date && l.to >= t.date;
-  }).map(function (l) { return l.email; });
-  rows('Employees').forEach(function (e) {
-    if (e.status !== 'active' || done.indexOf(e.email) >= 0 || onLeave.indexOf(e.email) >= 0) return;
-    const br = brs.filter(function (b) { return b.id === e.branchId; })[0];
-    if (br && br.off.indexOf(wd) >= 0) return;
-    const start = br ? br.start : '09:00';
-    try {
-      MailApp.sendEmail({
-        to: e.email,
-        name: 'حضور أفندينا موتورز',
-        subject: '⚠️ ' + e.name.split(' ')[0] + '، سجّل حضورك دلوقتي',
-        body: 'صباح الخير يا ' + e.name + '\nالدوام بيبدأ الساعة ' + start + '. لو وصلت، سجّل حضورك من هنا:\n' + APP_URL +
-              '\n\nالتأخير أكتر من ربع ساعة عليه خصم.',
-        htmlBody: '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7">' +
-          '<p>صباح الخير يا <b>' + esc(e.name) + '</b></p>' +
-          '<p>الدوام بيبدأ الساعة <b>' + esc(start) + '</b>. لو وصلت، سجّل حضورك دلوقتي:</p>' +
-          '<p><a href="' + APP_URL + '" style="background:#C9781A;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block">تسجيل حضور</a></p>' +
-          '<p style="color:#5B6976;font-size:13px">التأخير أكتر من ربع ساعة عليه خصم: ربع يوم لحد 30 دقيقة، نص يوم لحد ساعة، ويوم كامل بعد كده.</p></div>'
-      });
-    } catch (x) { console.error('remind ' + e.email + ': ' + x); }
+  const emps = rows('Employees').filter(function (e) { return e.status === 'active'; });
+  let att = null, leaves = null;
+  brs.forEach(function (br) {
+    const t = now(br.tz);
+    const at = hm(br.start) + REMIND_OFFSET_MIN;
+    // نبعت مرة واحدة في اليوم لكل فرع، خلال ساعة ونص من ميعاد التذكير
+    if (t.min < at || t.min > at + 90) return;
+    if (br.off.indexOf(weekday(t.date)) >= 0) return;
+    const key = 'remind_' + br.id;
+    if (props.getProperty(key) === t.date) return;
+    props.setProperty(key, t.date);
+    if (!att) att = rows('Attendance');
+    if (!leaves) leaves = rows('Leaves');
+    const done = att.filter(function (a) { return a.date === t.date; }).map(function (a) { return a.email; });
+    const onLeave = leaves.filter(function (l) {
+      return l.status === 'approved' && l.type !== 'permission' && l.from <= t.date && l.to >= t.date;
+    }).map(function (l) { return l.email; });
+    emps.forEach(function (e) {
+      if (e.branchId !== br.id || done.indexOf(e.email) >= 0 || onLeave.indexOf(e.email) >= 0) return;
+      sendReminder(e, br);
+    });
   });
+}
+
+function sendReminder(e, br) {
+  const start = br.start;
+  try {
+    MailApp.sendEmail({
+      to: e.email,
+      name: 'حضور أفندينا موتورز',
+      subject: '⚠️ ' + e.name.split(' ')[0] + '، سجّل حضورك دلوقتي',
+      body: 'صباح الخير يا ' + e.name + '\nالدوام بيبدأ الساعة ' + start + '. لو وصلت، سجّل حضورك من هنا:\n' + APP_URL +
+            '\n\nالتأخير أكتر من ربع ساعة عليه خصم.',
+      htmlBody: '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7">' +
+        '<p>صباح الخير يا <b>' + esc(e.name) + '</b></p>' +
+        '<p>الدوام بيبدأ الساعة <b>' + esc(start) + '</b>. لو وصلت، سجّل حضورك دلوقتي:</p>' +
+        '<p><a href="' + APP_URL + '" style="background:#C9781A;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block">تسجيل حضور</a></p>' +
+        '<p style="color:#5B6976;font-size:13px">التأخير أكتر من ربع ساعة عليه خصم: ربع يوم لحد 30 دقيقة، نص يوم لحد ساعة، ويوم كامل بعد كده.</p></div>'
+    });
+  } catch (x) { console.error('remind ' + e.email + ': ' + x); }
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
@@ -153,12 +174,15 @@ function withLock(fn) {
   lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
-function now() {
-  const d = new Date();
-  const hhmm = Utilities.formatDate(d, TZ, 'HH:mm');
-  return { date: Utilities.formatDate(d, TZ, 'yyyy-MM-dd'), time: hhmm,
+function now(tz) {
+  const d = new Date(), z = tz || TZ;
+  const hhmm = Utilities.formatDate(d, z, 'HH:mm');
+  return { date: Utilities.formatDate(d, z, 'yyyy-MM-dd'), time: hhmm, tz: z,
            min: Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)), iso: d.toISOString() };
 }
+function hm(s) { const p = String(s || '00:00').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
+function weekday(date) { return new Date(date + 'T12:00:00Z').getUTCDay(); }
+function zoneOf(z) { return ZONES.indexOf(z) >= 0 ? z : TZ; }
 function admins() {
   const r = rows('Settings').filter(function (x) { return x.key === 'admins'; })[0];
   return r ? r.value.split(/[,\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(String) : [];
@@ -168,11 +192,11 @@ function needAdmin(u) { if (!isAdmin(u.email)) throw fail('forbidden', 'الصف
 
 function branches() {
   return rows('Branches').map(function (b) {
-    return { id: b.id, name: b.name, start: b.start || '09:00', end: b.end || '17:00',
+    return { id: b.id, name: b.name, start: b.start || '09:00', end: b.end || '18:00',
       grace: Number(b.grace) || 0,
       off: String(b.off || '').split(/[,\s]+/).filter(String).map(Number),
       lat: b.lat === '' ? null : Number(b.lat), lng: b.lng === '' ? null : Number(b.lng),
-      radius: Number(b.radius) || 150 };
+      radius: Number(b.radius) || 150, tz: zoneOf(b.tz) };
   });
 }
 function employee(email) {
@@ -232,7 +256,7 @@ function route(action, q, u) {
         dist = Math.round(meters(lat, lng, br.lat, br.lng));
       }
       return withLock(function () {
-        const t = now();
+        const t = now(br ? br.tz : TZ); // الوقت بتوقيت الفرع
         const today = rows('Attendance').filter(function (a) { return a.date === t.date && a.email === u.email; })[0];
         if (!today) {
           append('Attendance', { date: t.date, email: u.email, name: emp.name, branchId: emp.branchId,
@@ -270,9 +294,10 @@ function route(action, q, u) {
     /* ---- الإدارة ---- */
     case 'adminToday': {
       needAdmin(u);
-      const t = now();
-      return { now: t, branches: branches(), employees: rows('Employees').map(pubEmp),
-        today: rows('Attendance').filter(function (a) { return a.date === t.date; }).map(pubDay),
+      const t = now(), brs = branches();
+      const dates = [t.date].concat(brs.map(function (b) { return now(b.tz).date; }));
+      return { now: t, branches: brs, employees: rows('Employees').map(pubEmp),
+        today: rows('Attendance').filter(function (a) { return dates.indexOf(a.date) >= 0; }).map(pubDay),
         leaves: rows('Leaves').map(pubLeave) };
     }
     case 'adminMonth': {
@@ -310,10 +335,10 @@ function route(action, q, u) {
       const list = (q.branches || []).slice(0, 30).map(function (b) {
         const ok = function (s) { return /^\d{2}:\d{2}$/.test(s) ? s : null; };
         return { id: clean(b.id, 40) || ('b' + Utilities.getUuid().slice(0, 6)), name: clean(b.name, 60),
-          start: ok(b.start) || '09:00', end: ok(b.end) || '17:00', grace: Math.max(0, Math.min(120, Number(b.grace) || 0)),
+          start: ok(b.start) || '09:00', end: ok(b.end) || '18:00', grace: Math.max(0, Math.min(120, Number(b.grace) || 0)),
           off: (b.off || []).map(Number).filter(function (n) { return n >= 0 && n <= 6; }).join(','),
           lat: b.lat == null || b.lat === '' ? '' : Number(b.lat), lng: b.lng == null || b.lng === '' ? '' : Number(b.lng),
-          radius: Math.max(30, Math.min(2000, Number(b.radius) || 150)) };
+          radius: Math.max(30, Math.min(2000, Number(b.radius) || 150)), tz: zoneOf(b.tz) };
       });
       if (list.some(function (b) { return !b.name; })) throw fail('invalid', 'كل فرع لازم يكون له اسم');
       return withLock(function () {
