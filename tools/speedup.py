@@ -162,7 +162,11 @@ def webp_html(html, repo, main=False):
                 html = html.replace(o, n, 1)
     def fix(m):
         def one(mm):
-            if os.path.exists(os.path.join(repo, 'assets', 'cars', mm.group(2) + '.webp')):
+            # a photo not copied in yet will get its .webp from optimize_photos.py right after this build
+            # (the sync builds first, then fetches and optimizes), so new cars get WebP on their first sync too;
+            # a missing .webp still falls back to .jpg in the browser (webp-fallback)
+            base = os.path.join(repo, 'assets', 'cars', mm.group(2))
+            if os.path.exists(base + '.webp') or not os.path.exists(base + '.jpg'):
                 return mm.group(1) + mm.group(2) + '.webp'
             return mm.group(0)
         return _CAR_JPG.sub(one, m.group(0))
