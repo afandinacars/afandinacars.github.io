@@ -568,7 +568,7 @@ ld={"@context":"https://schema.org","@graph":[{"@type":"AutoDealer","name":"أف
              {"@type":"PostalAddress","streetAddress":"عمارة اللؤلؤة رقم 4، شارع المهندسين العسكريين، متفرع من شارع الطيران","addressLocality":"مدينة نصر، القاهرة","addressCountry":"EG"},
              {"@type":"PostalAddress","streetAddress":"معارض القادسية، شارع وادي السرح","addressLocality":"الرياض","addressCountry":"SA"}],
   "sameAs":["https://www.facebook.com/share/1DxkQSqzT5/","https://www.instagram.com/afandina.motors","https://www.tiktok.com/@afandinamotors2024","https://youtube.com/@afandinamotors"]},
-  {"@type":"ItemList","name":"السيارات المتاحة","itemListElement":[{"@type":"ListItem","position":i+1,"item":it} for i,it in enumerate(items)]}]}
+  {"@type":"ItemList","name":"السيارات المتاحة","itemListElement":[{"@type":"ListItem","position":i+1,"url":it["url"],"name":it["name"]} for i,it in enumerate(items)]}]}
 ldjs=json.dumps(ld,ensure_ascii=False).replace('<','\\u003c')
 idx=open(os.path.join(repo,'index.html'),encoding='utf-8').read()
 idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script></head>',1)

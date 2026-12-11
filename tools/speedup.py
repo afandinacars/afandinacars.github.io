@@ -81,7 +81,7 @@ def speedup(html):
         css = '#quick:empty{display:block;min-height:40px}'
         if dual:
             html = html.replace('<div class="mk-row" id="mkRow" hidden=""></div>', '<div class="mk-row" id="mkRow"></div>', 1)
-            css += '#mkRow:empty{min-height:58px}'
+            css += '.finder .fbar-wrap{min-height:49.1px}#mkRow:empty{min-height:66px}@media (pointer:coarse) and (min-width:700px){#mkRow:empty{min-height:74px}}'
         if live:
             html = html.replace('</head>', '<style id="hold-space">' + css + '</style></head>', 1)
     # 4. no forced layout per card
@@ -139,6 +139,42 @@ def lazy_notes(repo, html):
     return html
 
 
+# ---- car photos past the first two load from a cached file (assets/photos.json) ----
+# the cards only show photo 1 (and photo 2 on hover); the full gallery is needed only once a car is opened
+OPEN_CAR = 'function openCar(id,fromHash){\n  const c=state.cars.find(x=>x.id===id);if(!c)return;'
+PICS_FN = ('let _pp=null;function morePics(){return _pp||(_pp=fetch("assets/photos.json?v=__V__").then(r=>r.json()).then(m=>{'
+           'for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}'
+           'addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));\n')
+PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics().then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
+
+
+def lazy_photos(repo, html):
+    import json, hashlib
+    if OPEN_CAR not in html:
+        print('WARN: speedup: openCar hook not found (photos stay inline)', file=sys.stderr)
+        return html
+    m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
+    if not m:
+        return html
+    inv = json.loads(m.group(2).replace('\\u003c', '<'))
+    more = {}
+    for c in inv.get('cars') or []:
+        ph = c.get('photos') or []
+        if len(ph) > 2:
+            more[c['id']] = ph[2:]
+            c['photos'] = ph[:2]
+            c['np'] = len(ph)
+    if not more:
+        return html
+    body = json.dumps(more, separators=(',', ':'))
+    open(os.path.join(repo, 'assets', 'photos.json'), 'w', encoding='utf-8').write(body)
+    ver = hashlib.sha1(body.encode()).hexdigest()[:10]
+    js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    html = html[:m.start(2)] + js + html[m.end(2):]
+    html = html.replace(OPEN_CAR, PICS_FN.replace('__V__', ver) + OPEN_CAR + PICS_HOOK, 1)
+    return html
+
+
 # ---- WebP car photos (same picture, ~25% smaller); the .jpg files stay as the fallback ----
 WEBP_FALLBACK = ('<script id="webp-fallback">addEventListener("error",function(e){var t=e.target;'
                  'if(t&&t.tagName==="IMG"&&/\\.webp(\\?|$)/.test(t.currentSrc||t.src)&&!t.dataset.jpg){t.dataset.jpg=1;'
@@ -186,6 +222,9 @@ def webp_pages(repo):
                     p = os.path.join(root, fn)
                     s = open(p, encoding='utf-8').read()
                     t = webp_html(s, repo)
+                    if SW_REG not in t and '</body>' in t:
+                        i = t.rfind('</body>')
+                        t = t[:i] + SW_REG + t[i:]
                     if t != s:
                         open(p, 'w', encoding='utf-8').write(t)
 
@@ -203,13 +242,32 @@ def favicon(repo):
     canvas.save(out, 'PNG', optimize=True)
 
 
+# ---- repeat visits: car photos never change under the same id, so the browser keeps them ----
+# (a tiny service worker: cache-first for assets/cars/<id> photos and the versioned photos/notes files;
+#  pages themselves always come from the network, so new cars and prices show at once)
+SW_JS = """const C='afc-photos-v1';
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
+ if(!/^\\/assets\\/cars\\/[0-9a-f]{32}(-m)?\\.(webp|jpg)$/.test(u.pathname)&&!(/^\\/assets\\/(photos|notes)\\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
+"""
+SW_REG = ('<script>if("serviceWorker"in navigator&&location.protocol==="https:")addEventListener("load",function(){'
+          'setTimeout(function(){navigator.serviceWorker.register("/sw.js").catch(function(){})},4000)})</script>')
+
+
 def run(repo):
     favicon(repo)
+    open(os.path.join(repo, 'sw.js'), 'w', encoding='utf-8').write(SW_JS)
     p = os.path.join(repo, 'index.html')
     s = open(p, encoding='utf-8').read()
     t = speedup(s)
     t = lazy_notes(repo, t)
+    t = lazy_photos(repo, t)
     t = webp_html(t, repo, main=True)
+    if SW_REG not in t:
+        i = t.rfind('</body>')
+        t = t[:i] + SW_REG + t[i:]
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
     if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
