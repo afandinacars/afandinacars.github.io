@@ -261,11 +261,14 @@ if 10<=len(_pid)<=20:
          '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id='+_pid+'&ev=PageView&noscript=1"></noscript>')
     head=head.replace('</head>',_px+'</head>',1)
 # --- mobile polish: bigger tap targets, WhatsApp button steps aside while scrolling down, tab title = open car
-_POLISH=r"""<style>
+# (its CSS goes in <head>: at the end of <body> the bigger buttons arrived after first paint and pushed the page down on phones)
+_POLISH_CSS="""<style id="polish">
 @media (pointer:coarse){.tn-links a,.top-links .btn,.mk-switch button,.qchip{min-height:44px;display:inline-flex;align-items:center}}
 .fab{transition:transform .25s ease,opacity .25s ease}
 .fab.fab-away{transform:translateY(140%);opacity:0;pointer-events:none}
-</style><script>
+</style>"""
+head=head.replace('</head>',_POLISH_CSS+'</head>',1)
+_POLISH=r"""<script>
 (function(){var fab=document.getElementById("fab"),menu=document.getElementById("fabMenu"),y=scrollY;
 if(fab)addEventListener("scroll",function(){var n=scrollY;if(innerWidth>760||(menu&&!menu.hidden)){fab.classList.remove("fab-away");y=n;return}
 if(n>y+8&&n>400)fab.classList.add("fab-away");else if(n<y-8||n<400)fab.classList.remove("fab-away");y=n},{passive:true});
