@@ -1164,7 +1164,9 @@ function waLink(key,c){
 }
 function waBtns(c,cls,short){
   const b=BRANCHES[c&&c.branch]||{phone:"both"};
-  const keys=b.phone==="both"?(market==="sa"?["sa","eg"]:["eg","sa"]):[b.phone];
+  /* a car priced with the Riyadh formula (Saudi only) shows the Saudi WhatsApp only */
+  const saOnlyCar=modeOf(c)==="sa"||(c&&c.currency==="SAR"&&!(c.prices&&c.prices.eg));
+  const keys=saOnlyCar?["sa"]:b.phone==="both"?(market==="sa"?["sa","eg"]:["eg","sa"]):[b.phone];
   return keys.map(k=>h("a",{class:"btn btn-wa "+(cls||""),href:waLink(k,c),target:"_blank",rel:"noopener"},svg(ICON.wa),keys.length>1?(short?MARKETS[k].label:PHONES[k].label):"واتساب"));
 }
 const isNew=c=>{if(!c.addedAt)return false;const d=new Date(c.addedAt+"T00:00:00");return (Date.now()-d.getTime())<3*864e5};
