@@ -139,10 +139,10 @@ def lazy_notes(repo, html):
     return html
 
 
-# ---- car photos past the first two load from a cached file (assets/photos.json) ----
+# ---- car photos past the first two load from a cached file (cars/photos.json: inside cars/, which every sync commits) ----
 # the cards only show photo 1 (and photo 2 on hover); the full gallery is needed only once a car is opened
 OPEN_CAR = 'function openCar(id,fromHash){\n  const c=state.cars.find(x=>x.id===id);if(!c)return;'
-PICS_FN = ('let _pp=null;function morePics(){return _pp||(_pp=fetch("assets/photos.json?v=__V__").then(r=>r.json()).then(m=>{'
+PICS_FN = ('let _pp=null;function morePics(){return _pp||(_pp=fetch("cars/photos.json?v=__V__").then(r=>r.json()).then(m=>{'
            'for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}'
            'addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));\n')
 PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics().then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
@@ -167,7 +167,7 @@ def lazy_photos(repo, html):
     if not more:
         return html
     body = json.dumps(more, separators=(',', ':'))
-    open(os.path.join(repo, 'assets', 'photos.json'), 'w', encoding='utf-8').write(body)
+    open(os.path.join(repo, 'cars', 'photos.json'), 'w', encoding='utf-8').write(body)
     ver = hashlib.sha1(body.encode()).hexdigest()[:10]
     js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     html = html[:m.start(2)] + js + html[m.end(2):]
@@ -249,7 +249,7 @@ SW_JS = """const C='afc-photos-v1';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
- if(!/^\\/assets\\/cars\\/[0-9a-f]{32}(-m)?\\.(webp|jpg)$/.test(u.pathname)&&!(/^\\/assets\\/(photos|notes)\\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(!/^\\/assets\\/cars\\/[0-9a-f]{32}(-m)?\\.(webp|jpg)$/.test(u.pathname)&&!(/^\\/(cars\\/photos|assets\\/notes)\\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
 """
 SW_REG = ('<script>if("serviceWorker"in navigator&&location.protocol==="https:")addEventListener("load",function(){'

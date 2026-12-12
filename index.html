@@ -1697,7 +1697,7 @@ function renderMarket(){
 }
 let curCar=null;
 /* ---------- detail ---------- */
-let _pp=null;function morePics(){return _pp||(_pp=fetch("assets/photos.json?v=bdeea37d45").then(r=>r.json()).then(m=>{for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));
+let _pp=null;function morePics(){return _pp||(_pp=fetch("cars/photos.json?v=bdeea37d45").then(r=>r.json()).then(m=>{for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));
 function openCar(id,fromHash){
   const c=state.cars.find(x=>x.id===id);if(!c)return;if((c.photos||[]).length<(c.np||0))morePics().then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});
   curCar=c.id;pushRecent(c.id);hitView(c.id);
