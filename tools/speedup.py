@@ -264,6 +264,12 @@ def run(repo):
     t = speedup(s)
     t = lazy_notes(repo, t)
     t = lazy_photos(repo, t)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from strip_admin import strip_admin
+        t = strip_admin(t)
+    except Exception as e:
+        print('WARN: strip_admin skipped:', e, file=sys.stderr)
     t = webp_html(t, repo, main=True)
     if SW_REG not in t:
         i = t.rfind('</body>')

@@ -1873,145 +1873,38 @@ fillSelect($("e-status"),Object.entries(STATUS));
 const FIELDS=["brand","model","trim","year","km","body","cc","hp","fuel","trans","drive","seats","color","interior","inspection","branch","status","price","currency","note","krw","video"];
 const NUMS=new Set(["year","km","cc","hp","seats","price","krw"]);
 const usd=n=>"$"+Math.round(n).toLocaleString("en-US");
-function renderCalc(){
-  const mode=$("e-mode").value, box=$("e-calc"), on=!!mode;
-  $("e-price").disabled=on;$("e-currency").disabled=on;
-  box.hidden=!on;if(!on)return;
-  const P=state.pricing,krw=Number($("e-krw").value)||0;
-  if(!P.krwPerUsd){box.replaceChildren(h("span",{class:"warn"},"حط سعر الدولار بالوون الأول من «إدارة السيارات»."));return}
-  if(!krw){box.replaceChildren(h("span",{class:"warn"},"اكتب سعر العربية في كوريا بالوون."));return}
-  const row=(a,b,cls)=>(!isOwnerView&&!cls)?null:h("tr",{class:cls||null},h("td",null,a),h("td",{class:"num"},b));
-  if(mode==="both"){
-    const re=calcEgypt(krw,P),rs=calcSaudi(krw,P);
-    box.replaceChildren(h("table",null,
-      row("سعر العربية ("+fmt(krw)+" ÷ "+fmt(P.krwPerUsd)+")",usd(re.car)),
-      row("🇪🇬 سعر مصر",re.currency==="EGP"?fmt(re.price)+" ج.م":usd(re.price),"tot"),
-      row("🇸🇦 سعر السعودية (توصيل الرياض)",fmt(rs.sar)+" ر.س","tot")),
-      h("div",{style:"margin-top:6px;color:var(--muted)"},"العميل بيختار البلد من زرار «السعر لـ: مصر / السعودية» وبيشوف السعر بتاعها."));
-    return;
-  }
-  if(mode==="eg"){
-    const E=P.eg,r=calcEgypt(krw,P);
-    box.replaceChildren(h("table",null,
-      row("سعر العربية ("+fmt(krw)+" ÷ "+fmt(P.krwPerUsd)+")",usd(r.car)),
-      row("الشحن",usd(E.shipping)),row("التخليص",usd(E.clearance)),row("عمولة الشركة",usd(E.commission)),
-      row("الإجمالي بالدولار",usd(r.usd),"tot"),
-      r.currency==="EGP"?row("سعر العرض بالجنيه (× "+E.egpPerUsd+")",fmt(r.price)+" ج.م","tot"):null));
-    return;
-  }
-  const r=calcSaudi(krw,P);
-  box.replaceChildren(h("table",null,
-    row("سعر العربية ("+fmt(krw)+" ÷ "+fmt(P.krwPerUsd)+")",usd(r.car)),
-    row("شحن كوريا ← العقبة",usd(P.shipKorea)),
-    row("الجمارك "+P.customsPct+"% من سعر العربية",usd(r.customs)),
-    row("الضريبة "+P.vatPct+"% من سعر العربية",usd(r.vat)),
-    row("شحن العقبة ← السعودية",usd(P.shipSaudi)),
-    row("التخليص",usd(P.clearance)),
-    P.marginUsd?row("هامش الربح",usd(P.marginUsd)):null,
-    row("الإجمالي بالدولار",usd(r.usd),"tot"),
-    row("سعر العرض بالريال (× "+P.sarPerUsd+")",fmt(r.sar)+" ر.س","tot")));
-}
+function renderCalc(){}
 $("e-krw").addEventListener("input",renderCalc);$("e-mode").addEventListener("change",renderCalc);
-function syncModeLock(){
-  const v=$("e-brand").value,o=$("e-brand-other")?$("e-brand-other").value:"";
-  const lock=saOnly({brand:v&&v!==OTHER?v:o});const sel=$("e-mode");
-  for(const op of sel.options)op.disabled=lock&&(op.value==="eg"||op.value==="both");
-  if(lock&&(sel.value==="eg"||sel.value==="both")){sel.value="sa";renderCalc()}
-}
+function syncModeLock(){}
 $("e-brand").addEventListener("change",syncModeLock);if($("e-brand-other"))$("e-brand-other").addEventListener("input",syncModeLock);
 
-function buildDoc(){
-  const json=JSON.stringify(state).replace(/</g,"\\u003c");
-  return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+RESET+'</style></head><body>'
-    +HEAD_TOP+$("page-style").outerHTML+"\n"+document.getElementById("shell").outerHTML+"\n"
-    +'<script type="application/json" id="inventory">'+json+'<\/script>\n<div id="app"></div>\n'
-    +document.getElementById("main").outerHTML+'<nav aria-label="تصفح حسب الماركة والبلد" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 0;font-size:.85rem;opacity:.8"><b>تصفح:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none"><li><a href="cars/mercedes-benz/">مرسيدس للبيع</a></li><li><a href="cars/kia/">كيا للبيع</a></li><li><a href="cars/lamborghini/">Lamborghini للبيع</a></li><li><a href="cars/genesis/">جينيسيس للبيع</a></li><li><a href="cars/bmw/">بي إم دبليو للبيع</a></li><li><a href="cars/hyundai/">هيونداي للبيع</a></li><li><a href="cars/lexus/">لكزس للبيع</a></li><li><a href="saudi/import-cost/">تكلفة استيراد سيارة من كوريا للسعودية</a></li><li><a href="saudi/">سيارات للبيع في السعودية</a></li><li><a href="egypt/">سيارات للبيع في مصر</a></li></ul></nav><nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none"><li><a href="car/sorento-2026-white/">كيا سورينتو Kia Sorento X-Line 2026 للبيع في مصر — أبيض</a></li><li><a href="car/sorento-2026-green/">كيا سورينتو Kia Sorento x line 2026 للبيع في مصر — أخضر زيتي</a></li><li><a href="car/sorento-2026-gray/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — عسلي (بركاني)</a></li><li><a href="car/sorento-white-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/sorento-darkgray-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — رمادي غامق</a></li><li><a href="car/cmwzigs07/">كيا سبورتاج Kia Sportage X line 2025 للبيع في مصر — أبيض</a></li><li><a href="car/cmwzir54k/">كيا كرنفال Kia Carnival Gravity 2025 للبيع في مصر — أسمنتي</a></li><li><a href="car/sportage-white-kr/">كيا سبورتاج Kia Sportage prestige 2026 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmx0eocx0/">هيونداي توسان Hyundai Tucson Premium 2025 للبيع في مصر — أبيض</a></li><li><a href="car/sorento-black-kr/">كيا سورينتو Kia Sorento X-Line 2027 للبيع في مصر والسعودية — أسود</a></li><li><a href="car/cmx12zoly/">كيا سبورتاج Kia Sportage x line 2027 للبيع في مصر والسعودية — رمادي مط</a></li><li><a href="car/cmx13bt3n/">كيا سبورتاج Kia Sportage x line 2027 للبيع في مصر والسعودية — أسمنتي</a></li><li><a href="car/cmx2ggeon/">كيا سورينتو Kia Sorento x line 2027 للبيع في مصر والسعودية — أخضر زيتي</a></li><li><a href="car/sportage-2025-white-kr/">كيا سبورتاج Kia Sportage signature 2025 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmx55xeon/">كيا Kia SORENTO GRAVITY 2024 للبيع في مصر — أبيض</a></li><li><a href="car/cmx5fn4qn/">هيونداي Hyundai TUCSON INSPIRATION 2027 للبيع في مصر — أبيض</a></li><li><a href="car/cmx7ma27i/">كيا Kia SPORTAGE X LINE 2027 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmx9noeuz/">هيونداي Hyundai TUCSON INSPIRATION 2027 للبيع في مصر — رمادي</a></li><li><a href="car/cmxdzgfli/">كيا سبورتاج Kia Sportage Gasoline 1.6 Turbo 2WD 2026 للبيع في مصر والسعودية — فضي</a></li><li><a href="car/cmxdzggd7/">مرسيدس جي إل سي Mercedes-Benz GLC-Class GLC 300 4MATIC Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxdzgh4w/">كيا سورينتو Kia Sorento HEV 1.6 2WD 2024 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmxdzgioa/">كيا سبورتاج Kia Sportage Gasoline 1.6 Turbo 2WD 2025 للبيع في مصر والسعودية — فضي</a></li><li><a href="car/cmxdzgjfz/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxdzghwl/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxe0l7r1jtr/">هيونداي أفانتي Hyundai Avante 1.6 HEV 2027 للبيع في مصر والسعودية — رمادي غامق</a></li><li><a href="car/cmxe0rspoyty/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2024 للبيع في السعودية — أحمر</a></li><li><a href="car/cmxe0vcx85vx/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2022 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxe16s8jxsy/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxerl1rwjw4/">كيا سبورتاج Kia Sportage HEV 1.6 2WD 2026 للبيع في مصر والسعودية — Sky blue</a></li><li><a href="car/cmxfc9guz1mt/">كيا كرنفال Kia Carnival HEV 9seater Gravity 2025 للبيع في مصر والسعودية — رمادي غامق</a></li><li><a href="car/cmxfcc0tqtuq/">كيا كرنفال Kia Carnival HEV 9seater Gravity 2025 للبيع في مصر والسعودية — فضي</a></li><li><a href="car/cmxfcjq530n3/">كيا كرنفال Kia Carnival Hev 9 Seater X Line 2026 للبيع في مصر والسعودية — أسود</a></li><li><a href="car/cmxfcn9rqxju/">كيا كرنفال Kia Carnival HEV 7-Seater X Line 2026 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmxfcwakmqls/">كيا كرنفال Kia Carnival HEV 9seater Gravity 2025 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmxfczatgffi/">كيا كرنفال Kia Carnival HEV 9 Seater Hi-Limousine (Special vehicle) 2025 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmxfdf56s54z/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxfdhxkd8ks/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxfdl5bjgfr/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxfdp42z0za/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxfdvdcn7an/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxfdxqgak3y/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxfe2ir2il0/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxfe6m4yu5m/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxgpi0cfyx9/">مرسيدس إي كلاس Mercedes-Benz E-Class E200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgpjjvz5s9/">بي إم دبليو الفئة الخامسة BMW 5-Series 520i Special Edition 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgpv33qxrg/">بي إم دبليو X4 BMW X4 xDrive20i xLine 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxgqvvsll7a/">بي إم دبليو X5 BMW X5 M60i 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgqwezaed2/">جينيسيس GV80 Genesis GV80 2.5T Gasoline 2WD 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr15l50uu/">جينيسيس GV80 Genesis GV80 3.5T Gasoline AWD 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr4nsh31k/">مرسيدس جي إل سي Mercedes-Benz GLC-Class GLC300e 4MATIC 2021 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr4z8xu54/">جينيسيس Genesis G90 Gasoline 3.5 Turbo AWD 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr5bhtmfi/">جينيسيس GV80 Genesis GV80 2.5T Gasoline AWD 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr5mefjnp/">مرسيدس إي كلاس Mercedes-Benz E-Class E250 AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr65fwytx/">مرسيدس Mercedes-Benz GLA-Class GLA250 4MATIC 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr6kuh2er/">بي إم دبليو الفئة الخامسة BMW 5-Series 520i M Sport 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr73qezay/">بي إم دبليو X6 BMW X6 xDrive40i M Sport 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr7g25h1b/">مرسيدس Mercedes-Benz A-Class AMG A45 4MAITC+ Hatchback 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr7w0qymd/">مرسيدس Mercedes-Benz GLB-Class AMG GLB35 4MATIC 2023 للبيع في السعودية — أزرق</a></li><li><a href="car/cmxgr8bxaxl1/">بي إم دبليو BMW 4-Series 420i M Sports GranCoupe 2024 للبيع في السعودية — Bright silver</a></li><li><a href="car/cmxgr8pnes5g/">جينيسيس G80 Genesis G80 Gasoline 2.5 Turbo 2WD 2022 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxgr91tjp5y/">مرسيدس Mercedes-Benz CLE-Class CLE200 Cabriolet 2025 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxhnjc1lz2t/">لكزس Lexus ES Luxury Plus 2022 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxhnnbrnq26/">جينيسيس G80 Genesis G80 Gasoline 3.5 Turbo AWD 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxho2iohjvs/">هيونداي توسان Hyundai Tucson Gasoline 1.6 Turbo 2WD 2025 للبيع في مصر والسعودية — أبيض</a></li><li><a href="car/cmxi9phc2ztl/">Lamborghini Urus 4.0 V8 SE 2025 للبيع في السعودية — برتقالي</a></li><li><a href="car/cmxi9zkk5eip/">Lamborghini Urus 4.0 V8 S 2024 للبيع في السعودية — أحمر</a></li><li><a href="car/cmxia1stpelw/">Lamborghini Urus 4.0 V8 SE 2025 للبيع في السعودية — برتقالي</a></li><li><a href="car/cmxia28avm86/">Lamborghini Urus 4.0 V8 S 2024 للبيع في السعودية — بنفسجي</a></li><li><a href="car/cmxia2wmu6wf/">Lamborghini Urus 4.0 V8 S 2024 للبيع في السعودية — أزرق</a></li><li><a href="car/cmxia3eh962x/">Lamborghini Urus 4.0 V8 SE 2025 للبيع في السعودية — أخضر</a></li><li><a href="car/cmxiaegfifch/">Lamborghini Urus 4.0 V8 SE 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxiaevkxada/">Lamborghini Urus 4.0 V8 S 2023 للبيع في السعودية — أصفر</a></li><li><a href="car/cmxiahlmdyl6/">Lamborghini Urus 4.0 V8 2022 للبيع في السعودية — ذهبي</a></li><li><a href="car/cmxiai7iaq3m/">Lamborghini Urus 4.0 V8 Performante 2024 للبيع في السعودية — أصفر</a></li><li><a href="car/cmxiain8cvgs/">Lamborghini Urus 4.0 V8 Performante 2024 للبيع في السعودية — أخضر</a></li><li><a href="car/cmxib8pwh7yf/">Lamborghini Urus 4.0 V8 SE 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxib98h7fdl/">Lamborghini Urus 4.0 V8 Performante 2023 للبيع في السعودية — فضي</a></li><li><a href="car/cmxib9o4eqvi/">Lamborghini Urus 4.0 V8 2022 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxibaci048j/">Lamborghini Urus 4.0 V8 2021 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjk1470ktm/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk197otkt/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk1dwti0w/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjk1n8qc11/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk1uz96iq/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk25q6xjf/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk2btz9nc/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk2hfgm37/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk2t71ju7/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk2y8f8cd/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk32s78op/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk3ed35af/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk3k49dwb/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk3syj9oq/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjk7rl12ri/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk7wygh6c/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk82kfc59/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk87ppegr/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk8di7end/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk8lalslf/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk926cr0p/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk970e6y0/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 AMG Line 2022 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjk9blsej0/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 AMG Line 2022 للبيع في السعودية — أزرق</a></li><li><a href="car/cmxjk9h7rhq7/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjk9tgtc14/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjk9yu3kep/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjka3m2usb/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjka8mtsmt/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkadztm7y/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 4MATIC Avantgarde 2022 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkakn7suz/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkap3snk3/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkavpfcbj/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkb1vbjgd/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 AMG Line 2022 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjkb6lzmbd/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkbc29isw/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkbgnkf7c/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkbomjcmh/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkbtok4k6/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkc2wgyyd/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkc7lvg4c/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkccfizl1/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2023 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkci7fnfb/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkcoyxdqt/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 4MATIC Avantgarde 2022 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkcty9sx4/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2024 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkcz3379b/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkd6fo6t4/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 AMG Line 2022 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjkdbyugrl/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkdmwea2q/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkdtiys7n/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkdyyhu92/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjke8wwepc/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkehg43f6/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkem9la3i/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkerciy2x/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkew2dseq/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkf2rz0sj/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkfeupdx9/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkfk09e0e/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkfxhjnw5/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 AMG Line 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkg37gy5x/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2024 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkg8278d8/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2023 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkgcot9js/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC Avantgarde 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjkgo8556m/">مرسيدس سي كلاس Mercedes-Benz C-Class C200 Avantgarde 2023 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjkgwfuoi0/">مرسيدس سي كلاس Mercedes-Benz C-Class C300 4MATIC AMG Line 2023 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmty8tazp/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmu4eqzfl/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmu9azejy/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjmuf5ibj1/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmum9lbfp/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmur5sjkf/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmuw2crz8/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmv5jo61s/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmv9w0dep/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmvehcldw/">كيا K8 Kia K8 2.5 Gasoline 2WD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmvn34ku9/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmvvvq1x5/">كيا K8 Kia K8 3.5 Gasoline 2WD 2026 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmwnqjfgj/">كيا K8 Kia K8 3.5 Gasoline 4WD 2025 للبيع في السعودية — بني</a></li><li><a href="car/cmxjmwuc8wll/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmx0zio6a/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmx5ri6td/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — رمادي غامق</a></li><li><a href="car/cmxjmxbgau84/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أبيض</a></li><li><a href="car/cmxjmxmh0ng9/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — فضي</a></li><li><a href="car/cmxjmyafiw8n/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أسود</a></li><li><a href="car/cmxjmyexl9tp/">كيا K8 Kia K8 2.5 Gasoline 2WD 2025 للبيع في السعودية — أسود</a></li></ul></nav></body></html>';
-}
-function carAssetIds(c){return photoIds(c.photos).concat(photoIds(c.report))}
-function photoIds(list){const out=[];for(const p of list||[]){if(p&&p.id)out.push(p.id);if(p&&p.t)out.push(p.t)}return out}
-async function dropAssets(ids){if(!assetsApi||!ids.length)return;for(const id of ids){try{await assetsApi.delete(id)}catch(e){}}}
+function buildDoc(){}
+function carAssetIds(c){}
+function photoIds(list){}
+async function dropAssets(ids){}
 /* Every publish reloads this page. While an Encar import/check is running, edits are kept here and
    published together the moment it finishes, so editing never cuts the import and the import never drops an edit. */
 let encJobs=0,pendingPublish=false;
-function pendingUi(){
-  let el=document.getElementById("pendPill");
-  const show=pendingPublish||encJobs>0;
-  if(!show){if(el)el.remove();return}
-  if(!el){el=h("div",{id:"pendPill",role:"status",style:"position:fixed;z-index:60;top:calc(10px + env(safe-area-inset-top,0px));inset-inline-start:50%;transform:translateX(50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:.45rem 1rem;font-size:.88rem;box-shadow:0 8px 24px -8px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px)"});document.body.append(el)}
-  const txt=encJobs>0?(pendingPublish?"⏳ سحب Encar شغال — تعديلاتك محفوظة وهتتنشر أول ما يخلص":"⏳ سحب Encar شغال — تقدر تعدّل عادي"):"في تعديلات لسه ما اتنشرتش";
-  const kids=[h("span",null,txt)];
-  if(encJobs===0&&pendingPublish){const b=h("button",{class:"btn btn-accent btn-sm",type:"button"},"انشر دلوقتي");b.addEventListener("click",()=>publishNow());kids.push(b)}
-  el.replaceChildren(...kids);
-}
+function pendingUi(){}
 addEventListener("beforeunload",e=>{if(pendingPublish||encJobs>0){e.preventDefault();e.returnValue=""}});
 async function save(){
   if(!artifactApi)return false;
   if(encJobs>0){pendingPublish=true;pendingUi();toast("اتحفظ ✓ — هيتنشر لوحده أول ما سحب Encar يخلص",3500);return true}
   return publishNow();
 }
-async function afterEncJob(){encJobs=Math.max(0,encJobs-1);pendingUi();if(encJobs===0&&pendingPublish)return publishNow();return true}
+async function afterEncJob(){}
 /* the manager stays open: after a save the page reloads, so remember to reopen it (and where it was scrolled) */
 let fromMgr=false,mgrY=0;
-function rememberMgr(){try{if($("manager").open||fromMgr){const q=document.querySelector("#mBody input[type=search],#mBody input[placeholder*=\"ابحث\"]");sessionStorage.setItem("afMgr",JSON.stringify({t:Date.now(),y:$("manager").open?$("manager").scrollTop:mgrY,q:q?q.value:""}))}}catch(e){}}
-function reopenMgr(y,q){openManager();const box=document.querySelector("#mBody input[type=search],#mBody input[placeholder*=\"ابحث\"]");if(box&&q){box.value=q;box.dispatchEvent(new Event("input",{bubbles:true}))}requestAnimationFrame(()=>{$("manager").scrollTop=y||0})}
-async function publishNow(){
-  if(!artifactApi||busy)return false;
-  if(encJobs>0){pendingPublish=true;pendingUi();return true}
-  busy=true;const wasP=pendingPublish;
-  try{pendingPublish=false;pendingUi();rememberMgr();await artifactApi.publish(buildDoc());toast("تم الحفظ — الصفحة بتتحدث للعملاء");return true}
-  catch(err){
-    const code=err&&err.code;
-    if(code==="conflict")toast("في تعديل تاني اتحفظ من جهاز آخر. الصفحة هتتحدث، عيد التعديل بعدها.",4000);
-    else if(code==="not_writer"||code==="not_granted"){toast("الصفحة دي للعرض فقط على الحساب ده.",4000);$("adminBar").hidden=true}
-    else if(code==="rate_limited")toast("حفظ كتير ورا بعض. استنى دقيقة وجرب تاني.",4000);
-    else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);
-    if(code!=="conflict"&&code!=="not_writer"&&code!=="not_granted"&&wasP)pendingPublish=true;
-    return false;
-  }finally{busy=false;pendingUi()}
-}
+function rememberMgr(){}
+function reopenMgr(y,q){}
+async function publishNow(){}
 
-function renderPhotos(){
-  $("e-photos").replaceChildren(...draftPhotos.map((p,i)=>{
-    const rm=h("button",{type:"button","aria-label":"حذف الصورة"},"حذف");
-    rm.addEventListener("click",()=>{draftPhotos.splice(i,1);renderPhotos()});
-    const first=i>0?h("button",{type:"button",style:"top:auto;bottom:3px;inset-inline-end:auto;inset-inline-start:3px"},"غلاف"):h("span",{class:"first"},"الغلاف");
-    if(i>0)first.addEventListener("click",()=>{draftPhotos.unshift(draftPhotos.splice(i,1)[0]);renderPhotos()});
-    const bl=h("button",{type:"button",title:"تشويش اللوحة",style:"top:auto;bottom:3px"},"تشويش");
-    bl.addEventListener("click",()=>openBlur(i));
-    return h("div",{class:"photo"},h("img",{src:thumbUrl(p),alt:""}),rm,first,bl);
-  }));
-}
+function renderPhotos(){}
 /* plate blur: drag boxes over the photo, pixelate them, upload the result in place of the original */
 const BLUR={i:-1,bmp:null,rects:[],drag:null};
-function drawBlur(){
-  const cv=$("bCanvas"),ctx=cv.getContext("2d");if(!BLUR.bmp)return;
-  ctx.drawImage(BLUR.bmp,0,0,cv.width,cv.height);
-  const all=BLUR.drag?BLUR.rects.concat([BLUR.drag]):BLUR.rects;
-  for(const r of all){const x=Math.min(r.x0,r.x1),y=Math.min(r.y0,r.y1),w=Math.abs(r.x1-r.x0),hh=Math.abs(r.y1-r.y0);if(w<4||hh<4)continue;pixelate(ctx,x,y,w,hh)}
-  ctx.lineWidth=Math.max(2,cv.width/400);ctx.strokeStyle="#F0C56A";
-  for(const r of all)ctx.strokeRect(Math.min(r.x0,r.x1),Math.min(r.y0,r.y1),Math.abs(r.x1-r.x0),Math.abs(r.y1-r.y0));
-}
-function pixelate(ctx,x,y,w,hh){
-  x=Math.max(0,Math.round(x));y=Math.max(0,Math.round(y));w=Math.round(w);hh=Math.round(hh);
-  const n=Math.max(4,Math.round(Math.max(w,hh)/14));
-  const t=document.createElement("canvas");t.width=Math.max(1,Math.round(w/n));t.height=Math.max(1,Math.round(hh/n));
-  const tc=t.getContext("2d");tc.imageSmoothingEnabled=true;tc.drawImage(ctx.canvas,x,y,w,hh,0,0,t.width,t.height);
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(t,0,0,t.width,t.height,x,y,w,hh);ctx.restore();
-}
-async function openBlur(i,opt){
-  const p=draftPhotos[i];if(!p)return;
-  BLUR.saved=false;$("bSkip").hidden=!(opt&&smartRun);
-  if(!assetsApi){$("e-upmsg").textContent="تعديل الصور متاح للمحررين فقط.";return}
-  BLUR.i=i;BLUR.rects=[];BLUR.drag=null;BLUR.bmp=null;$("bMsg").textContent="جاري تحميل الصورة…";
-  $("blurDlg").showModal();
-  try{const blob=await (await fetch(photoUrl(p))).blob();BLUR.bmp=await createImageBitmap(blob);
-    const cv=$("bCanvas");cv.width=BLUR.bmp.width;cv.height=BLUR.bmp.height;$("bMsg").textContent="";
-    /* draw the plates it can find, ready to save (undo removes a wrong box) */
-    const pre=(opt&&opt.rects)||plateRects(BLUR.bmp);BLUR.rects=pre.slice();
-    $("bMsg").textContent=(opt&&opt.step?"صورة "+opt.step+": ":"")+(pre.length?"لقيت "+pre.length+" نمرة ومتعلّمة — راجعها ودوس «حفظ الصورة». «تراجع» يشيل مربع غلط، واسحب لو فيه نمرة تانية.":"مالقيتش نمرة لوحدي — اسحب على النمرة.");
-    drawBlur()}
-  catch(e){$("bMsg").textContent="الصورة ما اتحملتش. جرب تاني."}
-}
+function drawBlur(){}
+function pixelate(ctx,x,y,w,hh){}
+async function openBlur(i,opt){}
 {const cv=$("bCanvas");
   const pt=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
   cv.addEventListener("pointerdown",e=>{if(!BLUR.bmp)return;cv.setPointerCapture(e.pointerId);const q=pt(e);BLUR.drag={x0:q.x,y0:q.y,x1:q.x,y1:q.y};drawBlur()});
@@ -2037,123 +1930,17 @@ async function openBlur(i,opt){
     btn.disabled=false;
   });
 }
-async function shrink(file,max,q){
-  max=max||1600;q=q||.82;
-  try{
-    const bmp=await createImageBitmap(file);const s=Math.min(1,max/Math.max(bmp.width,bmp.height));
-    const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);
-    cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
-    return await new Promise(r=>cv.toBlob(b=>r(b||file),"image/jpeg",q));
-  }catch(e){return file}
-}
+async function shrink(file,max,q){}
 /* Free, in-browser number-plate finder: plates are compact bright rectangles packed with
    vertical character edges. Returns boxes as fractions of the image: [{x,y,w,h,score}] */
-function findPlates(src){
-  const W0=src.width,H0=src.height,W=Math.min(720,W0),s=W/W0,H=Math.round(H0*s);
-  const cv=document.createElement("canvas");cv.width=W;cv.height=H;
-  const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.drawImage(src,0,0,W,H);
-  const px=ctx.getImageData(0,0,W,H).data,N=W*H;
-  const g=new Float32Array(N),sat=new Float32Array(N);
-  for(let i=0,j=0;i<N;i++,j+=4){const r=px[j],gg=px[j+1],b=px[j+2];g[i]=.299*r+.587*gg+.114*b;const mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);sat[i]=mx?(mx-mn)/mx:0}
-  /* vertical edges (characters) */
-  const e=new Float32Array(N);let sum=0;
-  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;
-    const v=Math.abs((g[i-W+1]+2*g[i+1]+g[i+W+1])-(g[i-W-1]+2*g[i-1]+g[i+W-1]));e[i]=v;sum+=v}
-  const mean=sum/N;let vs=0;for(let i=0;i<N;i++){const d=e[i]-mean;vs+=d*d}
-  const thr=Math.max(45,mean+1.3*Math.sqrt(vs/N));
-  const B=new Uint8Array(N);for(let i=0;i<N;i++)B[i]=e[i]>thr?1:0;
-  /* join the characters of one plate: horizontal closing, then a little vertical dilation */
-  const k=Math.max(4,Math.round(W/70));
-  const D=new Uint8Array(N);
-  for(let y=0;y<H;y++){let last=-1e9;const row=y*W;
-    for(let x=0;x<W;x++){if(B[row+x]){if(x-last<=k)for(let t=last+1;t<x;t++)D[row+t]=1;D[row+x]=1;last=x}}}
-  const M=new Uint8Array(N);
-  for(let y=1;y<H-1;y++)for(let x=0;x<W;x++){const i=y*W+x;M[i]=D[i]|D[i-W]|D[i+W]}
-  /* connected blobs */
-  const lab=new Int32Array(N).fill(-1),boxes=[];const st=new Int32Array(N);
-  for(let i=0;i<N;i++){if(!M[i]||lab[i]>=0)continue;
-    let sp=0,x0=W,y0=H,x1=0,y1=0,cnt=0;st[sp++]=i;lab[i]=boxes.length;
-    while(sp){const q=st[--sp],x=q%W,y=(q/W)|0;cnt++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      if(x>0&&M[q-1]&&lab[q-1]<0){lab[q-1]=lab[i];st[sp++]=q-1}
-      if(x<W-1&&M[q+1]&&lab[q+1]<0){lab[q+1]=lab[i];st[sp++]=q+1}
-      if(y>0&&M[q-W]&&lab[q-W]<0){lab[q-W]=lab[i];st[sp++]=q-W}
-      if(y<H-1&&M[q+W]&&lab[q+W]<0){lab[q+W]=lab[i];st[sp++]=q+W}}
-    boxes.push({x0,y0,x1,y1,cnt})}
-  /* second source: bright colourless patches (white plate on a dark/coloured body) */
-  const L=new Int32Array(N).fill(-1);
-  const brightPx=i=>g[i]>150&&sat[i]<.3;
-  for(let i=0;i<N;i++){if(L[i]>=0||!brightPx(i))continue;
-    let sp=0,x0=W,y0=H,x1=0,y1=0,cnt=0;st[sp++]=i;L[i]=1;
-    while(sp){const q=st[--sp],x=q%W,y=(q/W)|0;cnt++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      if(x>0&&L[q-1]<0&&brightPx(q-1)){L[q-1]=1;st[sp++]=q-1}
-      if(x<W-1&&L[q+1]<0&&brightPx(q+1)){L[q+1]=1;st[sp++]=q+1}
-      if(y>0&&L[q-W]<0&&brightPx(q-W)){L[q-W]=1;st[sp++]=q-W}
-      if(y<H-1&&L[q+W]<0&&brightPx(q+W)){L[q+W]=1;st[sp++]=q+W}}
-    const w=x1-x0+1,h=y1-y0+1;if(cnt>=w*h*.4&&w>=W*.04)boxes.push({x0,y0,x1,y1,cnt,src:2})}
-  const out=[];
-  for(const b of boxes){
-    const w=b.x1-b.x0+1,h=b.y1-b.y0+1,ar=w/h;
-    if(w<W*.04||w>W*.42||h<7||h>H*.2||ar<1.6||ar>7.5)continue;
-    if(b.x0/W>.4&&b.y0/H>.8)continue; /* the encar.com watermark corner */
-    const cy=(b.y0+b.y1)/2/H;if(cy<.25||cy>.97)continue;
-    /* inside the box: edge density, bright background, dark characters, low colour */
-    let ed=0,br=0,dk=0,ss=0,n=0,gs=0,gs2=0;
-    for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){const i=y*W+x;n++;if(B[i])ed++;const v=g[i];gs+=v;gs2+=v*v;if(v>140)br++;if(v<95)dk++;ss+=sat[i]}
-    const dens=ed/n,bright=br/n,dark=dk/n,sm=ss/n,std=Math.sqrt(Math.max(0,gs2/n-(gs/n)**2));
-    if(dens<.08||dens>.75)continue;
-    if(std<35)continue;
-    if(bright<.25||dark<.05)continue;
-    if(sm>.45)continue;
-    /* edges should spread across the width (many characters), not sit in one lump */
-    let cols=0;for(let x=b.x0;x<=b.x1;x++){let c=0;for(let y=b.y0;y<=b.y1;y++)if(B[y*W+x])c++;if(c>=2)cols++}
-    const spread=cols/w;if(spread<.35)continue;
-    /* characters: several separate dark marks on the light plate, roughly the same height, side by side */
-    const t=(gs/n)*.9,bw=w,bh=h,cl=new Int32Array(bw*bh).fill(-1);let chars=0;const cst=[];
-    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const li=yy*bw+xx;if(cl[li]>=0||g[(b.y0+yy)*W+b.x0+xx]>=t)continue;
-      let a0=bw,a1=0,c0=bh,c1=0,m=0;cst.length=0;cst.push(li);cl[li]=1;
-      while(cst.length){const q=cst.pop(),qx=q%bw,qy=(q/bw)|0;m++;if(qx<a0)a0=qx;if(qx>a1)a1=qx;if(qy<c0)c0=qy;if(qy>c1)c1=qy;
-        for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=qx+dx,ny=qy+dy;if(nx<0||ny<0||nx>=bw||ny>=bh)continue;const ni=ny*bw+nx;if(cl[ni]<0&&g[(b.y0+ny)*W+b.x0+nx]<t){cl[ni]=1;cst.push(ni)}}}
-      const cw=a1-a0+1,ch=c1-c0+1;
-      if(ch>=bh*.25&&cw<=bw*.35&&m>=3&&!(c0===0&&c1===bh-1&&cw>bw*.15))chars++}
-    if(chars<2)continue;
-    const arS=Math.max(0,1-Math.min(Math.abs(ar-4.7)/3.2,Math.abs(ar-2.2)/1.2));
-    const score=dens*std/60*spread*(.4+.6*arS)*(1-sm)*(.5+.5*Math.min(1,bright/.5));
-    out.push({x:b.x0/W,y:b.y0/H,w:w/W,h:h/H,score})}
-  out.sort((a,b)=>b.score-a.score);
-  const keep=[];for(const o of out){if(o.score<.12)break;if(keep.some(k=>!(o.x>k.x+k.w||o.x+o.w<k.x||o.y>k.y+k.h||o.y+o.h<k.y)))continue;keep.push(o);if(keep.length>=2)break}
-  return keep;
-}
+function findPlates(src){}
 
 /* plate boxes from the detector, in the photo's own pixels, with a margin so a slightly-off box still covers the plate */
-function plateRects(bmp){
-  let found=[];try{found=findPlates(bmp)}catch(e){}
-  const W=bmp.width,H=bmp.height;
-  return found.map(q=>{const px=q.w*W*.18+4,py=q.h*H*.3+4;return {x0:Math.max(0,q.x*W-px),y0:Math.max(0,q.y*H-py),x1:Math.min(W,(q.x+q.w)*W+px),y1:Math.min(H,(q.y+q.h)*H+py)}});
-}
+function plateRects(bmp){}
 /* smart blur (free, runs in the browser): goes through the photos, and wherever it finds a plate it opens
    the blur window with the box already drawn — check it, fix it if needed, and press save */
 let smartRun=null;
-async function smartBlur(){
-  const msg=$("e-upmsg"),btn=$("e-autoblur");
-  if(smartRun)return;
-  if(!assetsApi){msg.textContent="تعديل الصور متاح للمحررين فقط.";return}
-  if(!draftPhotos.length){msg.textContent="ارفع صور العربية الأول.";return}
-  smartRun={stop:false};btn.disabled=true;let shown=0,saved=0,none=0;
-  try{
-    const list=draftPhotos.slice();
-    for(let n=0;n<list.length&&!smartRun.stop;n++){
-      const i=draftPhotos.indexOf(list[n]);if(i<0)continue;
-      msg.textContent="بيدوّر على النمر: صورة "+(n+1)+" من "+list.length+"…";
-      let rects=[];try{const bmp=await createImageBitmap(await (await fetch(photoUrl(list[n]))).blob());rects=plateRects(bmp)}catch(e){}
-      if(!rects.length){none++;continue}
-      shown++;
-      const r=await new Promise(res=>{smartRun.done=res;openBlur(i,{rects,step:(n+1)+" من "+list.length})});
-      if(r==="saved")saved++;else if(r==="stop")smartRun.stop=true;
-    }
-    msg.textContent=shown?("✓ خلص: شوّشت "+saved+" صورة."+(none?" "+none+" صورة مالقيتش فيها نمرة — لو فيه نمرة فاتت استخدم «تشويش» عليها.":"")+" بعدين «حفظ ونشر»."):
-      "مالقيتش نمر واضحة في الصور. لو فيه نمرة، استخدم زرار «تشويش» على الصورة دي.";
-  }finally{smartRun=null;btn.disabled=false;$("bSkip").hidden=true}
-}
+async function smartBlur(){}
 $("e-autoblur").addEventListener("click",smartBlur);
 $("e-file").addEventListener("change",async e=>{
   const files=[...e.target.files];e.target.value="";
@@ -2165,13 +1952,7 @@ $("e-file").addEventListener("change",async e=>{
   }
   if(/جاري/.test($("e-upmsg").textContent))$("e-upmsg").textContent="";
 });
-function renderReport(){
-  $("e-report").replaceChildren(...draftReport.map((p,i)=>{
-    const rm=h("button",{type:"button","aria-label":"حذف الصورة"},"حذف");
-    rm.addEventListener("click",()=>{draftReport.splice(i,1);renderReport()});
-    return h("div",{class:"photo"},h("img",{src:thumbUrl(p),alt:""}),rm);
-  }));
-}
+function renderReport(){}
 $("e-rfile").addEventListener("change",async e=>{
   const files=[...e.target.files];e.target.value="";
   if(!assetsApi){$("e-rmsg").textContent="رفع الصور متاح للمحررين فقط.";return}
@@ -2186,38 +1967,11 @@ $("e-rfile").addEventListener("change",async e=>{
 const COLORS=["أبيض","أبيض لؤلؤي","أسود","رمادي","رمادي غامق","فضي","أسمنتي","عسلي","بيج","بني","أزرق","كحلي","أحمر","أخضر","أخضر زيتي"];
 const INTERIORS=["أسود","بني (كاميل)","بيج","رمادي","رمادي فاتح","أوف وايت","أحمر","كحلي"];
 const COLOR_ALIASES={"جملي":"بني (كاميل)","كاميل":"بني (كاميل)","بني كاميل":"بني (كاميل)","سيمنتي":"أسمنتي","اسمنتى":"أسمنتي","لؤلؤي":"أبيض لؤلؤي","ابيض لولي":"أبيض لؤلؤي"};
-function canonColor(v,list){
-  v=String(v==null?"":v).replace(/[\u064B-\u0652\u0640]/g,"").replace(/\s+/g," ").trim();
-  if(!v)return "";
-  const k=norm(v);
-  for(const c of list.concat(COLORS,INTERIORS))if(norm(c)===k)return c;
-  for(const [a,c] of Object.entries(COLOR_ALIASES))if(norm(a)===k)return c;
-  return v;
-}
-function cleanModel(data){
-  let m=String(data.model||"").replace(/\s+/g," ").trim();
-  const b=String(data.brand||"").trim();
-  if(b){const re=new RegExp("^"+b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s+","i");m=m.replace(re,"")}
-  const y=m.match(/\b(19[89]\d|20[0-4]\d)\b/);
-  if(y){if(data.year==null||data.year==="")data.year=Number(y[1]);m=m.replace(y[0],"").replace(/\s+/g," ").trim()}
-  if(/^[a-z]/.test(m))m=m.charAt(0).toUpperCase()+m.slice(1);
-  data.model=m||data.model;
-}
+function canonColor(v,list){}
+function cleanModel(data){}
 $("dl-color").replaceChildren(...COLORS.map(c=>h("option",{value:c})));
 $("dl-interior").replaceChildren(...INTERIORS.map(c=>h("option",{value:c})));
-function openEditor(c,copy){
-  editing=copy?null:(c||null);
-  $("eTitle").textContent=copy?"سيارة جديدة (نسخة من "+title(c)+")":c?"تعديل: "+title(c):"إضافة سيارة";
-  $("e-msg").textContent="";$("e-upmsg").textContent="";
-  for(const f of FIELDS){const el=$("e-"+f);const v=c?c[f]:({body:"suv",fuel:"petrol",drive:"fwd",branch:"eg-10r",status:"available",currency:"EGP"})[f];el.value=v==null?"":v}
-  {const v=c?c.brand:"";const known=!v||BRAND_SET.has(v);$("e-brand").value=known?(v||""):OTHER;$("e-brand-other").value=known?"":v;$("e-brand-other-wrap").hidden=known}
-  $("e-mode").value=c?modeOf(c):"";syncModeLock();renderCalc();
-  draftPhotos=(c&&!copy)?[...(c.photos||[])]:[];renderPhotos();
-  draftReport=(c&&!copy)?[...(c.report||[])]:[];renderReport();$("e-rmsg").textContent="";
-  if(copy)$("e-upmsg").textContent="النسخة من غير صور: ارفع صور العربية الجديدة، وغيّر اللون أو أي اختلاف.";
-  fromMgr=$("manager").open;if(fromMgr){mgrY=$("manager").scrollTop;$("manager").close()}
-  $("editor").showModal();
-}
+function openEditor(c,copy){}
 $("saveCar").addEventListener("click",async()=>{
   const data={};
   for(const f of FIELDS){let v=$("e-"+f).value.trim();if(NUMS.has(f))v=v===""?null:Number(v);data[f]=v}
@@ -2250,254 +2004,19 @@ $("saveCar").addEventListener("click",async()=>{
 });
 
 
-function reviewsSettings(){
-  const rows=state.reviews.map((r,i)=>{
-    const v=videoInfo(r.url)||{kind:"?"};
-    const del=h("button",{class:"btn btn-danger btn-sm",type:"button"},"حذف");let armed=false;
-    del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="تأكيد الحذف";setTimeout(()=>{armed=false;del.textContent="حذف"},4000);return}
-      const before=JSON.stringify(state);const gone=state.reviews.splice(i,1)[0];
-      if(await save()){await dropAssets(photoIds(gone&&gone.cover?[gone.cover]:[]))}else state=JSON.parse(before);
-      renderReviews();openManager()});
-    const up=i>0?h("button",{class:"btn btn-line btn-sm",type:"button","aria-label":"لفوق"},"↑"):null;
-    if(up)up.addEventListener("click",async()=>{const before=JSON.stringify(state);const a=state.reviews;[a[i-1],a[i]]=[a[i],a[i-1]];if(!(await save()))state=JSON.parse(before);renderReviews();openManager()});
-    return h("div",{class:"list-row"},r.cover&&r.cover.id?h("img",{src:thumbUrl(r.cover),alt:""}):null,
-      h("div",{class:"t"},h("b",null,(r.name||"بدون اسم")+(r.city?" — "+r.city:"")),h("span",null,v.kind+(r.car?" · "+r.car:""))),up,del);
-  });
-  const f={url:h("input",{type:"url",inputmode:"url",placeholder:"https://www.tiktok.com/@…/video/… أو يوتيوب"}),name:h("input",{placeholder:"أحمد م."}),city:h("input",{placeholder:"القاهرة"}),car:h("input",{placeholder:"كيا سورينتو 2026"}),quote:h("input",{placeholder:"جملة قالها العميل في الفيديو (اختياري)",maxlength:"160"})};
-  let cover=null;const covMsg=h("span",{style:"font-size:.85rem;color:var(--muted)"});
-  const file=h("input",{type:"file",accept:"image/*"});
-  file.addEventListener("change",async()=>{const fl=file.files[0];file.value="";if(!fl)return;if(!assetsApi){covMsg.textContent="رفع الصور متاح للمحررين فقط.";return}
-    covMsg.textContent="جاري الرفع…";try{const big=await assetsApi.upload(await shrink(fl,1000,.8));let t=null;try{t=(await assetsApi.upload(await shrink(fl,480,.72))).id}catch(e){}cover=t?{id:big.id,t}:{id:big.id};covMsg.textContent="✓ صورة الغلاف جاهزة"}catch(e){covMsg.textContent="الصورة ما اترفعتش"}});
-  const msg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const add=h("button",{class:"btn btn-accent btn-sm",type:"button"},"إضافة الفيديو");
-  add.addEventListener("click",async()=>{
-    const r={id:"r"+Date.now().toString(36),url:f.url.value.trim(),name:f.name.value.trim(),city:f.city.value.trim(),car:f.car.value.trim(),quote:f.quote.value.trim()};
-    if(!videoInfo(r.url)){msg.textContent="حط رابط فيديو صحيح يبدأ بـ https://";return}
-    if(!r.name){msg.textContent="اكتب اسم العميل (أو أول حرف من اسمه).";return}
-    if(cover)r.cover=cover;
-    const before=JSON.stringify(state);state.reviews.push(r);add.disabled=true;
-    const ok=await save();add.disabled=false;if(!ok){state=JSON.parse(before);return}
-    renderReviews();openManager();
-  });
-  return h("div",{class:"settings rv-admin"},
-    h("h3",null,"آراء العملاء (فيديوهات)"),
-    h("p",null,"يوتيوب وتيك توك وإنستجرام بيشتغلوا جوه الموقع. فيسبوك بيفتح في صفحة جديدة. يوتيوب بيجيب صورة الغلاف لوحده؛ لتيك توك وإنستجرام ارفع صورة غلاف (سكرين شوت من الفيديو). انشر الفيديو بعد موافقة العميل."),
-    rows.length?h("div",null,rows):h("p",null,"لسه مفيش فيديوهات. القسم مش هيظهر على الموقع غير لما تضيف أول فيديو."),
-    h("div",{class:"form"},h("label",{class:"wide"},"رابط الفيديو",f.url),h("label",null,"اسم العميل",f.name),h("label",null,"المدينة",f.city),h("label",null,"العربية اللي استلمها",f.car),h("label",{class:"wide"},"جملة من كلام العميل",f.quote),
-      h("label",{class:"wide"},"صورة غلاف (اختياري)",h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},file,covMsg))),
-    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},add,msg));
-}
+function reviewsSettings(){}
 
-function newOrderCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";const r=crypto.getRandomValues(new Uint32Array(6));for(const x of r)s+=A[x%A.length];return "AF"+s}
-function ordersSettings(){
-  const today=new Date().toISOString().slice(0,10);
-  const rows=state.orders.map((o,i)=>{
-    const st=STAGES[o.country]||STAGES.eg;
-    const sel=h("select",{"aria-label":"المرحلة"});st.forEach((s,k)=>sel.append(h("option",{value:k},(k+1)+". "+s)));sel.value=o.stage||0;
-    const eta=h("input",{type:"date",value:o.eta||"","aria-label":"الوصول المتوقع"});
-    const note=h("input",{value:o.note||"",placeholder:"ملحوظة للعميل (اسم الباخرة…)",style:"flex:1 1 180px"});
-    const sv=h("button",{class:"btn btn-accent btn-sm",type:"button"},"حفظ");
-    sv.addEventListener("click",async()=>{const before=JSON.stringify(state);const ns=Number(sel.value);
-      o.dates=o.dates||{};if(ns!==(o.stage||0)){for(let k=0;k<=ns;k++)if(!o.dates[k])o.dates[k]=today;for(const k in o.dates)if(Number(k)>ns)delete o.dates[k]}
-      o.stage=ns;o.eta=eta.value||"";o.note=note.value.trim();o.updated=today;sv.disabled=true;
-      if(!(await save()))state=JSON.parse(before);sv.disabled=false;openManager()});
-    const msg=()=>"أهلاً بيك من أفندينا موتورز 👋\nتقدر تتابع مرحلة عربيتك ("+(o.car||"")+") في أي وقت من هنا:\n"+SITE_URL+"#track-"+normCode(o.code)+"\nكود الطلب: "+showCode(o.code);
-    const cp=h("button",{class:"btn btn-line btn-sm",type:"button"},"نسخ رسالة للعميل");
-    cp.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(msg());toast("اتنسخت الرسالة — ابعتها للعميل على واتساب")}catch(e){toast(msg(),9000)}});
-    const del=h("button",{class:"btn btn-danger btn-sm",type:"button"},"حذف");let armed=false;
-    del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="تأكيد الحذف";setTimeout(()=>{armed=false;del.textContent="حذف"},4000);return}
-      const before=JSON.stringify(state);state.orders.splice(i,1);if(!(await save()))state=JSON.parse(before);renderTrackSection();openManager()});
-    return h("div",{class:"or-row"},
-      h("div",{class:"or-top"},h("code",null,showCode(o.code)),h("b",null,o.car||""),h("span",{style:"color:var(--muted);font-size:.85rem"},o.country==="sa"?"🇸🇦 السعودية":"🇪🇬 مصر"),o.customer?h("span",{style:"color:var(--muted);font-size:.85rem"},"· "+o.customer):null),
-      h("div",{class:"or-ctl"},sel,h("label",{style:"display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted)"},"الوصول المتوقع",eta),note),
-      h("div",{class:"or-ctl"},sv,cp,del));
-  });
-  const f={car:h("input",{placeholder:"كيا سورينتو 2026 X-Line رمادي"}),customer:h("input",{placeholder:"للإدارة بس — مش بيظهر للعميل"}),country:h("select",null,h("option",{value:"eg"},"مصر"),h("option",{value:"sa"},"السعودية"))};
-  const amsg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const add=h("button",{class:"btn btn-accent btn-sm",type:"button"},"إنشاء طلب جديد");
-  add.addEventListener("click",async()=>{
-    const car=f.car.value.trim();if(!car){amsg.textContent="اكتب العربية.";return}
-    let code;do{code=newOrderCode()}while(state.orders.some(o=>normCode(o.code)===code));
-    const o={code,car,customer:f.customer.value.trim(),country:f.country.value,stage:0,dates:{0:today},eta:"",note:"",created:today,updated:today};
-    const before=JSON.stringify(state);state.orders.unshift(o);add.disabled=true;
-    const ok=await save();add.disabled=false;if(!ok){state=JSON.parse(before);return}
-    renderTrackSection();openManager();toast("اتعمل الطلب بكود "+showCode(code)+" — دوس «نسخ رسالة للعميل» وابعتها له",5000);
-  });
-  return h("div",{class:"settings"},
-    h("h3",null,"تتبّع طلبات العملاء"),
-    h("p",null,"اعمل طلب لكل عميل، وابعتله الكود. لما العربية تتنقل لمرحلة جديدة، غيّر المرحلة واضغط حفظ، والعميل هيشوفها على الموقع. اسم العميل للإدارة بس ومش بيتنشر على الموقع، والكود نفسه بيتخزن على الموقع متشفّر."),
-    rows.length?h("div",null,rows):h("p",null,"لسه مفيش طلبات. قسم «تتبّع طلبك» مش هيظهر على الموقع غير لما تعمل أول طلب."),
-    h("div",{class:"form"},h("label",{class:"wide"},"العربية",f.car),h("label",null,"اسم العميل (اختياري)",f.customer),h("label",null,"الاستلام في",f.country)),
-    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},add,amsg));
-}
+function newOrderCode(){}
+function ordersSettings(){}
 
-function backupSettings(){
-  const n=state.cars.length,o=(state.orders||[]).length,r=(state.reviews||[]).length;
-  const msg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const dl=h("button",{class:"btn btn-accent btn-sm",type:"button"},"⬇ تنزيل نسخة احتياطية");
-  dl.addEventListener("click",async()=>{
-    const data=JSON.stringify({app:"afandina-showroom",savedAt:new Date().toISOString(),state},null,1);
-    const name="afandina-backup-"+new Date().toISOString().slice(0,10)+".json";
-    if(!downloadsApi){msg.textContent="التنزيل مش متاح هنا. افتح الصفحة من claude.ai.";return}
-    try{await downloadsApi.save({filename:name,data:new Blob([data],{type:"application/json"})});msg.style.color="var(--ok)";msg.textContent="✓ النسخة اتنزلت: "+name;
-      try{localStorage.setItem("afandina-last-backup",new Date().toISOString().slice(0,10))}catch(e){}}
-    catch(e){msg.textContent="التنزيل ما اكتملش ("+((e&&e.code)||"اتلغى")+")."}
-  });
-  const file=h("input",{type:"file",accept:"application/json,.json",style:"max-width:100%"});
-  const restore=h("button",{class:"btn btn-danger btn-sm",type:"button",disabled:true},"استرجاع من نسخة");
-  let parsed=null,armed=false;
-  file.addEventListener("change",async()=>{parsed=null;restore.disabled=true;armed=false;restore.textContent="استرجاع من نسخة";
-    const f=file.files[0];if(!f)return;
-    try{const j=JSON.parse(await f.text());const s=j&&j.state;if(!s||!Array.isArray(s.cars))throw 0;parsed=s;restore.disabled=false;
-      msg.style.color="var(--muted)";msg.textContent="النسخة دي من "+String(j.savedAt||"").slice(0,10)+": "+s.cars.length+" عربية، "+((s.orders||[]).length)+" طلب، "+((s.reviews||[]).length)+" فيديو."}
-    catch(e){msg.style.color="var(--accent)";msg.textContent="الملف ده مش نسخة احتياطية من أفندينا."}});
-  restore.addEventListener("click",async()=>{if(!parsed)return;
-    if(!armed){armed=true;restore.textContent="تأكيد: هيستبدل كل البيانات الحالية";setTimeout(()=>{armed=false;restore.textContent="استرجاع من نسخة"},5000);return}
-    const before=JSON.stringify(state);state=JSON.parse(JSON.stringify(parsed));
-    state.pricing=Object.assign({},PDEF,state.pricing||{});if(!Array.isArray(state.reviews))state.reviews=[];if(!Array.isArray(state.orders))state.orders=[];
-    restore.disabled=true;if(!(await save())){state=JSON.parse(before);restore.disabled=false;return}
-    refreshBrandOptions();render();renderReviews();renderTrackSection();openManager()});
-  let last="";try{last=localStorage.getItem("afandina-last-backup")||""}catch(e){}
-  return h("div",{class:"settings"},
-    h("h3",null,"النسخة الاحتياطية"),
-    h("p",null,"بتحفظ كل البيانات في ملف على جهازك: "+n+" عربية بمواصفاتها وأسعار الشراء والمعادلات، و"+o+" طلب بأسماء العملا، و"+r+" فيديو. الصور نفسها مش جوه الملف، لأنها محفوظة في لوحة الإدارة وعلى موقع GitHub. نزّل نسخة مرة في الأسبوع واحتفظ بيها في مكان آمن (مش على جروب أو إيميل مشترك)."+(last?" آخر نسخة نزّلتها من الجهاز ده: "+last+".":"")),
-    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center"},dl,msg),
-    h("details",null,h("summary",{style:"cursor:pointer;color:var(--muted);font-size:.88rem"},"استرجاع البيانات من نسخة قديمة"),
-      h("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px"},file,restore)));
-}
+function backupSettings(){}
 const MGR={q:"",f:"all"};
 const MGR_FILTERS=[["all","الكل",()=>true],["draft","مسودات",c=>!!c.draft],["eg","في مصر",c=>/^eg-/.test(c.branch)],["kr","في كوريا",c=>c.branch==="kr"],["sa","في السعودية",c=>/^sa-/.test(c.branch)],["available","متاحة",c=>(c.status||"available")==="available"],["reserved","محجوزة",c=>c.status==="reserved"],["sold","مباعة",c=>c.status==="sold"],["noprice","من غير سعر",c=>{const e=effPrice(c);return !e.pick&&(e.price==null||e.price==="")}]];
-function carManagerSection(rowsAll){
-  const list=h("div");
-  const count=h("span",{style:"color:var(--muted);font-size:.88rem"});
-  const search=h("input",{type:"search",placeholder:"ابحث بالاسم أو اللون أو السنة أو الكود…",value:MGR.q,"aria-label":"بحث في السيارات",style:"flex:1 1 220px;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem;color:var(--ink)"});
-  const chips=h("div",{class:"quick",style:"margin-top:2px"});
-  const draw=()=>{
-    const test=(MGR_FILTERS.find(x=>x[0]===MGR.f)||MGR_FILTERS[0])[2];
-    const words=norm(MGR.q).split(/\s+/).filter(Boolean);
-    const shown=rowsAll.filter(({c,hay})=>test(c)&&words.every(w=>hay.includes(w)));
-    list.replaceChildren(...(shown.length?shown.map(r=>r.el):[h("p",{style:"color:var(--muted)"},rowsAll.length?"مفيش عربيات بالبحث ده.":"لا توجد سيارات بعد.")]));
-    count.textContent=shown.length+" من "+rowsAll.length;
-    chips.replaceChildren(...MGR_FILTERS.map(([k,l,fn])=>{
-      const n=rowsAll.filter(r=>fn(r.c)).length;
-      if(!n&&k!=="all"&&k!==MGR.f)return "";
-      const b=h("button",{class:"qchip",type:"button","aria-pressed":String(MGR.f===k)},l," ",h("small",null,String(n)));
-      b.addEventListener("click",()=>{MGR.f=k;draw()});return b}));
-  };
-  search.addEventListener("input",()=>{MGR.q=search.value;draw()});
-  draw();
-  return h("div",{class:"settings"},
-    h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},h("h3",null,"السيارات"),count),
-    h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},search),chips,list);
-}
+function carManagerSection(rowsAll){}
 
-function encarSettings(){return ""}
-function trackingSettings(){
-  const inp=h("input",{type:"text",inputmode:"numeric",placeholder:"مثلاً 123456789012345",value:state.settings.metaPixel||"",style:"background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;color:var(--ink);min-width:0;flex:1 1 200px;direction:ltr;text-align:left"});
-  const msg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const btn=h("button",{class:"btn btn-accent btn-sm",type:"button"},"حفظ");
-  btn.addEventListener("click",async()=>{
-    const v=inp.value.replace(/\s+/g,"");
-    if(v&&!/^\d{10,20}$/.test(v)){msg.textContent="رقم البيكسل أرقام بس (من 10 لـ 20 رقم).";return}
-    const before=JSON.stringify(state);state.settings.metaPixel=v;btn.disabled=true;
-    const ok=await save();btn.disabled=false;if(!ok){state=JSON.parse(before);return}
-    msg.style.color="var(--ok)";msg.textContent=v?"✓ اتحفظ. هيشتغل على الموقع خلال ساعة.":"✓ البيكسل اتشال.";
-  });
-  return h("div",{class:"settings"},
-    h("h3",null,"تتبع إعلانات فيسبوك وإنستجرام (Meta Pixel)"),
-    h("p",null,"حط رقم البيكسل من Meta Events Manager. الموقع هيبعت لفيسبوك: زيارة الصفحة، فتح أي عربية (ViewContent)، وكل ضغطة واتساب (Contact). البيكسل بيشتغل على afandinacars.com بس، مش هنا في لوحة التحكم."),
-    h("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},inp,btn,msg));
-}
-function openManager(){
-  const body=$("mBody");
-  const rows=[...state.cars].sort((a,b)=>(b.added||0)-(a.added||0)).map(c=>{
-    const del=h("button",{class:"btn btn-danger btn-sm",type:"button"},"حذف");
-    let armed=false;
-    del.addEventListener("click",async()=>{
-      if(!armed){armed=true;del.textContent="تأكيد الحذف";setTimeout(()=>{armed=false;del.textContent="حذف"},4000);return}
-      const before=JSON.stringify(state);
-      del.disabled=true;del.textContent="جاري الحذف…";
-      await dropAssets(carAssetIds(c));
-      state.cars=state.cars.filter(x=>x.id!==c.id);
-      if(!(await save()))state=JSON.parse(before);
-      refreshBrandOptions();render();openManager();
-    });
-    const st=h("select",{"aria-label":"الحالة","class":"btn-sm",style:"border:1px solid var(--line);border-radius:8px;background:var(--bg)"});
-    fillSelect(st,Object.entries(STATUS));st.value=c.status||"available";
-    st.addEventListener("change",async()=>{const old=c.status;c.status=st.value;if(!(await save())){c.status=old;st.value=old}render()});
-    let draftCtl=null;
-    if(c.draft){
-      const enc=safeUrl(c.encar&&c.encar.url);
-      const pub=h("button",{class:"btn btn-accent btn-sm",type:"button"},"انشر");
-      pub.addEventListener("click",async()=>{
-        if(!(c.photos||[]).length){toast("ارفع صور العربية الأول من «تعديل» وشوّش النمرة، وبعدين انشر.",4500);return}
-        const before=JSON.stringify(state);c.draft=false;c.added=state.cars.reduce((m,x)=>Math.max(m,x.added||0),0)+1;c.addedAt=new Date().toISOString().slice(0,10);
-        pub.disabled=true;if(!(await save()))state=JSON.parse(before);refreshBrandOptions();render();openManager()});
-      draftCtl=[h("span",{class:"badge rs"},"مسودة"+((c.photos||[]).length?"":" · بدون صور")),enc?h("a",{class:"btn btn-line btn-sm",href:enc,target:"_blank",rel:"noopener"},"المصدر ↗"):null,pub];
-    }else if(c.encar&&safeUrl(c.encar.url)){
-      draftCtl=[h("a",{class:"btn btn-line btn-sm",href:safeUrl(c.encar.url),target:"_blank",rel:"noopener",title:""},"المصدر ↗")];
-    }
-    return h("div",{class:"list-row"},
-      h("div",{class:"t"},h("b",null,title(c)+" "+(c.year||"")+(c.sample?" (مثال)":"")),h("span",null,[(BRANCHES[c.branch]||{}).short,c.color].filter(Boolean).join("  ·  "),"  ·  ",c.id)),
-      draftCtl,st,h("button",{class:"btn btn-line btn-sm",type:"button",onclick:()=>openEditor(c)},"تعديل"),h("button",{class:"btn btn-line btn-sm",type:"button",title:"سيارة جديدة بنفس المواصفات",onclick:()=>openEditor(c,true)},"نسخ"),del);
-  });
-  const rowsAll=[...state.cars].sort((a,b)=>(b.added||0)-(a.added||0)).map((c,i)=>({c,el:rows[i],hay:norm([title(c),c.trim,c.year,c.color,c.interior,c.id,(BRANCHES[c.branch]||{}).short,STATUS[c.status||"available"],FUEL[c.fuel]].join(" "))}));
-  const samples=state.cars.filter(c=>c.sample).length;
-  const clear=samples?h("button",{class:"btn btn-danger btn-sm",type:"button",style:"margin-bottom:12px"},"حذف كل سيارات المثال ("+samples+")"):null;
-  if(clear){let armed=false;clear.addEventListener("click",async()=>{
-    if(!armed){armed=true;clear.textContent="تأكيد حذف "+samples+" سيارات مثال";return}
-    const before=JSON.stringify(state);state.cars=state.cars.filter(c=>!c.sample);
-    if(!(await save()))state=JSON.parse(before);refreshBrandOptions();render();openManager()})}
-  const P=state.pricing;
-  const autoCount=state.cars.filter(c=>modeOf(c)==="sa").length, egCount=state.cars.filter(c=>modeOf(c)==="eg").length;
-  const inputs=PFIELDS.map(([k,l])=>h("label",null,l,h("input",{id:"p-"+k,type:"number",step:"any",inputmode:"decimal",value:P[k]==null?"":P[k]})));
-  const pmsg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const psave=h("button",{class:"btn btn-accent btn-sm",type:"button"},"حفظ المعادلة وتحديث الأسعار");
-  psave.addEventListener("click",async()=>{
-    const next={};for(const [k] of PFIELDS){const v=$("p-"+k).value.trim();next[k]=v===""?null:Number(v)}
-    if(!(next.krwPerUsd>0)||!(next.sarPerUsd>0)){pmsg.textContent="سعر الصرف لازم يكون رقم أكبر من صفر.";return}
-    for(const k of ["shipKorea","shipSaudi","clearance","customsPct","vatPct","marginUsd"])if(next[k]==null)next[k]=0;
-    if(!(next.roundSar>0))next.roundSar=1;
-    if(!(next.fxBufferPct>=0))next.fxBufferPct=0;
-    if(!(next.fxBufferKrw>=0))next.fxBufferKrw=0;
-    const old=state.pricing;
-    if(old.xeRate&&(next.fxBufferPct!==old.fxBufferPct||next.fxBufferKrw!==old.fxBufferKrw)&&next.krwPerUsd===old.krwPerUsd)next.krwPerUsd=Math.round((old.xeRate-next.fxBufferKrw)*(1-next.fxBufferPct/100)*100)/100;
-    const before=JSON.stringify(state);state.pricing=Object.assign({},state.pricing,next);
-    psave.disabled=true;const ok=await save();psave.disabled=false;
-    if(!ok)state=JSON.parse(before);render();
-  });
-  const settings=h("div",{class:"settings"},
-    h("h3",null,"معادلة سعر السعودية"),
-    h("p",null,"السعر = العربية + جمارك وضريبة (على سعر العربية في كوريا فقط) + شحن العقبة + شحن السعودية + التخليص. بيتطبق على "+autoCount+" عربية متعلم عليها «احسب تلقائياً»."),
-    h("p",null,P.rateUpdated?("سعر XE آخر تحديث: "+fmt(P.xeRate)+" وون للدولار ("+P.rateUpdated+")"+" — بعد خصم "+(P.fxBufferKrw||0)+" وون"+(P.fxBufferPct?" و"+P.fxBufferPct+"%":"")+" = "+fmt(P.krwPerUsd)+". بيتحدث تلقائياً كل يوم 9 الصبح بتوقيت مصر، وأي رقم تكتبه بإيدك في سعر الصرف هيتغير مع التحديث الجاي."):"سعر الصرف بيتحدث تلقائياً من XE كل يوم 9 الصبح بتوقيت مصر، ويتخصم منه "+(P.fxBufferKrw||0)+" وون لكل دولار (يعني "+fmt((P.fxBufferKrw||0)*1000)+" وون لكل 1,000$)."),
-    h("div",{class:"form"},inputs),
-    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},psave,pmsg));
-  const EF=[["shipping","الشحن ($)"],["clearance","التخليص ($)"],["commission","عمولة الشركة ($)"],["egpPerUsd","سعر الدولار بالجنيه (فاضي = العرض بالدولار)"],["roundTo","تقريب السعر لأقرب"]];
-  const E=P.eg;
-  const einputs=EF.map(([k,l])=>h("label",null,l,h("input",{id:"pe-"+k,type:"number",step:"any",inputmode:"decimal",value:E[k]==null?"":E[k]})));
-  einputs.push(h("label",{class:"wide"},"ملحوظة تظهر جنب السعر (اختياري)",h("input",{id:"pe-note",value:E.note||"",placeholder:"مثلاً: غير شامل الجمارك"})));
-  const emsg=h("span",{style:"font-size:.88rem;color:var(--accent);align-self:center"});
-  const esave=h("button",{class:"btn btn-accent btn-sm",type:"button"},"حفظ معادلة مصر");
-  esave.addEventListener("click",async()=>{
-    const next={};for(const [k] of EF){const v=$("pe-"+k).value.trim();next[k]=v===""?null:Number(v)}
-    for(const k of ["shipping","clearance","commission"])if(!(next[k]>=0))next[k]=0;
-    if(!(next.roundTo>0))next.roundTo=1;
-    if(next.egpPerUsd!=null&&!(next.egpPerUsd>0)){emsg.textContent="سعر الجنيه لازم يكون أكبر من صفر أو فاضي.";return}
-    next.note=$("pe-note").value.trim();
-    const before=JSON.stringify(state);state.pricing.eg=Object.assign({},state.pricing.eg,next);
-    esave.disabled=true;const ok=await save();esave.disabled=false;
-    if(!ok)state=JSON.parse(before);render();
-  });
-  const egSettings=h("div",{class:"settings"},
-    h("h3",null,"معادلة سعر مصر"),
-    h("p",null,"السعر = العربية (بسعر الوون اللي فوق) + الشحن + التخليص + عمولة الشركة. بيتطبق على "+egCount+" عربية."),
-    h("p",null,E.egpUpdated?("سعر الجنيه من XE آخر تحديث: "+E.egpPerUsd+" جنيه للدولار ("+E.egpUpdated+"). بيتحدث تلقائياً كل يوم 9 الصبح بتوقيت مصر، وأي رقم تكتبه بإيدك هيتغير مع التحديث الجاي. لو فضّيت الخانة السعر يرجع يظهر بالدولار ويقف التحديث."):"لو كتبت سعر الجنيه، السعر يظهر للعميل بالجنيه بدل الدولار."),
-    h("div",{class:"form"},einputs),
-    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},esave,emsg));
-  if(!isOwnerView){body.replaceChildren(clear||"",encarSettings(),carManagerSection(rowsAll));if(!$("manager").open)$("manager").showModal();return}
-  body.replaceChildren(clear||"",encarSettings(),carManagerSection(rowsAll),backupSettings(),ordersSettings(),reviewsSettings(),settings,egSettings,trackingSettings());
-  if(!$("manager").open)$("manager").showModal();
-}
+function encarSettings(){}
+function trackingSettings(){}
+function openManager(){}
 $("addCar").addEventListener("click",()=>openEditor(null));
 $("manage").addEventListener("click",openManager);
 
