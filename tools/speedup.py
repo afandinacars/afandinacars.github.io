@@ -256,6 +256,29 @@ SW_REG = ('<script>if("serviceWorker"in navigator&&location.protocol==="https:")
           'setTimeout(function(){navigator.serviceWorker.register("/sw.js").catch(function(){})},4000)})</script>')
 
 
+def tune(t):
+    """Small public-copy tweaks, each skipped quietly if its target text is gone."""
+    # phones: the hero sits under a dark gradient, so the 800px file is plenty (the 1080px one was picked on 2.6x screens)
+    t = t.replace('imagesrcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" imagesizes="100vw"',
+                  'imagesrcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" imagesizes="(max-width:760px) 62vw, 100vw"')
+    t = t.replace('srcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" sizes="100vw"',
+                  'srcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" sizes="(max-width:760px) 62vw, 100vw"')
+    # first filter-bar render read scrollLeft, forcing a full-page layout in the middle of the start-up script
+    t = t.replace('const sl=bar.scrollLeft;bar.replaceChildren(all,...pills);bar.scrollLeft=sl;',
+                  'const sl=bar.firstChild?bar.scrollLeft:0;bar.replaceChildren(all,...pills);if(sl)bar.scrollLeft=sl;')
+    # start-up drew the filter bar twice (refreshBrandOptions, then again inside render)
+    t = t.replace('refreshBrandOptions();render();fromHash();setupReveal();loadViews();', 'render();fromHash();setupReveal();loadViews();')
+    # sections far below the fold skip layout and paint until they come near the screen
+    cv = '<style id="cv">#grid .card{content-visibility:auto;contain-intrinsic-size:auto 488px}@media (max-width:640px){#grid .card{contain-intrinsic-size:auto 596px}}</style>'
+    # jumping to a section (menu links, /#branches) needs real card heights, so the skip is switched off first
+    cv += ('<script>if(location.hash.length>1)document.getElementById("cv").remove();'
+           'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(\'a[href^="#"]\');'
+           'if(a){var s=document.getElementById("cv");if(s)s.remove()}},true)</script>')
+    if 'id="cv"' not in t and '</head>' in t:
+        t = t.replace('</head>', cv + '</head>', 1)
+    return t
+
+
 def run(repo):
     favicon(repo)
     open(os.path.join(repo, 'sw.js'), 'w', encoding='utf-8').write(SW_JS)
@@ -271,6 +294,7 @@ def run(repo):
     except Exception as e:
         print('WARN: strip_admin skipped:', e, file=sys.stderr)
     t = webp_html(t, repo, main=True)
+    t = tune(t)
     if SW_REG not in t:
         i = t.rfind('</body>')
         t = t[:i] + SW_REG + t[i:]
