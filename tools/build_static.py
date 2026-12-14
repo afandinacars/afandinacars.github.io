@@ -592,8 +592,12 @@ try:
     # the FULL admin inventory (drafts, sold and reserved included), read again from the source file
     _full=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',open(src,encoding='utf-8').read(),re.S).group(1).replace('\\u003c','<'))
     _prune(repo,_full,STAFF_PHOTOS,int(os.environ.get('PRUNE_MAX','3000')))
+    from prune_photos import webp_only as _webp_only
+    _webp_only(repo,_full)
 except Exception as _e:
     print('WARN: prune_photos skipped:',_e,file=sys.stderr)
 # photo ids to copy from the admin artifact (staff photos come from the staff dashboard instead)
-print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x}-STAFF_PHOTOS)))
+# (a photo the site already holds as .webp is not copied again: the admin may have archived its own copy)
+_cd=os.path.join(repo,'assets','cars')
+print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x and not os.path.exists(os.path.join(_cd,x+'.webp'))}-STAFF_PHOTOS)))
 if STAFF_DIR: print('STAFF_PHOTOS '+json.dumps(sorted(STAFF_PHOTOS)),file=sys.stderr)

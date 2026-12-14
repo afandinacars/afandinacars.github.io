@@ -58,3 +58,52 @@ def prune(repo, inv, staff_photos=(), max_delete=MAX_DELETE):
     if drop:
         print(f'prune_photos: deleted {len(drop)} unused photo files', file=sys.stderr)
     return len(drop)
+
+
+JPG_REF = re.compile(r'assets/cars/([0-9a-f]{32})(-m)?\.jpg')
+
+
+def webp_only(repo, inv):
+    """Keep a single format (WebP) for car photos on the site: delete <id>.jpg / <id>-m.jpg when both
+    WebP copies exist, except for each car's cover photo (link previews on WhatsApp/Facebook use it).
+    Then point every page that still names a deleted .jpg at the .webp, and write
+    assets/cars/have.json (photo ids the site holds) so the admin can archive its own copies safely."""
+    d = os.path.join(repo, 'assets', 'cars')
+    if not os.path.isdir(d):
+        return
+    covers = set()
+    for c in inv.get('cars') or []:
+        ph = [p for p in (c.get('photos') or []) if isinstance(p, dict) and p.get('id')]
+        if ph:
+            covers.add(ph[0]['id'])
+    names = set(os.listdir(d))
+    gone = 0
+    for fn in list(names):
+        m = re.match(r'([0-9a-f]{32})\.jpg$', fn)
+        if not m or m.group(1) in covers:
+            continue
+        i = m.group(1)
+        if i + '.webp' in names and (i + '-m.webp' in names or i + '-m.jpg' not in names):
+            for f in (i + '.jpg', i + '-m.jpg'):
+                if f in names and (f == i + '.jpg' or i + '-m.webp' in names):
+                    os.remove(os.path.join(d, f)); names.discard(f); gone += 1
+    if gone:
+        print(f'webp_only: deleted {gone} duplicate .jpg files', file=sys.stderr)
+
+    def fix(m):
+        f = m.group(1) + (m.group(2) or '') + '.jpg'
+        if f in names:
+            return m.group(0)
+        w = m.group(1) + (m.group(2) or '') + '.webp'
+        return 'assets/cars/' + w if w in names else m.group(0)
+    for top in ('index.html', 'car', 'cars', 'saudi', 'egypt'):
+        p0 = os.path.join(repo, top)
+        files = [p0] if os.path.isfile(p0) else [os.path.join(r, f) for r, _, fs in os.walk(p0) for f in fs if f.endswith(('.html', '.json'))]
+        for p in files:
+            s = open(p, encoding='utf-8').read()
+            t = JPG_REF.sub(fix, s)
+            if t != s:
+                open(p, 'w', encoding='utf-8').write(t)
+    have = sorted(n[:-5] for n in names if re.fullmatch(r'[0-9a-f]{32}\.webp', n))
+    import json as _j
+    open(os.path.join(d, 'have.json'), 'w').write(_j.dumps({'v': 1, 'ids': have}, separators=(',', ':')))
