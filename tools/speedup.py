@@ -183,7 +183,7 @@ PHOTO_OLD = ('const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+
              'const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".jpg":"";',
              'photoUrl(p).replace(/\\.jpg$/,"-m.jpg")')
 PHOTO_NEW = ('const photoUrl=p=>p&&p.id?"assets/cars/"+encodeURIComponent(p.id)+".webp":"";',
-             'const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+".webp":"";',
+             'const thumbUrl=p=>p&&(p.t||p.id)?"assets/cars/"+encodeURIComponent(p.t||p.id)+(p.t?".webp":"-m.webp"):"";',
              'photoUrl(p).replace(/\\.webp$/,"-m.webp")')
 _IMG_TAG = re.compile(r'<img\b[^>]*>')
 _CAR_JPG = re.compile(r'(assets/cars/)([0-9a-f]{32}(?:-m)?)\.jpg')

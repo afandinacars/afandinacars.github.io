@@ -47,7 +47,10 @@ def prune(repo, inv, staff_photos=(), max_delete=MAX_DELETE):
         m = re.match(r'([0-9a-f]{32})(?:-m)?\.(?:jpg|webp)$', fn)
         if m and m.group(1) not in keep:
             drop.append(fn)
-    if len(drop) > max_delete:
+    total = sum(1 for fn in os.listdir(photos_dir) if fn.endswith(('.jpg', '.webp')))
+    # the admin stopped keeping a separate small copy of each photo, so one clean-up can drop up to
+    # about half of the files; anything beyond 60% means something is wrong and nothing is deleted
+    if len(drop) > max(max_delete, int(total * 0.6)) or (total and len(drop) > total * 0.6):
         print(f'WARN: prune_photos: would delete {len(drop)} photos (limit {max_delete}), skipped', file=sys.stderr)
         return 0
     for fn in drop:
