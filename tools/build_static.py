@@ -586,6 +586,14 @@ from speedup import run as _speedup
 _speedup(repo)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
 _imgs=[p for c in inv['cars'] if not c.get('draft') for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
+# photos of cars deleted from the admin leave the site folder (see tools/prune_photos.py)
+try:
+    from prune_photos import prune as _prune
+    # the FULL admin inventory (drafts, sold and reserved included), read again from the source file
+    _full=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',open(src,encoding='utf-8').read(),re.S).group(1).replace('\\u003c','<'))
+    _prune(repo,_full,STAFF_PHOTOS,int(os.environ.get('PRUNE_MAX','3000')))
+except Exception as _e:
+    print('WARN: prune_photos skipped:',_e,file=sys.stderr)
 # photo ids to copy from the admin artifact (staff photos come from the staff dashboard instead)
 print(json.dumps(sorted({x for p in _imgs for x in (p.get('id'),p.get('t')) if x}-STAFF_PHOTOS)))
 if STAFF_DIR: print('STAFF_PHOTOS '+json.dumps(sorted(STAFF_PHOTOS)),file=sys.stderr)
