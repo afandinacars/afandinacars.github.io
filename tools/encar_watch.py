@@ -11,8 +11,9 @@ https://api.encar.com/v1/readside/vehicle/<id> (Korean residential proxy), one i
 Rules (only cars with an Encar id that are not already sold):
   * gone   = Encar answered an empty 404 (served "application/octet-stream") -> hidden from the
              site (draft) and marked sold; permanent.
-  * reserved on Encar (salesStatus CONTRACT) -> hidden from the site (draft) if it was public;
-             remembered in encar.autoHidden so it comes back by itself if the contract is cancelled.
+  * reserved on Encar (salesStatus CONTRACT) -> status «reserved» and hidden from the site (draft),
+             every day (even if it was published again by hand); what this script changed is remembered
+             in encar.autoHidden / encar.autoStatus and undone by itself if the contract is cancelled.
   * any other failure (timeout, proxy, block) = unknown -> the car is left untouched.
 Safety: if more than 25% of the checked cars look gone, nothing is changed (Encar or the proxy
 is probably misbehaving) and the run reports it.
@@ -91,13 +92,23 @@ def main():
             e.pop('autoHidden', None)
             sold.append((title(c), was_public))
         elif st == 'reserved':
+            # hidden from the site and shown as «محجوزة» in the admin; hidden again even if it was published again
+            changed = False
             if not c.get('draft'):
                 c['draft'] = True
                 e['autoHidden'] = 'reserved'
+                changed = True
+            if c.get('status') != 'reserved':
+                c['status'] = 'reserved'
+                e['autoStatus'] = 'reserved'
+                changed = True
+            if changed:
                 hid.append(title(c))
-        elif st == 'listed' and e.get('autoHidden') == 'reserved':
-            c['draft'] = False
-            e.pop('autoHidden', None)
+        elif st == 'listed' and (e.get('autoHidden') == 'reserved' or e.get('autoStatus') == 'reserved'):
+            if e.pop('autoHidden', None) == 'reserved':
+                c['draft'] = False
+            if e.pop('autoStatus', None) == 'reserved' and c.get('status') == 'reserved':
+                c['status'] = 'available'
             back.append(title(c))
     inv.setdefault('settings', {})['encarLastCheck'] = today
     print(f'checked {len(checked)} of {len(cars)} · gone {len(sold)} · newly hidden as reserved {len(hid)} · back on sale {len(back)} · unknown {len(unknown)}')
