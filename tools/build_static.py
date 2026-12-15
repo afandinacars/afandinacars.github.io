@@ -72,6 +72,11 @@ def _public_inventory(html):
         c['added']=top+1+n; inv.setdefault('cars',[]).append(c)
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
     inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
+    # cars pulled from Encar from 15 Dec 2026 on go public only once their number plates were checked and blurred (photo flag pb)
+    def _plates_ok(c):
+        if (c.get('addedAt') or '') < '2026-12-15': return True
+        return all(p.get('pb') or p.get('a') for p in (c.get('photos') or []) if isinstance(p,dict) and p.get('id'))
+    inv['cars']=[c for c in inv['cars'] if _plates_ok(c)]
     # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
     for c in inv['cars']:
         if re.match(r'^enc-?\d',str(c.get('id',''))):
