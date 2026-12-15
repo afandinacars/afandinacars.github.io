@@ -65,8 +65,11 @@ ol{margin:8px 0 14px;padding-inline-start:22px}.bar{display:flex;flex-wrap:wrap;
 <script>{
 const $=i=>document.getElementById(i),KEY='encar-calc-1';
 const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const S={rate:'1325.3',rday:'2026-12-13',cut:'',c:{eg_suv:'',eg_sedan:'',eg_clear:'',eg_fee:'',sa_ship:'',sa_land:''},list:[],cars:[],wl:true};
-try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,o,{c:{...S.c,...o.c}})}catch(e){}
+const S={rate:'1325.3',rday:'2026-12-13',cut:'',c:{eg_suv:'',eg_sedan:'',eg_clear:'',eg_fee:'',sa_suv:'',sa_sedan:'',sa_road:'',sa_clear:''},list:[],cars:[],wl:true};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,o,{c:{...S.c,...Object.fromEntries(Object.entries(o.c||{}).filter(([,v])=>v!==''))}})}catch(e){}
+if(S.c.sa_ship){S.c.sa_suv=S.c.sa_suv||S.c.sa_ship;S.c.sa_sedan=S.c.sa_sedan||S.c.sa_ship}
+if(S.c.sa_land&&!S.c.sa_road&&!S.c.sa_clear){S.c.sa_road=S.c.sa_land;S.c.sa_clear='0'}
+delete S.c.sa_ship;delete S.c.sa_land;
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const west=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g,',').replace(/٫/g,'.');
 const num=s=>{const t=west(s).replace(/[,،\s]/g,'');return /^\d+(\.\d+)?$/.test(t)?+t:null};
@@ -86,9 +89,9 @@ const parse=raw=>{const t=west(raw),ms=[...t.matchAll(/(?:https?:\/\/)?[\w.]*enc
 const demo={id:'',p:'2,500',cand:[],type:'suv'};
 const cars=()=>S.cars.length?S.cars:[demo];
 const net=()=>{const a=num(S.rate),b=num(S.cut);return a!==null&&b!==null?a-b:0};
-const N={eg_suv:'شحن SUV لمصر',eg_sedan:'شحن السيدان لمصر',eg_clear:'التخليص في مصر',eg_fee:'عمولة مصر',sa_ship:'الشحن لميناء العقبة',sa_land:'النقل والتخليص للرياض'};
+const N={eg_suv:'شحن SUV لمصر',eg_sedan:'شحن السيدان لمصر',eg_clear:'التخليص في مصر',eg_fee:'عمولة مصر',sa_suv:'شحن SUV للعقبة',sa_sedan:'شحن السيدان للعقبة',sa_road:'النقل من العقبة للرياض',sa_clear:'التخليص في السعودية'};
 const work=(x,d)=>{const v=num(x.p);if(!v||!(net()>0))return{sum:null,why:v?'راجع سعر الدولار':'اكتب سعر إنكار'};
-  const car=Math.round((v>=1e6?v:v*10000)/net()),ks=d==='eg'?['eg_'+x.type,'eg_clear','eg_fee']:['sa_ship','sa_land'];
+  const car=Math.round((v>=1e6?v:v*10000)/net()),ks=d==='eg'?['eg_'+x.type,'eg_clear','eg_fee']:['sa_'+x.type,'sa_road','sa_clear'];
   const miss=ks.filter(k=>num(S.c[k])===null);if(miss.length)return{sum:null,miss,why:'ناقص: '+miss.map(k=>N[k]).join(' و')};
   const tax=d==='eg'?0:Math.round(car*.05)+Math.round(car*.15),ex=ks.reduce((a,k)=>a+num(S.c[k]),0),sum=car+tax+ex;
   return{sum,why:d==='eg'?`السيارة $${f(car)} + شحن وتخليص وعمولة $${f(ex)}`:`السيارة $${f(car)} + جمارك وضريبة $${f(tax)} + شحن ونقل وتخليص $${f(ex)} = ${f(sum*3.75)} ريال`}};
