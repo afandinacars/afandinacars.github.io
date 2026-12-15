@@ -91,7 +91,8 @@ const parse=raw=>{const t=west(raw),ms=[...t.matchAll(/(?:https?:\/\/)?[\w.]*enc
 
 const demo={id:'',p:'2,500',cand:[],type:'suv'};
 const cars=()=>S.cars.length?S.cars:[demo];
-const net=()=>{const a=num(S.rate),b=num(S.cut);return a!==null&&b!==null?a-b:0};
+// 20 per dollar may be typed as 20,000 per 1,000 dollars
+const net=()=>{const a=num(S.rate),b=num(S.cut);return a!==null&&b!==null?a-(b>=1000?b/1000:b):0};
 const N={eg_suv:'شحن SUV لمصر',eg_sedan:'شحن السيدان لمصر',eg_clear:'التخليص في مصر',eg_fee:'عمولة مصر',sa_suv:'شحن SUV للعقبة',sa_sedan:'شحن السيدان للعقبة',sa_road:'النقل من العقبة للرياض',sa_clear:'التخليص في السعودية',sa_fee:'عمولة السعودية'};
 const work=(x,d)=>{const v=num(x.p);if(!v||!(net()>0))return{sum:null,why:v?(num(S.cut)===null?'ناقص: أقل من الشاشة بكام وون':'راجع سعر الدولار'):'اكتب سعر إنكار'};
   const car=Math.round((v>=1e6?v:v*10000)/net()),ks=d==='eg'?['eg_'+x.type,'eg_clear','eg_fee']:['sa_'+x.type,'sa_road','sa_clear','sa_fee'];
@@ -110,7 +111,11 @@ const draw=()=>{const box=(d,i,l)=>`<div><span>${l}</span><strong id="t${d}${i}"
   ${(x.cand||[]).length?`<div class="set"><span>لقيت أكتر من سعر، اختار سعر البيع:</span>${x.cand.map(v=>`<button data-c="${+v}" data-i="${i}">${f(+v)}</button>`).join('')}</div>`:''}${x.lease?'<small>تنبيه: ممكن تكون عربية ليسنج أو إيجار، راجع الإعلان.</small>':''}
   <div class="res">${box('eg',i,'مصر، خارج الميناء')}${box('sa',i,'السعودية، واصل الرياض')}</div></section>`).join('');paint()};
 
-const add=()=>{const t=$('link').value;if(!t.trim())return;const r=parse(t);
+const setup=t=>{const m=west(t).trim().match(/^إعدادات[\s:]+([\d.\s]+)$/),v=m?m[1].trim().split(/\s+/):[],ks=Object.keys(N);
+  if(v.length!==ks.length+1||v.some(x=>num(x)===null))return false;
+  S.cut=$('cut').value=v[0];ks.forEach((k,i)=>S.c[k]=$(k).value=v[i+1]);S.man='';keep();paint();src();auto();$('link').value='';$('msg').textContent='التكاليف اتحفظت على الجهاز ده. الصق لينك السيارة.';return true};
+const add=()=>{const t=$('link').value;if(!t.trim()||setup(t))return;
+  if(/^\s*إعدادات/.test(t)){$('msg').textContent='سطر الإعدادات ناقص، انسخه كامل.';return}const r=parse(t);
   if(!r.length){$('msg').textContent='ده مش لينك سيارة من إنكار. اللينك الصح فيه رقم السيارة بعد detail.';return}
   for(const x of r.reverse()){const o=S.cars.find(y=>y.id===x.id);if(o){if(!x.p&&!x.cand.length){x.p=o.p;x.cand=o.cand}x.type=o.type;S.cars=S.cars.filter(y=>y!==o)}S.cars.unshift(x)}
   S.cars=S.cars.slice(0,100);$('link').value='';keep();draw();
@@ -119,7 +124,7 @@ const clip=async(b,t)=>{const o=b.textContent;try{await navigator.clipboard.writ
 
 $('add').addEventListener('click',add);
 $('link').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();add()}});
-$('link').addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text');if(t&&parse(t).length){e.preventDefault();$('link').value=t;add()}});
+$('link').addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text');if(t&&(parse(t).length||/^\s*إعدادات/.test(t))){e.preventDefault();$('link').value=t;add()}});
 $('cars').addEventListener('input',e=>{const i=e.target.dataset.p;if(i!==undefined){cars()[i].p=e.target.value;if(S.cars.length)keep();paint()}});
 $('cars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,x=cars()[D.i];
   if(D.del!==undefined){S.cars.splice(+D.del,1);keep();draw()}
