@@ -360,7 +360,12 @@ for c in _inv.get('cars',[]):
     def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line)+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
     # Riyadh-formula (Saudi-only) cars: Saudi WhatsApp only
     btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">واتساب مصر</a>' if c.get('branch')!='sa-ryd' and _mk!={'sa'} else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
-    others=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and o.get('id')!=c.get('id')]
+    # a short "related" list (same model, then same brand, then the newest) instead of every car on the site:
+    # the full list made each car page ~110 KB with ~800 links and a half-second layout on phones.
+    # Search engines still reach every car through the sitemap and the brand/model pages.
+    _pool=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and not o.get('draft') and o.get('id')!=c.get('id')]
+    _pool.sort(key=lambda o:(0 if (o.get('brand'),o.get('model'))==(c.get('brand'),c.get('model')) else (1 if o.get('brand')==c.get('brand') else 2),-(o.get('added') or 0)))
+    others=_pool[:12]
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''),"item":f"{SITE}cars/{_bslug}/"},{"@type":"ListItem","position":3,"name":seo_t,"item":url}]}]}
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -397,7 +402,7 @@ ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(-
 {('<h2>الصور</h2><div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
 {('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
 <p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل والسعر النهائي.</p>
-{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul>') if olinks else ''}
+{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p><a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
 <script>document.querySelectorAll(".gal img").forEach(function(i){{i.addEventListener("click",function(){{var h=document.querySelector(".hero");if(h){{h.src=i.dataset.full;h.scrollIntoView({{behavior:"smooth",block:"center"}})}}}})}});
 (function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
@@ -574,7 +579,7 @@ ld={"@context":"https://schema.org","@graph":[{"@type":"AutoDealer","name":"أف
              {"@type":"PostalAddress","streetAddress":"عمارة اللؤلؤة رقم 4، شارع المهندسين العسكريين، متفرع من شارع الطيران","addressLocality":"مدينة نصر، القاهرة","addressCountry":"EG"},
              {"@type":"PostalAddress","streetAddress":"معارض القادسية، شارع وادي السرح","addressLocality":"الرياض","addressCountry":"SA"}],
   "sameAs":["https://www.facebook.com/share/1DxkQSqzT5/","https://www.instagram.com/afandina.motors","https://www.tiktok.com/@afandinamotors2024","https://youtube.com/@afandinamotors"]},
-  {"@type":"ItemList","name":"السيارات المتاحة","itemListElement":[{"@type":"ListItem","position":i+1,"url":it["url"],"name":it["name"]} for i,it in enumerate(items)]}]}
+  {"@type":"ItemList","name":"السيارات المتاحة","itemListElement":[{"@type":"ListItem","position":i+1,"url":it["url"],"name":it["name"]} for i,it in enumerate(items[:40])]}]}
 ldjs=json.dumps(ld,ensure_ascii=False).replace('<','\\u003c')
 idx=open(os.path.join(repo,'index.html'),encoding='utf-8').read()
 idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script></head>',1)
@@ -583,7 +588,7 @@ _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t
 _cat="".join(f'<li><a href="{_h.escape(u)}">{_h.escape(t)}</a></li>' for u,t in _landings)
 if _cat:
     idx=idx.replace('</body>','<nav aria-label="تصفح حسب الماركة والبلد" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 0;font-size:.85rem;opacity:.8"><b>تصفح:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_cat+'</ul></nav></body>',1)
-if _links:
+if _links and os.environ.get('HOME_ALL_LINKS'):  # off: 800 links cost ~0.2 s of parse+layout on phones; the sitemap and brand pages list every car
     idx=idx.replace('</body>','<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_links+'</ul></nav></body>',1)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
 # speed fixes (small favicon, inventory/JSON-LD moved below the markup, no per-card forced layout,
