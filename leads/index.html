@@ -324,7 +324,7 @@ tr.tot td{font-weight:800;border-bottom:0}
 
 <div class="sheet" id="pick" hidden><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="pickT">
   <h2 id="pickT"></h2><p class="muted" style="margin:0" id="pickSub">اختار التصنيف ودوس سجّل.</p>
-  <div id="saleBox"><div id="depPick" hidden><strong style="font-size:14px">💰 العربون اللي كمّل (اختياري)</strong><select id="depSel"></select></div><div id="vipPick" hidden><strong style="font-size:14px">⭐ العميل اللي اشترى (اختياري)</strong><select id="vipSel"></select></div><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
+  <div id="saleBox"><div id="depPick" hidden><strong style="font-size:14px">💰 العربون اللي كمّل (اختياري)</strong><select id="depSel"></select></div><div id="vipPick" hidden><strong style="font-size:14px">⭐ العميل اللي اشترى (اختياري)</strong><select id="vipSel"></select></div><strong style="font-size:14px">التصنيف</strong><div class="chips" id="saleCats"></div><input id="nameIn" type="text" maxlength="60" placeholder="اسم العميل (اختياري)" autocomplete="off"><input id="carIn" type="text" maxlength="80" placeholder="العربية (اختياري) — مثلاً سوناتا ٢٠٢٢"></div>
   <button class="btn" id="saleOk" style="width:100%;min-height:56px;margin-top:12px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:17px">🚗 سجّل البيعة</button>
   <button class="btn" id="pickX" style="width:100%;margin-top:8px">إلغاء</button>
 </div></div>
@@ -392,11 +392,11 @@ function view(){
       if(src!=null)bump(o.day,o.agent,o.cat,src,-1);
     }else if(o.t==='absent'){const k=o.day+'|'+o.agent;o.on?absent.add(k):absent.delete(k)}
   }
-  const scells=new Map(),srecent=srv.srecent.map(r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],car:r[6]}));
+  const scells=new Map(),srecent=srv.srecent.map(r=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],car:r[6],client:r[7]||''}));
   const sb=(day,agent,cat,src,n)=>{const k=day+'|'+agent+'|'+cat+'|'+src;scells.set(k,(scells.get(k)||0)+n)};
   for(const [day,agent,cat,src,n] of srv.sagg)sb(day,agent,cat,src,+n);
   for(const o of pending){
-    if(o.t==='sale'){sb(o.day,o.agent,o.cat,o.src,1);srecent.push({id:o.cid,ts:o.ts,day:o.day,agent:o.agent,cat:o.cat,src:o.src,car:o.car||''})}
+    if(o.t==='sale'){sb(o.day,o.agent,o.cat,o.src,1);srecent.push({id:o.cid,ts:o.ts,day:o.day,agent:o.agent,cat:o.cat,src:o.src,car:o.car||'',client:o.cname||''})}
     else if(o.t==='unsale'){let i=-1;for(let j=srecent.length-1;j>=0;j--)if(srecent[j].day===o.day&&srecent[j].agent===o.agent){i=j;break}
       if(i>=0){const r=srecent.splice(i,1)[0];sb(o.day,o.agent,r.cat,r.src,-1)}
       else for(const k of scells.keys())if(k.startsWith(o.day+'|'+o.agent+'|')&&scells.get(k)>0){scells.set(k,scells.get(k)-1);break}}
@@ -526,7 +526,7 @@ function openPick(a,mode){
   $('#saleOk').textContent=dep?'💰 سجّل العربون':'🚗 سجّل البيعة';
   const dl=dep?[]:openDeps(a).sort((x,y)=>y.ts-x.ts);$('#depPick').hidden=!dl.length;
   $('#depSel').innerHTML='<option value="">— بيعة جديدة مش من عربون —</option>'+dl.map(r=>`<option value="${esc(r.id)}">${esc([parse(r.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}),CATN[r.cat],r.car,r.client].filter(Boolean).join(' · '))}</option>`).join('');
-  $('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('#carIn').value='';$('#nameIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('#vipSel').value='';fillVipPick();if(!vipLoaded)loadVip();
   if(pick.mode==='conv'){
     $('#pickT').textContent=`✅ العميل اتعاقد — ${AGN[a]}`;
@@ -546,9 +546,9 @@ function fillVipPick(){if(!pick)return;const sel=$('#vipSel'),cur=sel.value;
   sel.innerHTML='<option value="">— مش من العملاء المهمين —</option>'+l.map(v=>`<option value="${esc(v.id)}">${esc([v.name||'عميل',v.phone,v.car].filter(Boolean).join(' · '))}</option>`).join('');
   sel.value=l.some(v=>v.id===cur)?cur:''}
 $('#depSel').addEventListener('change',e=>{const r=openDeps(pick&&pick.a).find(x=>x.id===e.target.value);if(!r)return;
-  if(r.car&&!$('#carIn').value.trim())$('#carIn').value=r.car;pick.k=r.cat;$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===r.cat));
+  if(r.car&&!$('#carIn').value.trim())$('#carIn').value=r.car;if(r.client&&!$('#nameIn').value.trim())$('#nameIn').value=r.client.slice(0,60);pick.k=r.cat;$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===r.cat));
   if(r.vid&&[...$('#vipSel').options].some(o=>o.value===r.vid))$('#vipSel').value=r.vid});
-$('#vipSel').addEventListener('change',e=>{const v=vip.find(x=>x.id===e.target.value);if(v&&v.car&&!$('#carIn').value.trim())$('#carIn').value=v.car.slice(0,80)});
+$('#vipSel').addEventListener('change',e=>{const v=vip.find(x=>x.id===e.target.value);if(!v)return;if(v.car&&!$('#carIn').value.trim())$('#carIn').value=v.car.slice(0,80);if(v.name&&!$('#nameIn').value.trim())$('#nameIn').value=v.name.slice(0,60)});
 function closePick(){$('#pick').hidden=true;pick=null;lastFocus?.focus?.()}
 $('#pickX').addEventListener('click',closePick);
 $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
@@ -556,12 +556,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick
 $('#saleOk').addEventListener('click',()=>{if(!pick)return;const {a,k}=pick;
   if(pick.mode==='conv'&&!$('#depSel').value){toast('اختار العربون الأول');return}
   if(!k){toast('اختار التصنيف الأول');return}
-  const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid),car=$('#carIn').value.trim().slice(0,80);
+  const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid),car=$('#carIn').value.trim().slice(0,80),cname=$('#nameIn').value.trim().slice(0,60);
   if(pick.mode==='dep'){if(vv){vv.st='dep';vv.upd=Date.now()}
-    send({t:'dep',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,car,...(vid?{vid,client:[vv.name,vv.phone].filter(Boolean).join(' · ')}:{})});
+    send({t:'dep',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,car,cname,client:vv?[vv.name,vv.phone].filter(Boolean).join(' · '):cname,...(vid?{vid}:{})});
     closePick();toast(`💰 اتسجل عربون لـ ${AGN[a]}`);return}
   const did=$('#depPick').hidden?'':$('#depSel').value;if(vv){vv.st='sold';vv.upd=Date.now()}
-  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car,...(vid?{vid}:{}),...(did?{did}:{})});
+  send({t:'sale',cid:uid(),ts:Date.now(),day:cur.day,agent:a,cat:k,src:'',car,cname,...(vid?{vid}:{}),...(did?{did}:{})});
   closePick();toast(`🚗 مبروك! اتسجلت عربية لـ ${AGN[a]}`)});
 
 /* ---------- الحفظ ---------- */
@@ -659,16 +659,16 @@ async function renderLog(){
   if(d>=dk(add(parse(todayK),-1)))l=[...vw.recent.filter(r=>r.day===d),...vw.srecent.filter(r=>r.day===d).map(r=>({...r,sale:1})),...vw.drecent.filter(r=>r.day===d).map(r=>({...r,sale:2}))];
   else if(logCache[d])l=logCache[d];
   else{$('#logT').innerHTML='';$('#logN').textContent='بيجيب اليوم ده…';logDay=d;
-    try{const j=await api('events',{day:d});const mp=(r,sale)=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],country:sale?'':r[6],car:sale?r[6]:'',sale});
+    try{const j=await api('events',{day:d});const mp=(r,sale)=>({id:r[0],ts:r[1],day:r[2],agent:r[3],cat:r[4],src:r[5],country:sale?'':r[6],car:sale?r[6]:'',client:sale?(r[7]||''):'',sale});
       logCache[d]=[...j.events.map(r=>mp(r,0)),...(j.sales||[]).map(r=>mp(r,1)),...(j.deps||[]).map(r=>mp(r,2))]}catch(e){$('#logN').textContent='مقدرتش أجيب اليوم ده.';return}
     if(logDay!==d||($('#fd').value||todayK)!==d)return;l=logCache[d]}
   l=l.filter(r=>!a||r.agent===a).sort((x,y)=>y.ts-x.ts);
   const nl=l.filter(r=>!r.sale).length,ns=l.filter(r=>r.sale===1).length,nd=l.filter(r=>r.sale===2).length;
   $('#logN').textContent=`${fmtDay(d)} — ${ar(nl)} عميل · 🚗 ${ar(ns)} عربية اتباعت · 💰 ${ar(nd)} عربون`;
   $('#logT').innerHTML=`<thead><tr><th>الوقت</th><th>السيلز</th><th>النوع</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>`+
-    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale===2?'<strong>💰 عربون</strong>':r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.sale?r.car:r.country)}</td></tr>`).join('')
+    (l.map(r=>`<tr><td>${esc(fmtTime(r.ts))}</td><td><strong>${esc(AGN[r.agent]||r.agent)}</strong></td><td>${r.sale===2?'<strong>💰 عربون</strong>':r.sale?'<strong>🚗 بيع</strong>':'عميل'}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.sale?[r.client,r.car].filter(Boolean).join(' · '):r.country)}</td></tr>`).join('')
     ||`<tr><td colspan="5" class="muted">مفيش حاجة متسجلة في اليوم ده.</td></tr>`)+'</tbody>';
-  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale===2?'عربون':r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,r.sale?r.car:r.country]));
+  $('#logT').dataset.rows=JSON.stringify(l.map(r=>[r.day,fmtTime(r.ts),AGN[r.agent]||r.agent,r.sale===2?'عربون':r.sale?'بيع':'عميل',CATN[r.cat]||r.cat,r.sale?[r.client,r.car].filter(Boolean).join(' · '):r.country]));
 }
 $('#fa').addEventListener('change',renderLog);$('#fd').addEventListener('change',renderLog);
 $('#csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -800,7 +800,7 @@ function renderMine(){
   renderVipMine();
   $('#mCats').innerHTML=N?CAT.map(([c,n,v])=>bar(n,C[c],cm,N,`var(${v})`)).join(''):'<p class="muted" style="margin:0">لسه مفيش مبيعات الشهر ده.</p>';
   const l=mySales.filter(r=>r.day.startsWith(mon)).sort((x,y)=>y.ts-x.ts);
-  $('#mList').innerHTML=l.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th></tr></thead><tbody>'+l.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td></tr>`).join('')+'</tbody>':'<tr><td class="muted">لسه مفيش.</td></tr>';
+  $('#mList').innerHTML=l.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th><th>العميل</th></tr></thead><tbody>'+l.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td><span class="dot" style="background:var(${(CAT.find(c=>c[0]===r.cat)||[,,'--line'])[2]})"></span>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td><td>${esc(r.client)||'—'}</td></tr>`).join('')+'</tbody>':'<tr><td class="muted">لسه مفيش.</td></tr>';
 }
 function renderAll(){if(role==='agent'){renderMine();return}renderEntry();renderTop();renderBoard();if(!$('#p-log').hidden)renderLog()}
 /* لو الأبليكيشن فضل مفتوح بعد نص الليل، يقلب على اليوم الجديد لوحده */
@@ -815,7 +815,7 @@ async function api(action,body){
 function applyData(j){
   AG=(j.agents||[]).map(a=>({key:a.key,name:a.name,active:!!a.active,target:+a.target||0,so:!!a.so}));AGN=Object.fromEntries(AG.map(a=>[a.key,a.name]));
   srv={agg:j.agg||[],recent:j.recent||[],sagg:j.sagg||[],srecent:j.srecent||[],dagg:j.dagg||[],drecent:j.drecent||[],dopen:j.dopen||[],absent:j.absent||[]};writable=j.role==='edit';
-  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6]}));myLeads=j.myleads||[];myRank=j.rank||null;myTop=Array.isArray(j.top)?j.top:[];myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
+  role=j.role||'';mySales=(j.mysales||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[6],client:r[7]||''}));myLeads=j.myleads||[];myRank=j.rank||null;myTop=Array.isArray(j.top)?j.top:[];myDeps=(j.mydeps||[]).map(r=>({ts:r[1],day:r[2],cat:r[4],car:r[5],client:r[6]}));myDagg=j.mydagg||[];if(Array.isArray(j.vip)&&!vipW){vip=j.vip.map(vipRow);vipLoaded=true}document.body.classList.toggle('agent',role==='agent');dirty();renderCards();
 }
 /* آخر أرقام اتجابت بتتحفظ على الجهاز، فالأبليكيشن يفتح عليها فوراً وبعدين يحدّث */
 let fromCache=false;

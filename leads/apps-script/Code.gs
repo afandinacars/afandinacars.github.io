@@ -474,7 +474,7 @@ function rows_(s, w) {
   const n = s.getLastRow() - 1;
   return n > 0 ? s.getRange(2, 1, n, w || EV_HEAD.length).getValues() : [];
 }
-const compact_ = (r, day) => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, day, String(r[3]), String(r[6]), String(r[8]), String(r[9] || '')];
+const compact_ = (r, day) => [String(r[0]), r[1] instanceof Date ? r[1].getTime() : +r[1] || 0, day, String(r[3]), String(r[6]), String(r[8]), String(r[9] || ''), String(r[11] || '')];
 
 function summarize_(rows, from, recentFrom) {
   const aggM = {}, recent = [];
@@ -564,14 +564,14 @@ function save_(ops, agents) {
       if (di >= 0) { ddata[di][13] = cid; if (dadded.indexOf(ddata[di]) < 0) dchg[di] = 1; }
       const vid = String(o.vid || (di >= 0 ? ddata[di][12] : '') || ''), v = vid ? vipSet(vid, o.agent, 'sold') : null;
       const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, SRCS[src] || '', src, safe_(String(o.car || '').trim().slice(0, 80)), '',
-        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : '', v ? vid : '', di >= 0 ? did : ''];
+        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : safe_(String(o.cname || (di >= 0 ? ddata[di][11] : '') || '').trim().slice(0, 60)), v ? vid : '', di >= 0 ? did : ''];
       sdata.push(row); sadded.push(row); ids.add(cid);
     } else if (o.t === 'dep') {
       const cid = String(o.cid || '');
       if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid) || ids.has(cid) || !CATS[o.cat]) return;
       const vid = String(o.vid || ''), v = vid ? vipSet(vid, o.agent, 'dep') : null;
       const row = [cid, now, day, o.agent, names[o.agent], CATS[o.cat], o.cat, '', '', safe_(String(o.car || '').trim().slice(0, 80)), '',
-        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : '', v ? vid : '', ''];
+        v ? safe_([String(v[5]), String(v[6])].filter(Boolean).join(' · ')) : safe_(String(o.cname || '').trim().slice(0, 60)), v ? vid : '', ''];
       ddata.push(row); dadded.push(row); ids.add(cid);
     } else if (o.t === 'undep') {
       for (let i = ddata.length - 1; i >= 0; i--) {
