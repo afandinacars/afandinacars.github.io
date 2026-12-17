@@ -269,7 +269,7 @@ tr.tot td{font-weight:800;border-bottom:0}
 .bar .tr i{display:block;height:100%;border-radius:7px}
 .bar .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}
 .bar b small{font-weight:400;color:var(--mute);font-size:13px}.bar b{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tg .bar{grid-template-columns:8.5em minmax(0,1fr) 7.5em}
+.tg .bar .dp{display:block;font-size:12px;font-weight:700;color:var(--c4)}.tg .bar{grid-template-columns:8.5em minmax(0,1fr) 7.5em}
 @media(max-width:720px){.grid2{grid-template-columns:1fr}}
 @media(max-width:420px){.bar{grid-template-columns:7em minmax(0,1fr) 5.5em}.tg .bar{grid-template-columns:7em minmax(0,1fr) 6.5em}}
 </style>
@@ -605,12 +605,13 @@ function renderTargets(){
   const t=todayK,from=t.slice(0,8)+'01',{m}=sagg(from,t),now=parse(t);
   const dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),pace=now.getDate()/dim;
   $('#tgT').textContent='🚗 تارجت مبيعات '+now.toLocaleDateString('ar-EG',{month:'long'});
-  const list=AG.filter(a=>a.target>0&&(a.active||m[a.key])).map(a=>({a,v:m[a.key]})).sort((p,q)=>q.v/q.a.target-p.v/p.a.target);
+  const od={};for(const r of openDeps())od[r.agent]=(od[r.agent]||0)+1;
+  const list=AG.filter(a=>a.target>0&&(a.active||m[a.key])).map(a=>({a,v:m[a.key],o:od[a.key]||0})).sort((p,q)=>q.v/q.a.target-p.v/p.a.target);
   if(!list.length){$('#tg').innerHTML='';$('#tgN').textContent='لسه مفيش تارجت. اكتب تارجت كل سيلز (عدد العربيات المباعة في الشهر) في عمود "تارجت الشهر" في تاب السيلز في الشيت.';return}
-  const T=list.reduce((s,x)=>s+x.a.target,0),D=list.reduce((s,x)=>s+x.v,0);
-  $('#tg').innerHTML=[...list,{a:{name:'الكل',target:T},v:D}].map(({a,v})=>{const p=v/a.target,ok=p>=pace;
-    return `<div class="bar"${a.name==='الكل'?' style="font-weight:800"':''}><span>${esc(a.name)}</span><div class="tr"><i style="width:${Math.min(100,p*100).toFixed(1)}%;background:var(${ok?'--c3':'--red'})"></i><u style="inset-inline-start:${(pace*100).toFixed(1)}%"></u></div><b>${ar(v)} / ${ar(a.target)} <small>(${ar(Math.round(p*100))}٪)</small></b></div>`}).join('');
-  $('#tgN').textContent=`الخط الرفيع = المفروض يكونوا وصلوا لفين النهارده (يوم ${ar(now.getDate())} من ${ar(dim)}). الأخضر ماشي على التارجت، والأحمر متأخر.`;
+  const T=list.reduce((s,x)=>s+x.a.target,0),D=list.reduce((s,x)=>s+x.v,0),O=list.reduce((s,x)=>s+x.o,0);
+  $('#tg').innerHTML=[...list,{a:{name:'الكل',target:T},v:D,o:O}].map(({a,v,o})=>{const p=v/a.target,ok=p>=pace;
+    return `<div class="bar"${a.name==='الكل'?' style="font-weight:800"':''}><span>${esc(a.name)}${o?`<small class="dp">💰 ${ar(o)} عربون</small>`:''}</span><div class="tr"><i style="width:${Math.min(100,p*100).toFixed(1)}%;background:var(${ok?'--c3':'--red'})"></i><u style="inset-inline-start:${(pace*100).toFixed(1)}%"></u></div><b>${ar(v)} / ${ar(a.target)} <small>(${ar(Math.round(p*100))}٪)</small></b></div>`}).join('');
+  $('#tgN').textContent=`الخط الرفيع = المفروض يكونوا وصلوا لفين النهارده (يوم ${ar(now.getDate())} من ${ar(dim)}). الأخضر ماشي على التارجت، والأحمر متأخر. 💰 = عرابين مفتوحة لسه ما اتحولتش لبيعة (مش داخلة في التارجت، وبتنزل أول ما العميل يتعاقد).`;
 }
 function renderBoard(){
   const [from,to,label]=inRange(),{m,src}=agg(from,to),S=sagg(from,to);
