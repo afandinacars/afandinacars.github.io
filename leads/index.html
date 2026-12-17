@@ -117,7 +117,7 @@ input[type=date],input[type=text],input[type=search]{min-height:46px;padding:8px
 .sale .m{background:var(--line);color:var(--ink);font-size:24px}
 .sale .p{background:var(--ink);color:var(--bg);font-size:16px}
 .sale span{font-weight:700;white-space:nowrap}.sale span b{font-size:22px}
-.sale.dep{border-color:var(--c4);margin-top:6px}.sale.dep .p{background:var(--c4);color:#fff}
+.sale.dep{border-color:var(--c4);margin-top:6px}.sale .cv{grid-column:1/-1;background:var(--c3);color:#fff;font-size:16px}.sale .cv[hidden]{display:none}.sale.dep .p{background:var(--c4);color:#fff}
 #depPick[hidden]{display:none}#depSel{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:0 10px;margin:4px 0 8px}
 .k.big .ks{font-style:normal;font-size:14px;font-weight:700;color:#1b1a1c;width:100%}
 #cats2{margin:10px 0 0}
@@ -424,7 +424,7 @@ function agg(from,to){
 }
 /* العرابين في فترة لكل سيلز */
 function dagg(from,to){const m={};let all=0;for(const a of AG)m[a.key]=0;
-  for(const [k,n] of view().dcells){if(n<=0)continue;const [day,agent]=k.split('|');if(day<from||day>to||!(agent in m))continue;m[agent]+=n;all+=n}
+  for(const {day,agent} of view().dopen){if(day<from||day>to||!(agent in m))continue;m[agent]++;all++}
   return {m,all}}
 const openDeps=a=>view().dopen.filter(r=>!a||r.agent===a);
 const dayCounts=(day,a)=>agg(day,day).m[a]||zc();
@@ -455,7 +455,7 @@ function renderCards(){
   $('#cards').innerHTML=act.length?act.map(({key:a,name:n,so})=>`<div class="card" data-a="${a}"><div class="ch"><strong>${esc(n)}</strong>${so?'<span class="tag" style="background:var(--line);color:inherit">مبيعات وتارجت بس</span>':`<span class="tag" id="nx_${a}" hidden>عليه الدور</span><button class="abs" data-abs="${a}" aria-pressed="false">غايب</button><b id="t_${a}">٠</b>`}</div>
 ${so?'':`<div class="mini">${CAT.map(([k,cn,v])=>`<div class="cell" style="--c:var(${v})"><span>${cn}</span><div class="st"><button class="m" data-a="${a}" data-k="${k}" data-s="-1" aria-label="إلغاء آخر عميل ${cn} — ${esc(n)}">−</button><output id="n_${a}_${k}" aria-live="polite">٠</output><button data-a="${a}" data-k="${k}" data-s="1" aria-label="عميل جديد ${cn} — ${esc(n)}">+</button></div></div>`).join('')}</div>`}
 <div class="sale"><button class="m" data-unsale="${a}" aria-label="إلغاء آخر عربية اتباعت — ${esc(n)}">−</button><span>مبيعات: <b id="s_${a}">٠</b></span><button class="p" data-sale="${a}">🚗 عربية اتباعت</button></div>
-<div class="sale dep"><button class="m" data-undep="${a}" aria-label="إلغاء آخر عربون — ${esc(n)}">−</button><span>عربون: <b id="d_${a}">٠</b></span><button class="p" data-dep="${a}">💰 دفع عربون</button></div></div>`).join('')
+<div class="sale dep"><button class="m" data-undep="${a}" aria-label="إلغاء آخر عربون — ${esc(n)}">−</button><span>عربون: <b id="d_${a}">٠</b></span><button class="p" data-dep="${a}">💰 دفع عربون</button><button class="cv" data-conv="${a}" hidden></button></div></div>`).join('')
   :'<p class="note">مفيش سيلز لسه. ضيف أسماءهم في تاب "السيلز" في الشيت.</p>';
 }
 function st(t,ok){const e=$('#saveSt');e.textContent=t;e.classList.toggle('ok',!!ok)}
@@ -469,7 +469,7 @@ function renderEntry(){
     for(const [k] of CAT){$(`#n_${a}_${k}`).textContent=ar(f[k]);T[k]+=f[k]}
     const off=vw.absent.has(cur.day+'|'+a);$(`[data-abs="${a}"]`).setAttribute('aria-pressed',off);$(`.card[data-a="${a}"]`).classList.toggle('off',off)}
   const S=sagg(cur.day,cur.day);for(const {key:a} of active())$('#s_'+a).textContent=ar(S.m[a]);
-  const DG=dagg(cur.day,cur.day);for(const {key:a} of active())$('#d_'+a).textContent=ar(DG.m[a]);
+  const DG=dagg(cur.day,cur.day);for(const {key:a} of active()){$('#d_'+a).textContent=ar(DG.m[a]);const cv=$(`[data-conv="${a}"]`),on=openDeps(a).length;cv.hidden=!on;cv.textContent='✅ العميل اتعاقد — حوّل العربون لبيعة'+(on>1?` (${ar(on)})`:'')}
   $('#mySum').textContent=ar(tot(T));
   $('#catSum').innerHTML=CAT.map(([k,n,v])=>`<span><i style="background:var(${v})"></i>${n}: <strong>${ar(T[k])}</strong></span>`).join('')+`<span>🚗 اتباع: <strong>${ar(S.all)}</strong></span><span>💰 عربون: <strong>${ar(DG.all)}</strong></span>`;
   renderTurn();
@@ -500,6 +500,7 @@ function canWrite(){if(!connected||!writable){toast(connected?'انت داخل �
 $('#cards').addEventListener('click',e=>{
   const sb=e.target.closest('button[data-sale]');if(sb){if(canWrite())openPick(sb.dataset.sale);return}
   const dp=e.target.closest('button[data-dep]');if(dp){if(canWrite())openPick(dp.dataset.dep,'dep');return}
+  const cv=e.target.closest('button[data-conv]');if(cv){if(canWrite())openPick(cv.dataset.conv,'conv');return}
   const ud=e.target.closest('button[data-undep]');
   if(ud){if(!canWrite())return;const a=ud.dataset.undep;if(!openDeps(a).some(r=>r.day===cur.day)){toast('مفيش عربون مفتوح اتسجل اليوم ده عشان يتلغي');return}send({t:'undep',day:cur.day,agent:a});toast(`اتلغى آخر عربون — ${AGN[a]}`);return}
   const ub=e.target.closest('button[data-unsale]');
@@ -527,7 +528,16 @@ function openPick(a,mode){
   $('#depSel').innerHTML='<option value="">— بيعة جديدة مش من عربون —</option>'+dl.map(r=>`<option value="${esc(r.id)}">${esc([parse(r.day).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}),CATN[r.cat],r.car,r.client].filter(Boolean).join(' · '))}</option>`).join('');
   $('#carIn').value='';$$('#saleCats button').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('#vipSel').value='';fillVipPick();if(!vipLoaded)loadVip();
+  if(pick.mode==='conv'){
+    $('#pickT').textContent=`✅ العميل اتعاقد — ${AGN[a]}`;
+    $('#pickSub').textContent=dl.length>1?'اختار العربون بتاع العميل ده ودوس سجّل.':'هيتسجل بيعة والعربون هيتشال لوحده.';
+    $('#saleOk').textContent='✅ حوّل لبيعة';
+  }
   $('#pick').hidden=false;$('#saleCats button').focus();
+  if(pick.mode==='conv'){
+    $('#depSel').options[0].textContent='— اختار العربون —';
+    if(dl.length===1){$('#depSel').value=dl[0].id;$('#depSel').dispatchEvent(new Event('change'))}
+  }
 }
 /* العملاء المهمين المفتوحين للسيلز ده — يختار منهم اللي اشترى */
 function fillVipPick(){if(!pick)return;const sel=$('#vipSel'),cur=sel.value;
@@ -544,6 +554,7 @@ $('#pickX').addEventListener('click',closePick);
 $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick()});
 $('#saleOk').addEventListener('click',()=>{if(!pick)return;const {a,k}=pick;
+  if(pick.mode==='conv'&&!$('#depSel').value){toast('اختار العربون الأول');return}
   if(!k){toast('اختار التصنيف الأول');return}
   const vid=$('#vipPick').hidden?'':$('#vipSel').value,vv=vip.find(x=>x.id===vid),car=$('#carIn').value.trim().slice(0,80);
   if(pick.mode==='dep'){if(vv){vv.st='dep';vv.upd=Date.now()}
@@ -774,7 +785,7 @@ function renderMine(){
   $('#m0').textContent=ar(cnt(r=>r.day===t));$('#m7').textContent=ar(cnt(r=>r.day>=w&&r.day<=t));
   $('#mPL').textContent=new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleDateString('ar-EG',{month:'long'});$('#mP').textContent=ar(cnt(r=>r.day.startsWith(prev)));
   /* العرابين */
-  const dm=myDagg.reduce((x,[day,n])=>x+(day.startsWith(mon)?n:0),0),dl=[...myDeps].sort((x,y)=>y.ts-x.ts);
+  const dm=myDeps.filter(r=>r.day.startsWith(mon)).length,dl=[...myDeps].sort((x,y)=>y.ts-x.ts);
   $('#mDepN').textContent=`${ar(dl.length)} عميل دفع عربون ولسه ما كملش · ${ar(dm)} عربون الشهر ده. العربون بيتحسب في التارجت لما يتحوّل لبيعة.`;
   $('#mDep').innerHTML=dl.length?'<thead><tr><th>اليوم</th><th>التصنيف</th><th>العربية</th><th>العميل</th></tr></thead><tbody>'+dl.map(r=>`<tr><td>${esc(parse(r.day).toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'short'}))}</td><td>${esc(CATN[r.cat]||r.cat)}</td><td>${esc(r.car)||'—'}</td><td>${esc(r.client)||'—'}</td></tr>`).join('')+'</tbody>':'';
   /* العملاء اللي اتوزعوا عليه */
