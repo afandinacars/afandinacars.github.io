@@ -298,10 +298,21 @@ open(os.path.join(repo,'404.html'),'w',encoding='utf-8').write('<!doctype html><
 import html as _h, shutil as _sh, datetime as _dt
 SITE="https://afandinacars.com/"
 _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',out,re.S).group(1).replace('\\u003c','<'))
+# brand names as Encar spells them -> the name people search for (the URL slug stays the same)
+BRAND_FIX={"KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
+for _c in _inv.get('cars',[]):
+    if _c.get('brand') in BRAND_FIX: _c['brand']=BRAND_FIX[_c['brand']]
 FUEL={"petrol":"بنزين","diesel":"ديزل","hybrid":"هايبرد","ev":"كهرباء","lpg":"غاز"}
 BR={"eg-10r":"العاشر من رمضان — مصر","eg-nasr":"مدينة نصر — مصر","sa-ryd":"الرياض — السعودية","kr":"في كوريا — جاهزة للشحن"}
-AR_BRAND={"Kia":"كيا","Hyundai":"هيونداي","Genesis":"جينيسيس","Mercedes-Benz":"مرسيدس","BMW":"بي إم دبليو","Lexus":"لكزس","Toyota":"تويوتا","Land Rover":"لاند روفر","Ford":"فورد","KG Mobility":"كي جي موبيليتي","SsangYong":"سانج يونج","Renault Korea":"رينو كوريا","Chevrolet":"شيفروليه"}
-AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"كرنفال","Tucson":"توسان","Santa Fe":"سانتافي","Palisade":"باليسيد","K5":"K5","K8":"K8","Seltos":"سيلتوس","Elantra":"إلنترا","Sonata":"سوناتا","Grandeur":"جرانديور","Staria":"ستاريا","EV9":"EV9","EV6":"EV6","Ioniq 5":"أيونيك 5","GV70":"GV70","GV80":"GV80","G80":"G80","Mohave":"موهافي","Niro":"نيرو","Avante":"أفانتي","Azera":"أزيرا","Ray":"راي","C-Class":"سي كلاس","E-Class":"إي كلاس","S-Class":"إس كلاس","GLC-Class":"جي إل سي","GLE-Class":"جي إل إي","G-Class":"جي كلاس","5-Series":"الفئة الخامسة","3-Series":"الفئة الثالثة","7-Series":"الفئة السابعة","X3":"X3","X4":"X4","X5":"X5","X6":"X6","Torres":"توريس"}
+AR_BRAND={"Kia":"كيا","Hyundai":"هيونداي","Genesis":"جينيسيس","Mercedes-Benz":"مرسيدس","BMW":"بي إم دبليو","Lexus":"لكزس","Toyota":"تويوتا","Land Rover":"لاند روفر","Ford":"فورد","KG Mobility":"كي جي موبيليتي","SsangYong":"سانج يونج","Renault Korea":"رينو كوريا","Chevrolet":"شيفروليه",
+  "KG Mobility SsangYong":"كي جي موبيليتي سانج يونج","Cadillac":"كاديلاك","Jeep":"جيب","Lamborghini":"لامبورغيني","Rolls-Royce":"رولز رويس",
+  "Porsche":"بورش","Audi":"أودي","Volkswagen":"فولكس فاجن","Volvo":"فولفو","Mini":"ميني","Bentley":"بنتلي","Ferrari":"فيراري","Maserati":"مازيراتي","Tesla":"تسلا","Nissan":"نيسان","Honda":"هوندا"}
+AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"كرنفال","Tucson":"توسان","Santa Fe":"سانتافي","Palisade":"باليسيد","K5":"K5","K8":"K8","Seltos":"سيلتوس","Elantra":"إلنترا","Sonata":"سوناتا","Grandeur":"جرانديور","Staria":"ستاريا","EV9":"EV9","EV6":"EV6","Ioniq 5":"أيونيك 5","GV70":"GV70","GV80":"GV80","G80":"G80","Mohave":"موهافي","Niro":"نيرو","Avante":"أفانتي","Azera":"أزيرا","Ray":"راي","C-Class":"سي كلاس","E-Class":"إي كلاس","S-Class":"إس كلاس","GLC-Class":"جي إل سي","GLE-Class":"جي إل إي","G-Class":"جي كلاس","5-Series":"الفئة الخامسة","3-Series":"الفئة الثالثة","7-Series":"الفئة السابعة","X3":"X3","X4":"X4","X5":"X5","X6":"X6","Torres":"توريس",
+  "Actyon":"أكتيون","Escalade":"إسكاليد","Wrangler":"رانجلر","Cherokee":"شيروكي","Grand Cherokee":"جراند شيروكي","Urus":"أوروس","Ghost":"جوست","Cullinan":"كولينان",
+  "Range Rover Sport":"رينج روفر سبورت","Range Rover":"رينج روفر","Range Rover Velar":"رينج روفر فيلار","Defender":"ديفندر",
+  "A-Class":"إيه كلاس","CLE-Class":"سي إل إي","GLA-Class":"جي إل إيه","GLB-Class":"جي إل بي","GLS-Class":"جي إل إس","CLA-Class":"سي إل إيه","4-Series":"الفئة الرابعة","X7":"X7",
+  "G90":"G90","GV60":"GV60","Casper":"كاسبر","Kona":"كونا","Venue":"فينيو","Morning":"مورنينج","K3":"K3","K9":"K9","Sonet":"سونيت","Tivoli":"تيفولي","Korando":"كوراندو","Rexton":"ريكستون"}
+AR_MODEL["Avante"]="إلنترا أفانتي"  # Avante is the Korean name of the Elantra; Egypt searches "النترا"
 SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis',re.I)
 def _slug(t): return re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',str(t or '').lower())).strip('-')
 def _markets(c):
@@ -319,7 +330,7 @@ import urllib.parse as _up
 CUR={"EGP":"ج.م","SAR":"ر.س","USD":"$","KRW":"₩"}
 cdir=os.path.join(repo,'car')
 if os.path.isdir(cdir): _sh.rmtree(cdir)
-urls=[SITE]; items=[]; _seo_links=[]
+urls=[SITE]; items=[]; _seo_links=[]; _lastmod={}
 for c in _inv.get('cars',[]):
     if c.get('status')=='sold': continue
     cid=re.sub(r'[^A-Za-z0-9-]','',c.get('id',''))
@@ -337,7 +348,9 @@ for c in _inv.get('cars',[]):
     _mk=_markets(c)
     where="مصر والسعودية" if _mk=={'eg','sa'} else ("السعودية" if 'sa' in _mk else "مصر")
     _bslug=_slug(c.get('brand')); _mslug=_slug(c.get('model'))
-    seo_t=f"{ar+' ' if ar else ''}{name} للبيع في {where}" + (f" — {c['color']}" if c.get('color') else "")
+    _cond="زيرو" if c.get('km')==0 or str(c.get('inspection') or '').strip()=="زيرو" else ("مستعملة" if isinstance(c.get('km'),(int,float)) else "")
+    _en=" ".join(str(x) for x in [c.get('brand'),c.get('model'),c.get('trim')] if x)
+    seo_t=" ".join(x for x in [ar or _en,str(c.get('year') or ''),_cond,"للبيع في "+where] if x)+" — "+_en+(f" {c['color']}" if c.get('color') else "")
     pr=c.get('prices') or {}
     plines=[]
     for k,lbl in (('eg','مصر'),('sa','السعودية')):
@@ -416,9 +429,9 @@ try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{metho
     if c.get('year'): item["vehicleModelDate"]=str(c['year'])
     if c.get('color'): item["color"]=c['color']
     if isinstance(c.get('km'),(int,float)): item["mileageFromOdometer"]={"@type":"QuantitativeValue","value":c['km'],"unitCode":"KMT"}
-    items.append(item); _seo_links.append((url,seo_t))
+    items.append(item); _seo_links.append((url,seo_t)); _lastmod[url]=str(c.get('addedAt') or '')[:10]
     _cards.append({"url":url,"t":seo_t,"img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
-                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',
+                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',"d":str(c.get('addedAt') or '')[:10],
                    "psa":next((x for x in plines if x.startswith('السعودية:')),None) or (plines[0] if 'sa' in _mk and _mk!={'eg','sa'} else "السعر عند التواصل")})
     _ld1=dict(item);_ld1['name']=seo_t;_ld1['description']=desc2[:500]
     if phs: _ld1['image']=[SITE+'assets/cars/'+x['id']+'.jpg' for x in phs[:8]]
@@ -479,7 +492,7 @@ footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}<
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer></body></html>"""
     os.makedirs(os.path.join(repo,path),exist_ok=True)
     open(os.path.join(repo,path,'index.html'),'w',encoding='utf-8').write(page)
-    urls.append(url)
+    urls.append(url); _lastmod[url]=max([k.get("d") or "" for k in cards]+[""])
 def _n(n): return "عربية واحدة" if n==1 else ("عربيتين" if n==2 else (f"{n} عربيات" if 3<=n<=10 else f"{n} عربية"))
 def _ar(b,m=None): return " ".join(x for x in [AR_BRAND.get(b) or b,(AR_MODEL.get(m) or m) if m else None] if x)
 _landings=[]
@@ -492,7 +505,7 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
     for k in cs:
         if k["m"]: models.setdefault(k["m"],[]).append(k)
     rel=[(f"cars/{b}/{m}/",_ar(B,v[0]["model"])+" للبيع") for m,v in models.items()]
-    title=f"{_ar(B)} {B} مستوردة من كوريا للبيع في {where}"
+    title=f"عربيات {_ar(B)} مستعملة وزيرو للبيع في {where} — {B} من كوريا"
     intro=(f"عربيات {_ar(B)} ({B}) متاحة دلوقتي عند أفندينا موتورز: {_n(len(cs))} مفحوصة من كوريا الجنوبية، "
            +("سعرها شامل التوصيل للرياض. " if where=="السعودية" else "")+"اختار العربية وكلمنا على واتساب للسعر النهائي والتفاصيل.")
     _landing(f"cars/{b}/",title,f"{_ar(B)} للبيع — {B}",intro,cs,[(f"cars/{b}/",_ar(B))],rel+[("saudi/","سيارات للبيع في السعودية"),("egypt/","سيارات للبيع في مصر")])
@@ -503,7 +516,8 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         yt=(f" {yrs[0]}" if len(yrs)==1 else (f" {yrs[0]}–{yrs[-1]}" if yrs else ""))
         intro2=(f"{_ar(B,M)} ({B} {M}){yt} مستوردة من كوريا الجنوبية للبيع في {w2}: {_n(len(v))} متاحة عند أفندينا موتورز بالصور والمواصفات والممشى ونتيجة الفحص. "
                 +("السعر شامل التوصيل للرياض. " if w2=="السعودية" else "")+"كلمنا على واتساب للسعر النهائي.")
-        _landing(f"cars/{b}/{m}/",f"{_ar(B,M)} {B} {M}{yt} للبيع في {w2}",f"{_ar(B,M)} للبيع — {B} {M}",intro2,v,
+        _cw=" و".join(x for x in [("مستعملة" if any((k.get("km") or 0)>0 for k in v) else ""),("زيرو" if any(k.get("km")==0 for k in v) else "")] if x)
+        _landing(f"cars/{b}/{m}/",f"{_ar(B,M)}{yt} {_cw} للبيع في {w2} — {B} {M}".replace("  "," "),f"{_ar(B,M)} للبيع — {B} {M}",intro2,v,
                  [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")]
                  +([(f"saudi/{b}/{m}/",_ar(B,M)+" للبيع في الرياض")] if 'sa' in mk2 else []),
                  canonical=(SITE+f"saudi/{b}/{m}/" if mk2=={'sa'} else None))
@@ -571,7 +585,8 @@ for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار 
              [(u,t) for u,t in _landings])
     _landings.append((path,f"سيارات للبيع في {where}"))
 today=_dt.date.today().isoformat()
-open(os.path.join(repo,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"  <url><loc>{_h.escape(u)}</loc><lastmod>{today}</lastmod></url>\n" for u in urls)+'</urlset>\n')
+_lastmod[SITE]=max([v for v in _lastmod.values() if v]+[today])
+open(os.path.join(repo,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"  <url><loc>{_h.escape(u)}</loc><lastmod>{_lastmod.get(u) or today}</lastmod></url>\n" for u in dict.fromkeys(urls))+'</urlset>\n')
 open(os.path.join(repo,'robots.txt'),'w').write("User-agent: *\nAllow: /\nSitemap: "+SITE+"sitemap.xml\n")
 ld={"@context":"https://schema.org","@graph":[{"@type":"AutoDealer","name":"أفندينا موتورز — AFANDINA MOTORS","url":SITE,"logo":SITE+"assets/logo.png","image":SITE+"assets/og-cover.jpg",
   "telephone":["+201113298457","+966569634665"],
@@ -583,6 +598,9 @@ ld={"@context":"https://schema.org","@graph":[{"@type":"AutoDealer","name":"أف
 ldjs=json.dumps(ld,ensure_ascii=False).replace('<','\\u003c')
 idx=open(os.path.join(repo,'index.html'),encoding='utf-8').read()
 idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script></head>',1)
+# home title/description with the words people search ("عربيات/سيارات كورية مستعملة وزيرو للبيع")
+idx=re.sub(r'<title>[^<]*</title>','<title>أفندينا موتورز | سيارات كورية مستعملة وزيرو للبيع في مصر والسعودية</title>',idx,count=1)
+idx=re.sub(r'(<meta name="description" content=")[^"]*"',lambda m:m.group(1)+_h.escape(f"معرض أفندينا موتورز: {len(items)} سيارة كورية مستعملة وزيرو مفحوصة للبيع في مصر (مدينة نصر والعاشر من رمضان) والسعودية (الرياض) — كيا، هيونداي، جينيسيس، مرسيدس وغيرها، بالصور والممشى ونتيجة الفحص. تواصل على واتساب.")+'"',idx,count=1)
 # plain links to every car page, so search engines find them without running the app
 _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t)}</a></li>' for u,t in _seo_links)
 _cat="".join(f'<li><a href="{_h.escape(u)}">{_h.escape(t)}</a></li>' for u,t in _landings)
