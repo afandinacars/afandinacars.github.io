@@ -331,6 +331,63 @@ CUR={"EGP":"ج.م","SAR":"ر.س","USD":"$","KRW":"₩"}
 cdir=os.path.join(repo,'car')
 if os.path.isdir(cdir): _sh.rmtree(cdir)
 urls=[SITE]; items=[]; _seo_links=[]; _lastmod={}
+# ---- facts that make each car page its own page (Google skipped ~110 near-identical new car pages) ----
+_live=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and not o.get('draft')]
+_bymodel={}
+for o in _live: _bymodel.setdefault((o.get('brand'),o.get('model')),[]).append(o)
+def _pr(o):
+    """one comparable number per car: (amount, currency) of the Saudi price, else the main price"""
+    q=(o.get('prices') or {}).get('sa') or {}
+    if isinstance(q.get('price'),(int,float)): return q['price'],q.get('currency')
+    if isinstance(o.get('price'),(int,float)): return o['price'],o.get('currency')
+    return None,None
+def _fmt(v,cur): return f"{int(v):,} {CUR.get(cur,cur or '')}"
+def _summary(c,ar,where):
+    """a short paragraph written from this car's own data (never invented: only fields the car has)"""
+    E=lambda t:_h.escape(str(t),quote=True)
+    nm=" ".join(x for x in [ar,str(c.get('trim') or '')] if x).strip()
+    out=[f"{nm} موديل {c['year']}" if c.get('year') else nm]
+    km=c.get('km')
+    if km==0: out.append("زيرو (0 كم)")
+    elif isinstance(km,(int,float)): out.append(f"ماشية {int(km):,} كم")
+    eng=[]
+    if FUEL.get(c.get('fuel') or ''): eng.append(FUEL[c['fuel']])
+    if isinstance(c.get('cc'),(int,float)) and c['cc']>0: eng.append(f"محرك {int(c['cc']):,} سي سي")
+    if c.get('hp'): eng.append(f"{c['hp']} حصان")
+    if eng: out.append(" ".join(eng))
+    if c.get('trans'): out.append("ناقل "+str(c['trans']))
+    if DRIVE.get(c.get('drive') or ''): out.append(DRIVE[c['drive']])
+    if c.get('seats'): out.append(f"{c['seats']} مقاعد")
+    col=" ".join(x for x in [("لونها "+str(c['color'])) if c.get('color') else "",("وفرشها "+str(c['interior'])) if c.get('interior') else ""] if x)
+    if col: out.append(col)
+    t="، ".join(out)+"."
+    if c.get('inspection'): t+=f" نتيجة الفحص: {c['inspection']}."
+    if BR.get(c.get('branch') or ''): t+=f" مكانها: {BR[c['branch']]}."
+    pr=c.get('prices') or {}
+    ps=[f"{lbl} {_fmt(q['price'],q.get('currency'))}"+(f" ({q['note']})" if q.get('note') else "") for k,lbl in (('eg','السعر في مصر'),('sa','السعر في السعودية')) for q in [pr.get(k) or {}] if isinstance(q.get('price'),(int,float))]
+    if ps: t+=" "+"، ".join(ps)+"."
+    # where it stands among the same model on the site
+    sib=[o for o in _bymodel.get((c.get('brand'),c.get('model')),[]) if o.get('id')!=c.get('id')]
+    if sib:
+        t+=f" عندنا كمان {len(sib)} {ar or c.get('model')} تانية متاحة"
+        kms=[o['km'] for o in sib if isinstance(o.get('km'),(int,float))]
+        if isinstance(km,(int,float)) and kms and km<min(kms): t+=f"، ودي أقل واحدة فيهم ممشى"
+        v,cur=_pr(c); vs=[_pr(o) for o in sib]; vs=[x for x,y in vs if x is not None and y==cur]
+        if v is not None and vs and v<min(vs): t+=f"، وأقلهم سعر"
+        t+="."
+    return E(t)
+def _compare(c,ar):
+    """a small table of the same model on the site (year, km, price) with links: real, page-specific data"""
+    E=lambda t:_h.escape(str(t),quote=True)
+    sib=[o for o in _bymodel.get((c.get('brand'),c.get('model')),[]) if o.get('id')!=c.get('id')]
+    if not sib: return ''
+    sib.sort(key=lambda o:(abs((o.get('year') or 0)-(c.get('year') or 0)),abs((o.get('km') or 0)-(c.get('km') or 0))))
+    rows=""
+    for o in sib[:8]:
+        v,cur=_pr(o); oid=re.sub(r"[^A-Za-z0-9-]","",o.get('id',''))
+        rows+=(f'<tr><td><a href="{SITE}car/{E(oid)}/">{E(" ".join(str(x) for x in [o.get("trim"),o.get("color")] if x) or "عرض")}</a></td><td>{E(o.get("year") or "")}</td>'
+               f'<td>{E(f"{int(o["km"]):,} كم" if isinstance(o.get("km"),(int,float)) else "")}</td><td>{E(_fmt(v,cur) if v is not None else "عند التواصل")}</td></tr>')
+    return (f'<h2>مقارنة مع {E(ar or c.get("model") or "")} التانية عندنا</h2><div style="overflow-x:auto"><table class="cmp"><tr><th>الفئة واللون</th><th>السنة</th><th>الممشى</th><th>السعر</th></tr>{rows}</table></div>')
 for c in _inv.get('cars',[]):
     if c.get('status')=='sold': continue
     cid=re.sub(r'[^A-Za-z0-9-]','',c.get('id',''))
@@ -378,7 +435,8 @@ for c in _inv.get('cars',[]):
     # Search engines still reach every car through the sitemap and the brand/model pages.
     _pool=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and not o.get('draft') and o.get('id')!=c.get('id')]
     _pool.sort(key=lambda o:(0 if (o.get('brand'),o.get('model'))==(c.get('brand'),c.get('model')) else (1 if o.get('brand')==c.get('brand') else 2),-(o.get('added') or 0)))
-    others=_pool[:12]
+    _incmp={o.get('id') for o in sorted([o for o in _bymodel.get((c.get('brand'),c.get('model')),[]) if o.get('id')!=c.get('id')],key=lambda o:(abs((o.get('year') or 0)-(c.get('year') or 0)),abs((o.get('km') or 0)-(c.get('km') or 0))))[:8]}
+    others=[o for o in _pool if o.get('id') not in _incmp][:12]
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''),"item":f"{SITE}cars/{_bslug}/"},{"@type":"ListItem","position":3,"name":seo_t,"item":url}]}]}
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -403,6 +461,7 @@ h1{{font-size:1.45rem;line-height:1.35;margin:.4rem 0 .6rem;text-wrap:balance}}
 table{{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;margin:8px 0 18px}}th,td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}}th{{width:38%;color:var(--mut);font-weight:600}}
 .gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0 18px}}.gal img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in;background:var(--line)}}
 .note{{background:var(--card);border-radius:12px;padding:14px 16px;white-space:normal}}h2{{font-size:1.15rem;margin:1.4rem 0 .4rem}}
+.sum{{background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 14px}}table.cmp th{{width:auto}}table.cmp a{{color:var(--acc)}}
 ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}
 </style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
@@ -411,10 +470,12 @@ ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(-
 <h1>{E(seo_t)}</h1>{hero}
 <div class="price">{"".join(f"<div>{E(x)}</div>" for x in plines)}</div>
 <div class="btns">{btns}<a class="b all" href="{E(target)}">افتحها في المعرض (صور ومقارنة)</a></div>
+<p class="sum">{_summary(c,ar,where)}</p>
 <h2>المواصفات</h2><table>{rows}</table>
 {('<h2>الصور</h2><div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
 {('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
 <p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل والسعر النهائي.</p>
+{_compare(c,ar)}
 {('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p><a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
 <script>document.querySelectorAll(".gal img").forEach(function(i){{i.addEventListener("click",function(){{var h=document.querySelector(".hero");if(h){{h.src=i.dataset.full;h.scrollIntoView({{behavior:"smooth",block:"center"}})}}}})}});
@@ -431,7 +492,9 @@ try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{metho
     if isinstance(c.get('km'),(int,float)): item["mileageFromOdometer"]={"@type":"QuantitativeValue","value":c['km'],"unitCode":"KMT"}
     items.append(item); _seo_links.append((url,seo_t)); _lastmod[url]=str(c.get('addedAt') or '')[:10]
     _cards.append({"url":url,"t":seo_t,"img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
-                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',"d":str(c.get('addedAt') or '')[:10],
+                   "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',"color":c.get('color') or '',"fuel":c.get('fuel') or '',
+                   "pr":{k2:v2 for k2,v2 in {"sa":(lambda q:(q['price'],q.get('currency')) if isinstance(q.get('price'),(int,float)) else None)((c.get('prices') or {}).get('sa') or {}),
+                                              "any":_pr(c) if _pr(c)[0] is not None else None}.items() if v2},"d":str(c.get('addedAt') or '')[:10],
                    "psa":next((x for x in plines if x.startswith('السعودية:')),None) or (plines[0] if 'sa' in _mk and _mk!={'eg','sa'} else "السعر عند التواصل")})
     _ld1=dict(item);_ld1['name']=seo_t;_ld1['description']=desc2[:500]
     if phs: _ld1['image']=[SITE+'assets/cars/'+x['id']+'.jpg' for x in phs[:8]]
@@ -493,6 +556,29 @@ footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}<
     os.makedirs(os.path.join(repo,path),exist_ok=True)
     open(os.path.join(repo,path,'index.html'),'w',encoding='utf-8').write(page)
     urls.append(url); _lastmod[url]=max([k.get("d") or "" for k in cards]+[""])
+def _stats(v,sa=False):
+    """facts about one model on the site, from its own cars: years, km range, price range, colours, fuel"""
+    out=[]
+    kms=[k["km"] for k in v if isinstance(k.get("km"),(int,float))]
+    if kms:
+        z=sum(1 for x in kms if x==0)
+        if z==len(kms): out.append("كلها زيرو")
+        else:
+            u=[x for x in kms if x>0]
+            out.append(f"الممشى من {min(u):,} لـ {max(u):,} كم"+(f" (ومنها {z} زيرو)" if z else ""))
+    ps={}
+    for k in v:
+        _p=k.get("pr") or {}
+        q=(_p.get("sa") or (_p.get("any") if (_p.get("any") or (0,""))[1]=="SAR" else None)) if sa else _p.get("any")
+        if q: ps.setdefault(q[1],[]).append(q[0])
+    for cur,xs in ps.items():
+        if len(xs)>1 and min(xs)!=max(xs): out.append(f"الأسعار من {int(min(xs)):,} لـ {int(max(xs)):,} {CUR.get(cur,cur)}")
+        elif xs: out.append(f"السعر {int(xs[0]):,} {CUR.get(cur,cur)}")
+    cols=[x for x,_ in __import__('collections').Counter(k.get("color") for k in v if k.get("color")).most_common(5)]
+    if cols: out.append("الألوان المتاحة: "+"، ".join(cols))
+    fu=sorted({FUEL.get(k.get("fuel") or "") for k in v if FUEL.get(k.get("fuel") or "")})
+    if fu: out.append("الوقود: "+" و".join(fu))
+    return ("؛ ".join(out)+".") if out else ""
 def _n(n): return "عربية واحدة" if n==1 else ("عربيتين" if n==2 else (f"{n} عربيات" if 3<=n<=10 else f"{n} عربية"))
 def _ar(b,m=None): return " ".join(x for x in [AR_BRAND.get(b) or b,(AR_MODEL.get(m) or m) if m else None] if x)
 _landings=[]
@@ -515,7 +601,7 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         yrs=sorted({k["year"] for k in v if k["year"]})
         yt=(f" {yrs[0]}" if len(yrs)==1 else (f" {yrs[0]}–{yrs[-1]}" if yrs else ""))
         intro2=(f"{_ar(B,M)} ({B} {M}){yt} مستوردة من كوريا الجنوبية للبيع في {w2}: {_n(len(v))} متاحة عند أفندينا موتورز بالصور والمواصفات والممشى ونتيجة الفحص. "
-                +("السعر شامل التوصيل للرياض. " if w2=="السعودية" else "")+"كلمنا على واتساب للسعر النهائي.")
+                +("السعر شامل التوصيل للرياض. " if w2=="السعودية" else "")+_stats(v,sa=(w2=="السعودية"))+" كلمنا على واتساب للسعر النهائي.")
         _cw=" و".join(x for x in [("مستعملة" if any((k.get("km") or 0)>0 for k in v) else ""),("زيرو" if any(k.get("km")==0 for k in v) else "")] if x)
         _landing(f"cars/{b}/{m}/",f"{_ar(B,M)}{yt} {_cw} للبيع في {w2} — {B} {M}".replace("  "," "),f"{_ar(B,M)} للبيع — {B} {M}",intro2,v,
                  [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")]
@@ -541,7 +627,7 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         _sa_models.append((f"saudi/{b}/{m}/",f"{_ar(B,M)} للبيع في الرياض",B,M,yt,v,b,m))
 for path,label,B,M,yt,v,b,m in _sa_models:
     intro=(f"تبي {_ar(B,M)} ({B} {M}){yt}؟ عندنا {_ns(len(v))} مستوردة من كوريا الجنوبية، كل وحدة بصورها ومواصفاتها والممشى ونتيجة الفحص. "
-           "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب.")
+           "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب. "+_stats(v,sa=True))
     rel=[(u,t) for u,t,*_ in _sa_models if u!=path and _[0]==B][:8]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟"),("saudi/","كل السيارات في السعودية")]
     _landing(path,f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا",f"{_ar(B,M)} للبيع في الرياض — {B} {M}",intro,v,
              [("saudi/","السعودية"),(path,_ar(B,M))],rel,faq=SA_FAQ[:2]+SA_FAQ[4:5],sa=True)
