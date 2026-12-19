@@ -313,6 +313,11 @@ AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"ك�
   "A-Class":"إيه كلاس","CLE-Class":"سي إل إي","GLA-Class":"جي إل إيه","GLB-Class":"جي إل بي","GLS-Class":"جي إل إس","CLA-Class":"سي إل إيه","4-Series":"الفئة الرابعة","X7":"X7",
   "G90":"G90","GV60":"GV60","Casper":"كاسبر","Kona":"كونا","Venue":"فينيو","Morning":"مورنينج","K3":"K3","K9":"K9","Sonet":"سونيت","Tivoli":"تيفولي","Korando":"كوراندو","Rexton":"ريكستون"}
 AR_MODEL["Avante"]="إلنترا أفانتي"  # Avante is the Korean name of the Elantra; Egypt searches "النترا"
+# model names typed by hand in another case ("TUCSON") -> the spelling the Arabic names use ("Tucson")
+_MK={k.upper():k for k in AR_MODEL}
+for _c in _inv.get('cars',[]):
+    _m=str(_c.get('model') or '')
+    if _m and _m not in AR_MODEL and _m.upper() in _MK: _c['model']=_MK[_m.upper()]
 SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis',re.I)
 def _slug(t): return re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',str(t or '').lower())).strip('-')
 def _markets(c):
