@@ -86,7 +86,7 @@ def _public_inventory(html):
     for c in inv.get('cars',[]):
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
         # Mercedes, BMW and Genesis ship to Saudi only: Riyadh formula, never an Egypt price
-        if mode and re.search(r'mercedes|benz|bmw|genesis',str(c.get('brand','')),re.I):
+        if mode and re.search(r'mercedes|benz|bmw|genesis|ford',str(c.get('brand','')),re.I):
             mode='sa'
             if isinstance(c.get('prices'),dict): c['prices'].pop('eg',None)
         krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
@@ -318,7 +318,7 @@ _MK={k.upper():k for k in AR_MODEL}
 for _c in _inv.get('cars',[]):
     _m=str(_c.get('model') or '')
     if _m and _m not in AR_MODEL and _m.upper() in _MK: _c['model']=_MK[_m.upper()]
-SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis',re.I)
+SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
 def _slug(t): return re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',str(t or '').lower())).strip('-')
 def _markets(c):
     """which country pages a car belongs on: Saudi, Egypt or both"""
