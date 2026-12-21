@@ -5,6 +5,12 @@ import sys,re,os,json,hashlib
 src,repo=sys.argv[1],sys.argv[2]
 # optional 3rd argument: a folder of car JSON files exported from the staff dashboard's database
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
+# Mercedes, BMW, Genesis, Ford, and the petrol Grandeur ship to Saudi only
+SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
+SA_ONLY_MODEL=re.compile(r'grandeur|그랜저|جراندير|جرانديور|غراندير',re.I)
+def _sa_only(c):
+    if SA_ONLY.search(str(c.get('brand',''))): return True
+    return bool(SA_ONLY_MODEL.search(str(c.get('model','')))) and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين')
 _TXT=('brand','model','trim','body','fuel','trans','drive','color','interior','inspection','branch','status','currency','note','video','addedAt')
 _NUMS=('year','km','cc','hp','seats','krw','price')
 def _staff_cars():
@@ -86,7 +92,7 @@ def _public_inventory(html):
     for c in inv.get('cars',[]):
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
         # Mercedes, BMW and Genesis ship to Saudi only: Riyadh formula, never an Egypt price
-        if mode and re.search(r'mercedes|benz|bmw|genesis|ford',str(c.get('brand','')),re.I):
+        if mode and _sa_only(c):
             mode='sa'
             if isinstance(c.get('prices'),dict): c['prices'].pop('eg',None)
         krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
@@ -318,12 +324,11 @@ _MK={k.upper():k for k in AR_MODEL}
 for _c in _inv.get('cars',[]):
     _m=str(_c.get('model') or '')
     if _m and _m not in AR_MODEL and _m.upper() in _MK: _c['model']=_MK[_m.upper()]
-SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
 def _slug(t): return re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',str(t or '').lower())).strip('-')
 def _markets(c):
     """which country pages a car belongs on: Saudi, Egypt or both"""
     pr=c.get('prices') or {}
-    if SA_ONLY.search(str(c.get('brand',''))): return {'sa'}
+    if _sa_only(c): return {'sa'}
     if pr.get('eg') and pr.get('sa'): return {'eg','sa'}
     b=str(c.get('branch',''))
     if b.startswith('sa') or c.get('currency')=='SAR': return {'sa'}
