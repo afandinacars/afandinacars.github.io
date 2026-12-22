@@ -39,7 +39,10 @@ REVEAL_IO = ('const io=new IntersectionObserver(es=>{for(const en of es){const t
              't.dataset.rv=1}},{rootMargin:"0px 0px -8% 0px"});'
              'els.forEach((el,i)=>{el.classList.add("rv");el.dataset.rvi=i;io.observe(el)});')
 FMT_OLD = 'const fmt=n=>Number(n).toLocaleString("en-US");'
-FMT_NEW = 'const _nf=new Intl.NumberFormat("en-US");const fmt=n=>_nf.format(Number(n));'
+# (whole numbers, which is every price and mileage, are grouped by hand: creating Intl.NumberFormat alone
+#  took ~20 ms of the start-up script on phones)
+FMT_NEW = ('let _nf;const fmt=n=>{n=Number(n);if(!Number.isInteger(n)||Math.abs(n)>=1e15)return(_nf||(_nf=new Intl.NumberFormat("en-US"))).format(n);'
+           'return String(n).replace(/\\B(?=(\\d{3})+$)/g,",")};')
 CV_MARK = 'id="cv-css"'
 CV_CSS = ('<style id="cv-css">.about,.steps,.reviews,.branches,.req,.track,.site-foot{content-visibility:auto;contain-intrinsic-size:auto 900px}'
           '.grid>.card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 575px}</style>')
@@ -139,13 +142,21 @@ def lazy_notes(repo, html):
     return html
 
 
-# ---- car photos past the first two load from a cached file (cars/photos.json: inside cars/, which every sync commits) ----
-# the cards only show photo 1 (and photo 2 on hover); the full gallery is needed only once a car is opened
+# ---- car photos past the cover load from a cached file (cars/photos.json: inside cars/, which every sync commits) ----
+# the cards only show photo 1 (photo 2 on mouse hover asks for the file); the full gallery is needed only once a car is opened
 OPEN_CAR = 'function openCar(id,fromHash){\n  const c=state.cars.find(x=>x.id===id);if(!c)return;'
 PICS_FN = ('let _pp=null;function morePics(){return _pp||(_pp=fetch("cars/photos.json?v=__V__").then(r=>r.json()).then(m=>{'
            'for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}'
            'addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));\n')
 PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics().then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
+
+
+SECOND_OLD = '  const second=(c.photos||[])[1];\n'
+HOVER_OLD = ('if(second&&matchMedia("(hover:hover)").matches){\n    const ph=art.querySelector(".ph");let alt=null;\n'
+             '    art.addEventListener("mouseenter",()=>{if(alt)return;alt=h("img",{class:"alt",src:thumbUrl(second),alt:""});')
+HOVER_NEW = ('if((c.np||(c.photos||[]).length)>1&&matchMedia("(hover:hover)").matches){\n    const ph=art.querySelector(".ph");let alt=null;\n'
+             '    art.addEventListener("mouseenter",async()=>{if(alt)return;if((c.photos||[]).length<2)await morePics();const second=(c.photos||[])[1];if(alt||!second)return;'
+             'alt=h("img",{class:"alt",src:thumbUrl(second),alt:""});')
 
 
 def lazy_photos(repo, html):
@@ -158,11 +169,20 @@ def lazy_photos(repo, html):
         return html
     inv = json.loads(m.group(2).replace('\\u003c', '<'))
     more = {}
+    KEEP = 2
+    if HOVER_OLD in html:
+        html = html.replace(HOVER_OLD, HOVER_NEW, 1).replace(SECOND_OLD, '', 1)
+        KEEP = 1
+        m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
+    else:
+        print('WARN: speedup: hover photo hook not found (two photos stay inline)', file=sys.stderr)
     for c in inv.get('cars') or []:
         ph = c.get('photos') or []
-        if len(ph) > 2:
-            more[c['id']] = ph[2:]
-            c['photos'] = ph[:2]
+        for p in ph:
+            p.pop('a', None)  # "archived in the admin copy" flag: means nothing to visitors
+        if len(ph) > KEEP:
+            more[c['id']] = ph[KEEP:]
+            c['photos'] = ph[:KEEP]
             c['np'] = len(ph)
     if not more:
         return html
@@ -173,6 +193,114 @@ def lazy_photos(repo, html):
     html = html[:m.start(2)] + js + html[m.end(2):]
     html = html.replace(OPEN_CAR, PICS_FN.replace('__V__', ver) + OPEN_CAR + PICS_HOOK, 1)
     return html
+
+
+# ---- compact inventory: 1,300+ cars as columns instead of one object per car ----
+# Same data, about a third of the text: every field name is written once, and repeated values (brand,
+# colour, fuel...) are written once and pointed at. unpackInv() in the page rebuilds the usual state.cars
+# before anything else runs, so the rest of the script never notices.
+STATE_OLD = 'state=JSON.parse(document.getElementById("inventory").textContent)'
+STATE_NEW = 'state=unpackInv(JSON.parse(document.getElementById("inventory").textContent))'
+ALPHA = ''.join(chr(i) for i in range(35, 127) if chr(i) not in '<>&\\"')  # '!' = field missing on this car
+UNPACK_JS = ('function unpackInv(d){if(!d||!d.k)return d;const A=__A__,n=d.n,at={};for(let i=0;i<A.length;i++)at[A[i]]=i;'
+             'const cp=v=>v&&typeof v==="object"?JSON.parse(JSON.stringify(v)):v;'
+             'const v=d.c.map(c=>{const t=c[0],r=new Array(n);'
+             'if(t===0)for(let i=0;i<n;i++)r[i]=cp(c[1]);'
+             'else if(t===1)for(let i=0;i<n;i++){const x=at[c[2][i]];if(x!==undefined)r[i]=cp(c[1][x])}'
+             'else if(t===2)for(let i=0;i<n;i++){const x=c[2][i];if(x>=0)r[i]=cp(c[1][x])}'
+             'else if(t===3){for(let i=0;i<n;i++)r[i]=c[1][i];for(const i of c[2])r[i]=undefined}'
+             'else for(let i=0;i<n;i++)r[i]=c[2][i]||[{id:c[1].substr(i*32,32)}];return r});'
+             'const cars=new Array(n);for(let i=0;i<n;i++)cars[i]={__FIELDS__};'
+             'd.cars=cars;d.k=d.c=d.n=undefined;return d}\n')
+
+
+def _pack(inv):
+    import json
+    cars = inv['cars']
+    n = len(cars)
+    keys = []
+    for c in cars:
+        for k in c:
+            if k not in keys:
+                keys.append(k)
+    cols = []
+    for k in keys:
+        has = [k in c for c in cars]
+        if k == 'photos' and all(has):
+            ids, odd = [], {}
+            for i, c in enumerate(cars):
+                ph = c[k]
+                if len(ph) == 1 and set(ph[0]) == {'id'} and re.fullmatch(r'[0-9a-f]{32}', str(ph[0]['id'])):
+                    ids.append(ph[0]['id'])
+                else:
+                    ids.append('0' * 32)
+                    odd[i] = ph
+            cols.append([4, ''.join(ids), odd])
+            continue
+        js = [json.dumps(c[k], ensure_ascii=False) if h else None for c, h in zip(cars, has)]
+        uniq = {}
+        for x in js:
+            if x is not None:
+                uniq.setdefault(x, len(uniq))
+        vals = [json.loads(x) for x in uniq]
+        if len(uniq) == 1 and all(has):
+            cols.append([0, vals[0]])
+        elif len(uniq) <= len(ALPHA):
+            cols.append([1, vals, ''.join('!' if x is None else ALPHA[uniq[x]] for x in js)])
+        elif len(uniq) < n * .6:
+            cols.append([2, vals, [-1 if x is None else uniq[x] for x in js]])
+        else:
+            cols.append([3, [c.get(k) for c in cars], [i for i, h in enumerate(has) if not h]])
+    out = {a: b for a, b in inv.items() if a != 'cars'}
+    out.update(n=n, k=keys, c=cols)
+    return out
+
+
+def _unpack(d):
+    """the same as unpackInv() in the page: proves the packed copy gives back exactly the same cars"""
+    n, cars = d['n'], [{} for _ in range(d['n'])]
+    at = {ch: i for i, ch in enumerate(ALPHA)}
+    for k, c in zip(d['k'], d['c']):
+        t = c[0]
+        miss = set(c[2]) if t == 3 else ()
+        for i in range(n):
+            if t == 0:
+                cars[i][k] = c[1]
+            elif t == 1:
+                if c[2][i] in at:
+                    cars[i][k] = c[1][at[c[2][i]]]
+            elif t == 2:
+                if c[2][i] >= 0:
+                    cars[i][k] = c[1][c[2][i]]
+            elif t == 3:
+                if i not in miss:
+                    cars[i][k] = c[1][i]
+            else:
+                cars[i][k] = c[2][str(i)] if str(i) in c[2] else [{'id': c[1][i * 32:i * 32 + 32]}]
+    return cars
+
+
+def compact_inventory(html):
+    import json
+    m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
+    if not m or STATE_OLD not in html or 'let state;' not in html:
+        return html
+    inv = json.loads(m.group(2).replace('\\u003c', '<'))
+    if not inv.get('cars'):
+        return html
+    packed = _pack(inv)
+    if not all(re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', k) for k in packed['k']):
+        return html
+    # one object literal with every field spelled out: the browser builds 1,300 of these several times
+    # faster than adding the fields one by one (a field a car doesn't have comes out undefined)
+    fields = ','.join(f'{k}:v[{i}][i]' for i, k in enumerate(packed['k']))
+    js = json.dumps(packed, ensure_ascii=False, separators=(',', ':'))
+    if _unpack(json.loads(js)) != inv['cars']:
+        print('WARN: speedup: compact inventory does not match, kept the plain one', file=sys.stderr)
+        return html
+    html = html[:m.start(2)] + js.replace('<', '\\u003c') + html[m.end(2):]
+    html = html.replace('let state;', UNPACK_JS.replace('__A__', json.dumps(ALPHA)).replace('__FIELDS__', fields) + 'let state;', 1)
+    return html.replace(STATE_OLD, STATE_NEW, 1)
 
 
 # ---- WebP car photos (same picture, ~25% smaller); the .jpg files stay as the fallback ----
@@ -256,6 +384,12 @@ SW_REG = ('<script>if("serviceWorker"in navigator&&location.protocol==="https:")
           'setTimeout(function(){navigator.serviceWorker.register("/sw.js").catch(function(){})},4000)})</script>')
 
 
+GRID_OLD = 'grid.replaceChildren(...(list.length?list.map(card):'
+GRID_NEW = ('const my=++_rg,first=_boot&&location.hash.length<2?6:list.length;_boot=false;'
+            'if(list.length>first){const rest=list.slice(first);const step=()=>{if(my!==_rg||!rest.length)return;grid.append(...rest.splice(0,4).map(card));setTimeout(step,0)};setTimeout(step,0)}'
+            'grid.replaceChildren(...(list.length?list.slice(0,first).map(card):')
+
+
 def tune(t):
     """Small public-copy tweaks, each skipped quietly if its target text is gone."""
     # phones: the hero sits under a dark gradient, so the 800px file is plenty (the 1080px one was picked on 2.6x screens)
@@ -268,6 +402,12 @@ def tune(t):
                   'const sl=bar.firstChild?bar.scrollLeft:0;bar.replaceChildren(all,...pills);if(sl)bar.scrollLeft=sl;')
     # start-up drew the filter bar twice (refreshBrandOptions, then again inside render)
     t = t.replace('refreshBrandOptions();render();fromHash();setupReveal();loadViews();', 'render();fromHash();setupReveal();loadViews();')
+    # first draw: 6 cards in the start-up script, the rest of the page of 24 in small steps right after it,
+    # so taps and scrolling are not held up (a link to a section, /#branches, still draws them all at once)
+    if GRID_OLD in t and 'function render(){' in t:
+        t = t.replace(GRID_OLD, GRID_NEW, 1).replace('function render(){', 'let _rg=0,_boot=true;\nfunction render(){', 1)
+    elif GRID_NEW not in t:
+        print('WARN: speedup: grid hook not found', file=sys.stderr)
     # sections far below the fold skip layout and paint until they come near the screen
     cv = '<style id="cv">#grid .card{content-visibility:auto;contain-intrinsic-size:auto 488px}@media (max-width:640px){#grid .card{contain-intrinsic-size:auto 596px}}</style>'
     # jumping to a section (menu links, /#branches) needs real card heights, so the skip is switched off first
@@ -295,6 +435,7 @@ def run(repo):
         print('WARN: strip_admin skipped:', e, file=sys.stderr)
     t = webp_html(t, repo, main=True)
     t = tune(t)
+    t = compact_inventory(t)
     if SW_REG not in t:
         i = t.rfind('</body>')
         t = t[:i] + SW_REG + t[i:]
