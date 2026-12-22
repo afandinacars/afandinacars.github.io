@@ -78,13 +78,8 @@ def _public_inventory(html):
         c['added']=top+1+n; inv.setdefault('cars',[]).append(c)
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
     inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
-    # cars pulled from Encar from 15 Dec 2026 on go public only once their number plates were checked and blurred (photo flag pb)
-    def _plates_ok(c):
-        if (c.get('addedAt') or '') < '2026-12-15': return True
-        if not c.get('encar'): return True  # added by hand with the owner's own photos: this check is for Encar pulls only
-        if c.get('noBlur'): return True  # pulled with the single-link import, which skips plate blurring on purpose
-        return all(p.get('pb') or p.get('a') for p in (c.get('photos') or []) if isinstance(p,dict) and p.get('id'))
-    inv['cars']=[c for c in inv['cars'] if _plates_ok(c)]
+    # every published car goes public with its photos as they are: the owner (22 Dec 2026) wants no plate check here;
+    # he blurs plates himself from the admin copy when he needs to
     # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
     for c in inv['cars']:
         if re.match(r'^enc-?\d',str(c.get('id',''))):
