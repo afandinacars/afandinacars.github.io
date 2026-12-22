@@ -66,6 +66,38 @@ def _int(x): return int(x) if float(x).is_integer() else x
 def _num(v,d=0):
     try: return float(v) if v not in (None,"") else d
     except: return d
+# one spelling per value on the public pages: hand-typed and Encar-imported cars spell the same thing differently
+_BRAND_HOME={"KG_Mobility_Ssangyong":"KGM","KG_Mobility":"KGM","KG Mobility":"KGM","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover","Mini":"MINI"}
+_COLOR={"white":"أبيض","pearl white":"أبيض لؤلؤي","black":"أسود","silver":"فضي","bright silver":"فضي فاتح","galaxy silver":"فضي جالاكسي","gray":"رمادي","grey":"رمادي","dark gray":"رمادي غامق","dark grey":"رمادي غامق",
+ "blue":"أزرق","sky blue":"أزرق سماوي","navy":"كحلي","red":"أحمر","maroon":"نبيتي","green":"أخضر","dark green":"أخضر غامق","light green":"أخضر فاتح","turquoise":"تركواز","brown":"بني","beige":"بيج",
+ "gold":"ذهبي","light gold":"ذهبي فاتح","champagne gold":"ذهبي شامبين","orange":"برتقالي","yellow":"أصفر","purple":"بنفسجي","pink":"وردي",
+ "white two-tone":"أبيض لونين","black two-tone":"أسود لونين","silver two-tone":"فضي لونين","gold two-tone":"ذهبي لونين","brown two-tone":"بني لونين"}
+_WORDS={"اوارانج":"أورانج","اورانج":"أورانج","اسود":"أسود","اخضر":"أخضر","احمر":"أحمر","اصفر":"أصفر","ابيض":"أبيض","ازرق":"أزرق","بلو":"أزرق","الكنترا":"ألكانترا"}
+def _norm_values(cars):
+    names={}
+    for c in cars:
+        if c.get('brand') in _BRAND_HOME: c['brand']=_BRAND_HOME[c['brand']]
+        m=re.sub(r'\s+',' ',str(c.get('model') or '')).strip()
+        if m: c['model']=m; d=names.setdefault((c.get('brand'),m.lower()),{}); d[m]=d.get(m,0)+1
+    for c in cars:
+        d=names.get((c.get('brand'),str(c.get('model') or '').lower()))
+        if d and len(d)>1: c['model']=max(d,key=lambda k:(d[k],k))   # "TUCSON" x4 vs "Tucson" x48 -> "Tucson"
+        t=c.get('trim')
+        if isinstance(t,str): t=c['trim']=re.sub(r'\b(\d),(\d)(?=\s|T\b|$)',r'\1.\2',re.sub(r'\s+',' ',t)).strip()
+        t=t or ''
+        k=c.get('color')
+        if isinstance(k,str): c['color']=_COLOR.get(re.sub(r'\s+',' ',k).strip().lower(),k.strip())
+        k=c.get('interior')
+        if isinstance(k,str) and k:
+            k=re.sub(r'\s*[x×]\s*',' × ',k.strip()); c['interior']=' '.join(_WORDS.get(w,w) for w in k.split())
+        k=c.get('trans')
+        if isinstance(k,str): c['trans']={'manual':'يدوي','automatic':'اتوماتيك','auto':'اتوماتيك'}.get(k.strip().lower(),re.sub(r'(\d)(سرعات)',r'\1 \2',k.strip()).replace('ايسين','آيسين'))
+        k=c.get('inspection')
+        if isinstance(k,str): c['inspection']='زيرو' if k.strip().lower()=='zero' else re.sub(r'بدون\.\s*','بدون ',k.strip())
+        # the trim says it plainly: all-wheel drive, or a hybrid that the source listed as petrol
+        if not c.get('drive') and re.search(r'\b(4WD|AWD|xDrive|4MATIC|HTRAC)',t,re.I): c['drive']='awd'
+        if c.get('fuel')=='petrol' and re.search(r'\bHEV\b|\bhybrid\b',t,re.I) and not re.search(r'\bmild',t,re.I): c['fuel']='hybrid'
+
 def _public_inventory(html):
     pat=r'(<script type="application/json" id="inventory">)(.*?)(</script>)'
     m=re.search(pat,html,re.S); inv=json.loads(m.group(2).replace('\\u003c','<'))
@@ -128,6 +160,7 @@ def _public_inventory(html):
                 v=re.sub(r'\s*\((?:فحص\s*)?Encar\)',lambda m:' (فحص كوريا)' if 'فحص' in m.group(0) else '',c[k],flags=re.I)
                 v=re.sub(r'فحص\s+Encar','الفحص في كوريا',v,flags=re.I)
                 c[k]=re.sub(r'(?i)\bencar\b','كوريا',v)
+    _norm_values(inv.get('cars',[]))  # after the prices: the market rules above read the raw values
     inv['pricing']={}
     # Encar import requests are admin-only (they reveal where a car is bought)
     if isinstance(inv.get('settings'),dict): inv['settings'].pop('encarQueue',None)
@@ -156,6 +189,16 @@ _FIX=[
  # Korea cars showed no price at all on the card until a country was picked: say so on the photo
  ('const e=effPrice(c);\n  if(e.pick)return null;',
   'const e=effPrice(c);\n  if(e.pick)return h("div",{class:"ph-price ask"},"اختار البلد فوق عشان يظهر السعر");'),
+ # search: more Arabic spellings, words typed without the space ("لاندروفر"), and each car's text is built once
+ ('const AR_NAMES={kia:"كيا",','const AR_NAMES={"land rover":"لاند روفر لاندروفر","range rover":"رينج روفر رنج",kgm:"سانج يونج سانغ يونغ ssangyong kg mobility كي جي",actyon:"اكتيون",avante:"افانتي النترا elantra",ford:"فورد",explorer:"اكسبلورر",jeep:"جيب",wrangler:"رانجلر",cherokee:"شيروكي",cadillac:"كاديلاك",escalade:"اسكاليد",lamborghini:"لامبورجيني لامبورغيني",urus:"اوروس",revuelto:"ريفويلتو","rolls-royce":"رولز رويس",ghost:"جوست",g70:"جي 70",g90:"جي 90","g-class":"جي كلاس جيكلاس","a-class":"ايه كلاس","c-class":"سي كلاس","e-class":"اي كلاس","s-class":"اس كلاس","gla-class":"جي ال ايه","glb-class":"جي ال بي","glc-class":"جي ال سي","cle-class":"سي ال اي","4-series":"الفئة الرابعة","5-series":"الفئة الخامسة","7-series":"الفئة السابعة",kia:"كيا",'),
+ ('grandeur:"جراندير",palisade','grandeur:"جرانديور جراندير جراندور غرانديور",palisade'),
+ ('grandeur:"جراندير",azera:"أزيرا"','grandeur:"جرانديور",azera:"أزيرا"'),
+ ('function hayOf(c){\n','const _hay=new WeakMap();\nfunction hayOf(c){\n  if(_hay.has(c))return _hay.get(c);\n'),
+ ('  return norm([c.brand,c.model,c.trim,c.year,c.color,c.interior,c.id,FUEL[c.fuel],BODY[c.body],DRIVE[c.drive],(BRANCHES[c.branch]||{}).name,ar&&ar[1],extra.join(" "),c.status&&STATUS[c.status]].join(" "));',
+  '  const sq=[c.brand,c.model,ar&&ar[1],...extra].map(x=>norm(x).replace(/\\s+/g,"")).join(" ");\n  const out=norm([c.brand,c.model,c.trim,c.year,c.color,c.interior,c.id,FUEL[c.fuel],BODY[c.body],DRIVE[c.drive],(BRANCHES[c.branch]||{}).name,ar&&ar[1],extra.join(" "),c.status&&STATUS[c.status]].join(" "))+" "+sq;\n  _hay.set(c,out);return out;'),
+ # nothing for the chosen country but the other one has it (e.g. G63 ships to Saudi only): say so, one tap to see them
+ ('"لسه مفيش عربيات معروضة. تابعنا أو كلمنا على واتساب.")]));','"لسه مفيش عربيات معروضة. تابعنا أو كلمنا على واتساب.",otherMarket())]));'),
+ ('const _hay=new WeakMap();','const otherMarket=()=>{if(!market||favView)return null;const o=market==="eg"?"sa":"eg",n=state.cars.filter(c=>passes(c,"mk")&&availIn(c,o)).length;if(!n)return null;const b=h("button",{type:"button",class:"btn btn-accent"},"اعرض "+n+" عربية متاحة "+(o==="sa"?"للسعودية":"لمصر"));b.addEventListener("click",()=>{market=o;F.p1=F.p2=null;apply()});return h("div",{style:"margin-top:14px"},b)};\nconst _hay=new WeakMap();'),
 ]
 def _public_fixes(html):
     for a,b in _FIX:
@@ -293,15 +336,19 @@ os.makedirs(os.path.join(repo,'assets','cars'),exist_ok=True)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(out)
 open(os.path.join(repo,'.nojekyll'),'w').write('')
 # GitHub Pages serves /404.html for unknown paths, e.g. a reload while the address is still /go/wa/<car>/…
-open(os.path.join(repo,'404.html'),'w',encoding='utf-8').write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>أفندينا موتورز</title>'
-  r'<script>var m=location.pathname.match(/^\/go\/wa\/([A-Za-z0-9-]+)\//);location.replace("/"+(m&&m[1]!=="general"?"#car-"+m[1]:""))</script></head>'
-  '<body><p><a href="/">الصفحة دي مش موجودة — ارجع لمعرض أفندينا موتورز</a></p></body></html>')
+open(os.path.join(repo,'404.html'),'w',encoding='utf-8').write('''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#002838"><title>الصفحة مش موجودة | أفندينا موتورز</title>
+<script>var m=location.pathname.match(/^\\/go\\/wa\\/([A-Za-z0-9-]+)\\//);if(m)location.replace("/"+(m[1]!=="general"?"#car-"+m[1]:""))</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:18px;padding:24px;text-align:center;background:#002838;color:#fff;font:17px/1.8 Tahoma,Arial,sans-serif}img{width:150px;height:auto;margin:auto}h1{font-size:1.45rem;margin:0}p{margin:0;color:#c9d6dc}a{color:#fff}.b{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.b a{padding:11px 20px;border-radius:10px;border:1px solid #5d7d8a;text-decoration:none}.b a.m{background:#fff;color:#002838;font-weight:700}</style></head>
+<body><h1 id="t">الصفحة دي مش موجودة</h1><p id="p">ممكن اللينك قديم. كل العربيات المتاحة دلوقتي على المعرض.</p>
+<div class="b"><a class="m" href="/#cars">شوف العربيات المتاحة</a><a href="/#request">اطلب عربيتك</a></div>
+<div class="b"><a href="https://wa.me/201113298457">واتساب مصر</a><a href="https://wa.me/966569634665">واتساب السعودية</a></div>
+<script>if(/^\\/car\\//.test(location.pathname)){document.getElementById("t").textContent="العربية دي مبقتش معروضة";document.getElementById("p").textContent="غالباً اتباعت. شوف المتاح دلوقتي، أو ابعتلنا المواصفات ونجيبلك زيها من كوريا."}</script></body></html>''')
 # ---- per-car share pages, sitemap, structured data ----
 import html as _h, shutil as _sh, datetime as _dt
 SITE="https://afandinacars.com/"
 _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',out,re.S).group(1).replace('\\u003c','<'))
 # brand names as Encar spells them -> the name people search for (the URL slug stays the same)
-BRAND_FIX={"KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
+BRAND_FIX={"KGM":"KG Mobility SsangYong","KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
 for _c in _inv.get('cars',[]):
     if _c.get('brand') in BRAND_FIX: _c['brand']=BRAND_FIX[_c['brand']]
 FUEL={"petrol":"بنزين","diesel":"ديزل","hybrid":"هايبرد","ev":"كهرباء","lpg":"غاز"}
@@ -429,6 +476,8 @@ for c in _inv.get('cars',[]):
     _cond="زيرو" if c.get('km')==0 or str(c.get('inspection') or '').strip()=="زيرو" else ("مستعملة" if isinstance(c.get('km'),(int,float)) else "")
     _en=" ".join(str(x) for x in [c.get('brand'),c.get('model'),c.get('trim')] if x)
     seo_t=" ".join(x for x in [ar or _en,str(c.get('year') or ''),_cond,"للبيع في "+where] if x)+" — "+_en+(f" {c['color']}" if c.get('color') else "")
+    # the mileage tells apart cars that share model, year and colour (1,143 pages had a repeated <title>)
+    _kmt=f" {int(c['km']):,} كم" if isinstance(c.get('km'),(int,float)) and c['km']>0 else ''
     pr=c.get('prices') or {}
     plines=[]
     for k,lbl in (('eg','مصر'),('sa','السعودية')):
@@ -461,7 +510,7 @@ for c in _inv.get('cars',[]):
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''),"item":f"{SITE}cars/{_bslug}/"},{"@type":"ListItem","position":3,"name":seo_t,"item":url}]}]}
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{E(seo_t)} | أفندينا موتورز</title><meta name="description" content="{E(desc2[:300])}">
+<title>{E(seo_t+_kmt)} | أفندينا موتورز</title><meta name="description" content="{E(desc2[:300])}">
 <link rel="canonical" href="{E(url)}"><meta name="theme-color" content="#002838">
 <meta property="og:type" content="product"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="ar_EG">
 <meta property="og:title" content="{E(seo_t)} — أفندينا موتورز"><meta property="og:description" content="{E(desc)}">
