@@ -350,9 +350,8 @@ def webp_pages(repo):
                     p = os.path.join(root, fn)
                     s = open(p, encoding='utf-8').read()
                     t = webp_html(s, repo)
-                    if SW_REG not in t and '</body>' in t:
-                        i = t.rfind('</body>')
-                        t = t[:i] + SW_REG + t[i:]
+                    if '</body>' in t:
+                        t = instant(t)
                     if t != s:
                         open(p, 'w', encoding='utf-8').write(t)
 
@@ -370,18 +369,128 @@ def favicon(repo):
     canvas.save(out, 'PNG', optimize=True)
 
 
+# ---- fonts from our own site, cut down to the letters we use (~120 KB instead of ~330 KB, no third-party connections) ----
+# files in assets/fonts were made once with pyftsubset from the open-licensed originals (OFL.txt)
+_AR = 'U+060C,U+061B,U+061F,U+0621-063A,U+0640-0652,U+0660-066C,U+0670,U+067E,U+0686,U+06A4,U+06AF,U+200C-200F'
+_LA = 'U+0020-007E,U+00A0,U+00AB,U+00B0,U+00B2,U+00B7,U+00BB,U+00D7,U+2013,U+2014,U+2018-201E,U+2022,U+2026,U+2190-2193,U+2212'
+
+
+def own_fonts(repo, t):
+    css = ''
+    for fam, short, ws in (('Noto Kufi Arabic', 'kufi', (500, 700, 800)), ('IBM Plex Sans Arabic', 'plex', (400, 500, 600))):
+        for w in ws:
+            for sub, rng in (('arabic', _AR), ('latin', _LA)):
+                fn = f'assets/fonts/{short}-{sub}-{w}.woff2'
+                if not os.path.exists(os.path.join(repo, fn)):
+                    print('WARN: speedup: missing', fn, '(kept Google Fonts)', file=sys.stderr)
+                    return t
+                css += (f'@font-face{{font-family:"{fam}";font-weight:{w};font-display:swap;'
+                        f'src:url(/{fn}) format("woff2");unicode-range:{rng}}}')
+    h = t.find('</head>')
+    head, rest = t[:h], t[h:]
+    head = re.sub(r'<noscript><link rel="stylesheet" href="https://fonts\.googleapis\.com/[^>]*></noscript>', '', head)
+    head = re.sub(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>', '', head)
+    # first visit: the car photos go first and the fonts load after them; later visits have the fonts on the phone already
+    return (head + '<style id="fonts" media="not all">' + css + '</style><script>(function(){var f=function(){document.getElementById("fonts").media="all"},n=navigator.serviceWorker;'
+            'if(n&&n.controller)f();else addEventListener("load",f)})()</script>' + rest)
+
+
+# ---- car covers: only the newest 48 travel ahead of the page script; the other ~1,500 ids follow right after it ----
+COV_HOOK = 'state.pricing=Object.assign({},PDEF,state.pricing||{});'
+COV_JS = ('addEventListener("af-cov",()=>{const e=document.getElementById("cov");if(!e)return;const m=JSON.parse(e.textContent),miss=new Set();'
+          'state.cars.forEach((c,i)=>{const k=m.i.charAt(i);if(k!=="1")return;miss.add(c)});let j=0;'
+          'for(const c of miss){c.photos=[{id:m.p.substr(j*32,32)}].concat(c.photos||[]);j++}'
+          'e.remove();if(market||favView||activeCount()||$("q").value.trim()||location.hash.length>1||($("recent")&&!$("recent").hidden)){'
+          'render();if($("detail").open&&curCar)openCar(curCar,"pop")}});\n')
+COV_AHEAD = 48
+
+
+def split_covers(html):
+    import json
+    m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
+    if not m or COV_HOOK not in html:
+        print('WARN: speedup: cover split skipped', file=sys.stderr)
+        return html
+    d = json.loads(m.group(2).replace('\\u003c', '<'))
+    if 'k' not in d or 'photos' not in d['k'] or 'added' not in d['k']:
+        return html
+    col = d['c'][d['k'].index('photos')]
+    if col[0] != 4:
+        return html
+    n, cars = d['n'], _unpack(d)
+    order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'), key=lambda i: -(cars[i].get('added') or 0))
+    keep = set(order[:COV_AHEAD]) | {int(i) for i in col[2]}
+    flags = ''.join('0' if i in keep else '1' for i in range(n))
+    late = ''.join(col[1][i * 32:i * 32 + 32] for i in range(n) if i not in keep)
+    # type 5: like type 4, but only the ids marked "0" are here; the rest arrive with #cov
+    d['c'][d['k'].index('photos')] = [5, ''.join(col[1][i * 32:i * 32 + 32] for i in range(n) if i in keep), col[2], flags]
+    old = 'else for(let i=0;i<n;i++)r[i]=c[2][i]||[{id:c[1].substr(i*32,32)}];return r'
+    if html.count(old) != 1:
+        print('WARN: speedup: cover split hook not found', file=sys.stderr)
+        return html
+    a = html[:m.start(2)] + json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') + html[m.end(2):]
+    a = a.replace(old, 'else{let j=0;for(let i=0;i<n;i++)if(c[3][i]==="1")r[i]=[];else{r[i]=c[2][i]||[{id:c[1].substr(j*32,32)}];j++}}return r', 1)
+    a = a.replace(COV_HOOK, COV_JS + COV_HOOK, 1)
+    k = a.index('</script>', a.index('<script id="main">')) + 9
+    return a[:k] + '<script type="application/json" id="cov">' + json.dumps({'i': flags, 'p': late}, separators=(',', ':')) + '</script><script>dispatchEvent(new Event("af-cov"))</script>' + a[k:]
+
+
 # ---- repeat visits: car photos never change under the same id, so the browser keeps them ----
-# (a tiny service worker: cache-first for assets/cars/<id> photos and the versioned photos/notes files;
-#  pages themselves always come from the network, so new cars and prices show at once)
-SW_JS = """const C='afc-photos-v1';
+# Pages: the copy kept from the last visit (up to 12 hours old) opens at once, and the current one is fetched
+# behind it. If the site was rebuilt in between, the page is told so and swaps itself (see SW_REG), so nobody is
+# left reading old prices. Older than 12 hours: the network answers, and the kept copy is only for being offline.
+SW_JS = r"""const C='afc-photos-v1',P='afc-pages-v1',MAX=432e5;
 self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
+const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
+const build=t=>(t.match(/<meta name="af-build" content="(\w+)"/)||[])[1]||'';
+async function keep(k,r){const t=await r.text();const c=await caches.open(P);
+ await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now())}}));
+ const ks=await c.keys();for(const x of ks.slice(0,Math.max(0,ks.length-80)))if(new URL(x.url).pathname!=='/')await c.delete(x);return t}
+async function page(e,u){const k=key(u),hit=await (await caches.open(P)).match(k),at=hit?+hit.headers.get('x-at'):0,fresh=hit&&Date.now()-at<MAX;
+ const net=fetch(k,{cache:'no-cache'});
+ if(!hit){const r=await net;if(r.ok&&!r.redirected){e.waitUntil(keep(k,r.clone()))}return r}
+ const old=hit.clone();
+ const upd=net.then(async r=>{if(r.status===404){await (await caches.open(P)).delete(k);return}if(!r.ok||r.redirected)return;const n=await keep(k,r);
+  if(!fresh)return;if(build(n)!==build(await old.text())){const c=await self.clients.get(e.resultingClientId);if(c)c.postMessage('af-new')}}).catch(()=>{});
+ if(fresh){e.waitUntil(upd);return hit}
+ e.waitUntil(upd);const done=upd.then(async()=>(await (await caches.open(P)).match(k))||hit);
+ return Promise.race([done,new Promise(s=>setTimeout(()=>s(hit),8000))])}
+self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
- if(!/^\\/assets\\/cars\\/[0-9a-f]{32}(-m)?\\.(webp|jpg)$/.test(u.pathname)&&!(/^\\/(cars\\/photos|assets\\/notes)\\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(r.mode==='navigate'){if(PAGE.test(u.pathname)&&r.cache!=='reload')e.respondWith(page(e,u));return}
+ if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/photos|assets\/notes)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
 """
-SW_REG = ('<script>if("serviceWorker"in navigator&&location.protocol==="https:")addEventListener("load",function(){'
-          'setTimeout(function(){navigator.serviceWorker.register("/sw.js").catch(function(){})},4000)})</script>')
+# a newer build arrived behind the kept copy: swap at once if the visitor hasn't started, otherwise offer it
+SW_REG = ('<script id="sw-reg">if("serviceWorker"in navigator&&isSecureContext){(function(){var n=navigator.serviceWorker,t=0;'
+          '["pointerdown","keydown","wheel","touchstart"].forEach(function(k){addEventListener(k,function(){t=1},{passive:true,once:true})});'
+          'n.addEventListener("message",function(e){if(e.data!=="af-new")return;var l=0;try{l=+sessionStorage.getItem("afNew")||0}catch(x){}'
+          'if(Date.now()-l<6e4)return;function go(){try{sessionStorage.setItem("afNew",Date.now())}catch(x){}location.reload()}'
+          'if(!t&&scrollY<80&&!document.querySelector("dialog[open]"))return go();'
+          'if(document.getElementById("afNew"))return;var b=document.createElement("button");b.id="afNew";b.type="button";'
+          'b.textContent="فيه عربيات وأسعار أحدث — اضغط للتحديث";b.style.cssText="position:fixed;z-index:9;bottom:86px;left:50%;transform:translateX(-50%);'
+          'white-space:nowrap;background:#002838;color:#fff;border:1px solid #fff5;border-radius:99px;padding:11px 18px;font:600 14px/1.4 inherit;font-family:inherit;box-shadow:0 6px 24px #0005;cursor:pointer";'
+          'b.onclick=go;document.body.appendChild(b)});n.startMessages&&n.startMessages();'
+          'addEventListener("load",function(){setTimeout(function(){n.register("/sw.js").then(function(){return n.ready}).then(function(r){'
+          'var c=navigator.connection;if(!(c&&c.saveData)&&r.active)r.active.postMessage("af-home")}).catch(function(){})},3000)})})()}</script>')
+
+# ---- the next page gets ready before the tap lands ----
+# Chrome/Edge/Samsung: fetched when a link is pointed at, drawn from the moment the finger goes down. Safari: fetched on touch.
+NEXT = ('<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*","/"]},{"not":{"href_matches":"/*#*"}}]},"eagerness":"moderate"}],'
+        '"prerender":[{"where":{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*"]},"eagerness":"conservative"}]}</script>'
+        '<script>if(!(HTMLScriptElement.supports&&HTMLScriptElement.supports("speculationrules")))addEventListener("touchstart",function(e){'
+        'var a=e.target.closest&&e.target.closest("a[href]");if(a&&a.origin===location.origin&&/^\\/(car|cars|saudi|egypt)\\//.test(a.pathname))fetch(a.href).catch(function(){})},{passive:true})</script>')
+
+
+def instant(t):
+    import hashlib
+    t = re.sub(r'<meta name="af-build" content="\w+">', '', t)
+    if 'id="sw-reg"' not in t:
+        i = t.rfind('</body>')
+        t = t[:i] + SW_REG + NEXT + t[i:]
+    h = hashlib.sha1(t.encode()).hexdigest()[:10]
+    return t.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="af-build" content="' + h + '">', 1)
 
 
 GRID_OLD = 'grid.replaceChildren(...(list.length?list.map(card):'
@@ -436,13 +545,13 @@ def run(repo):
     t = webp_html(t, repo, main=True)
     t = tune(t)
     t = compact_inventory(t)
-    if SW_REG not in t:
-        i = t.rfind('</body>')
-        t = t[:i] + SW_REG + t[i:]
+    t = split_covers(t)
+    t = own_fonts(repo, t)
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
     if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
         print('WARN: speedup: reveal hook not found', file=sys.stderr)
+    t = instant(t)
     if t != s:
         open(p, 'w', encoding='utf-8').write(t)
     webp_pages(repo)
