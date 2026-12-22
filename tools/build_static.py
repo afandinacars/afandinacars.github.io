@@ -81,6 +81,7 @@ def _public_inventory(html):
     # cars pulled from Encar from 15 Dec 2026 on go public only once their number plates were checked and blurred (photo flag pb)
     def _plates_ok(c):
         if (c.get('addedAt') or '') < '2026-12-15': return True
+        if not c.get('encar'): return True  # added by hand with the owner's own photos: this check is for Encar pulls only
         if c.get('noBlur'): return True  # pulled with the single-link import, which skips plate blurring on purpose
         return all(p.get('pb') or p.get('a') for p in (c.get('photos') or []) if isinstance(p,dict) and p.get('id'))
     inv['cars']=[c for c in inv['cars'] if _plates_ok(c)]
