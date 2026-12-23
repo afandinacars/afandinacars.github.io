@@ -164,9 +164,14 @@ async function slim(b){
   try{const bm=await createImageBitmap(b),k=Math.min(1,1600/Math.max(bm.width,bm.height)),cv=document.createElement("canvas");cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);
     cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);const o=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));return o&&o.size<b.size?o:b}catch(e){return b}
 }
+/* among its car photos the second site files a white checklist graphic: mostly pure white, unlike any studio shot */
+async function sheet(b){
+  try{const bm=await createImageBitmap(b),cv=document.createElement("canvas");cv.width=64;cv.height=36;const c=cv.getContext("2d");c.drawImage(bm,0,0,64,36);
+    const d=c.getImageData(0,0,64,36).data;let w=0;for(let i=0;i<d.length;i+=4)if(Math.min(d[i],d[i+1],d[i+2])>243)w++;return w>.55*64*36}catch(e){return false}
+}
 async function photos(x,n,say){
   const u=x.images.slice(0,KC?n+4:n),out=new Array(u.length).fill(null);let i=0,d=0;
-  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+(KC?"":"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center"));const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000)out[k]=KC?await slim(b):b}catch(e){if(e instanceof Stop)throw e}say(Math.min(++d,n),Math.min(u.length,n))}};
+  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+(KC?"":"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center"));const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000&&!(KC&&await sheet(b)))out[k]=KC?await slim(b):b}catch(e){if(e instanceof Stop)throw e}say(Math.min(++d,n),Math.min(u.length,n))}};
   await Promise.all([one(),one(),one()]);return out.filter(Boolean).slice(0,n);
 }
 /* file = "AFPACK1\n" + length of the list (10 digits) + "\n" + list as JSON + the photos one after the other */
