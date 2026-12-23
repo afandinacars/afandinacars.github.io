@@ -87,8 +87,10 @@ function pack(cars){
   const head=new TextEncoder().encode(JSON.stringify({v:1,at:new Date().toISOString(),cars:list}));
   return new Blob(["AFPACK1\n",String(head.length).padStart(10,"0")+"\n",head,...blobs],{type:"application/octet-stream"});
 }
-const KEY="afPulled";const seen=()=>{try{return new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){return new Set()}};
-const remember=ids=>{try{localStorage.setItem(KEY,JSON.stringify([...new Set([...seen(),...ids])].slice(-6000)))}catch(e){}};
+/* what this browser already pulled, and what it already turned down for a reason that does not change (accident, claims, replaced parts, rental) */
+const KEY="afPulled",KEY2="afRejected",load=k=>{try{const a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}};
+const remember=(k,ids,max)=>{if(!ids.length)return;try{localStorage.setItem(k,JSON.stringify([...new Set([...load(k),...ids])].slice(-max)))}catch(e){}};
+const TEMP=/مفيش تقرير فحص|سجل التأمين مقفول|من غير سعر/;
 /* ---- panel ---- */
 const box=document.createElement("div");box.setAttribute("translate","no");box.className="notranslate";box.style.cssText="all:initial;position:fixed;z-index:2147483647;top:12px;right:12px";const R=box.attachShadow({mode:"open"});
 R.innerHTML=`<style>*{box-sizing:border-box}section{direction:rtl;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#fff;color:#0b1e28;border-radius:16px;box-shadow:0 24px 70px #0007;font:15px/1.6 "Segoe UI",Tahoma,Arial,sans-serif;overflow:hidden}
@@ -99,10 +101,10 @@ select{font:inherit;padding:6px 10px;border:1px solid #cfd8de;border-radius:9px;
 .bar{height:7px;border-radius:9px;background:#e7ecf0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#1e7a55;transition:width .3s}
 ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-height:210px;overflow:auto}li{display:flex;gap:7px;justify-content:space-between;border-bottom:1px solid #eef2f4;padding:3px 0}li.ok b{color:#1e7a55}li.no{color:#7b878e}li span{text-align:left;font-size:12.5px}[hidden]{display:none!important}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d2241f;outline-offset:2px}</style>
 <section role="dialog" aria-label="سحب العربيات"><header><span>سحب العربيات ببلاش</span><button aria-label="إغلاق">×</button></header><div class="b">
-<p id="w"></p><label id="ln">عايز كام عربية؟<select id="n"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select></label>
+<p id="w"></p><label id="ln">عايز كام عربية؟<select id="n"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
 <label>صور لكل عربية<select id="ph"><option>5</option><option selected>10</option></select></label>
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة أو إيجار)</label>
-<label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي سحبتها قبل كده من هنا</label>
+<label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
 <button class="go" id="g">ابدأ السحب</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
 const say=t=>{$("t").textContent=t};
@@ -117,31 +119,31 @@ async function look(){
 }
 const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
 async function run(){
-  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=!W.id&&$("s").checked?seen():new Set(),got=[],did=new Set();let read=0,off=0,err="";
+  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[];let read=0,off=0,err="",jumped=0;
   busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
     while(got.length<want&&!halt){
       if(!ids.length){if(W.id||read>=cap||off>=total)break;const j=await listPage(W,off,20);off+=20;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id));if(!ids.length)break}
-      const id=ids.shift();if(did.has(id)||skip.has(id))continue;did.add(id);read++;
-      say("بيفحص عربية رقم "+read+" · سليمة لحد دلوقتي "+got.length+" من "+want);
+      const id=ids.shift();if(did.has(id))continue;if(skip.has(id)){jumped++;continue}did.add(id);read++;
+      say("بيفحص عربية رقم "+read+" · "+(clean?"سليمة":"اتسحبت")+" لحد دلوقتي "+got.length+" من "+want+(jumped?" · اتخطّى "+jumped+" من قبل كده":""));
       let r;try{r=await readCar(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
       const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
-      const w=why(x);if(clean&&w){line(false,nameOf(x),w);await sleep(400);continue}
+      const w=why(x);if(clean&&w){line(false,nameOf(x),w);if(!TEMP.test(w))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
       if(!bl.length){line(false,nameOf(x),"الصور ما نزلتش");continue}
       got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
-  busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;
+  busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
   window.__afPull.last=got;
-  if(!got.length){say(err||(W.id?"العربية دي ما اتسحبتش.":"ملقيتش عربيات جديدة بالشروط دي في أول "+read+" عربية. وسّع البحث أو شيل علامة «السليم بس»."));return}
+  if(!got.length){say(err||(W.id?"العربية دي ما اتسحبتش.":!read&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+read+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-  remember(got.flatMap(c=>c.x.aliasIds));
-  say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا). ارفعه من الداشبورد.");
+  remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
+  say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q?" دوس «اسحب تاني» يكمّل على اللي بعدهم.":""));
 }
 $("g").onclick=()=>{if(!busy)run()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
