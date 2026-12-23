@@ -90,7 +90,7 @@ function pack(cars){
 const KEY="afPulled";const seen=()=>{try{return new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){return new Set()}};
 const remember=ids=>{try{localStorage.setItem(KEY,JSON.stringify([...new Set([...seen(),...ids])].slice(-6000)))}catch(e){}};
 /* ---- panel ---- */
-const box=document.createElement("div");box.style.cssText="all:initial;position:fixed;z-index:2147483647;top:12px;right:12px";const R=box.attachShadow({mode:"open"});
+const box=document.createElement("div");box.setAttribute("translate","no");box.className="notranslate";box.style.cssText="all:initial;position:fixed;z-index:2147483647;top:12px;right:12px";const R=box.attachShadow({mode:"open"});
 R.innerHTML=`<style>*{box-sizing:border-box}section{direction:rtl;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#fff;color:#0b1e28;border-radius:16px;box-shadow:0 24px 70px #0007;font:15px/1.6 "Segoe UI",Tahoma,Arial,sans-serif;overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;background:#002838;color:#fff;padding:11px 16px;font-weight:700}header button{all:unset;cursor:pointer;font-size:22px;line-height:1;padding:4px 8px}
 .b{padding:14px 16px;display:grid;gap:11px;overflow:auto}p{margin:0}.m{color:#586873;font-size:13.5px}label{display:flex;justify-content:space-between;align-items:center;gap:10px}label.k{justify-content:flex-start;cursor:pointer}
