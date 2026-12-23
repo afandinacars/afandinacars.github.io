@@ -22,5 +22,5 @@ async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match
 self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  if(r.mode==='navigate'){if(PAGE.test(u.pathname)&&r.cache!=='reload')e.respondWith(page(e,u));return}
- if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes|car\/[A-Za-z0-9-]+\/d)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
