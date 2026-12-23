@@ -123,7 +123,7 @@ async function kcRead(id){
   const x={id:String(v.carCd),src:"kcar",url:"https://www.kcar.com/bc/detail/carInfoDtl?i_sCarCd="+v.carCd,aliasIds:[String(v.carCd)],
     makeEnglish:KMAKE[mk]||mk,modelGroupEnglish:kcModel(model,h&&h.modelNm),gradeEnglish:grade,gradeDetailEnglish:"",
     year:v.regModelyr||String(v.mfgDt||"").slice(0,4),firstRegistration:fr.length>=6?fr.slice(0,4)+"-"+fr.slice(4,6):"",mileage:Number(v.milg)||0,displacement:Number(v.engdispmnt)||null,seats:Number(v.pasngrCnt)||null,
-    fuelType:fuel(v.fuelTypecdNm||"",model+" "+grade),bodyType:bodyOf(v.carctgr||v.carctgrCdNm||""),transmission:/수동/.test(v.trnsmsncdNm||"")?"Manual":"Automatic",color:COLOR[v.extrColorNm]||v.extrColorNm||"",
+    fuelType:fuel(v.fuelTypecdNm||"",model+" "+grade),bodyType:/무쏘|렉스턴 스포츠|타스만|콜로라도|포터|봉고/.test(model)?"Truck":bodyOf(v.carctgr||v.carctgrCdNm||""),transmission:/수동/.test(v.trnsmsncdNm||"")?"Manual":"Automatic",color:COLOR[v.extrColorNm]||v.extrColorNm||"",
     price:Number(v.salprc)>0&&Number(v.salprc)<900000?Number(v.salprc)*1e4:null,
     options:[...new Set((d.optList||[]).filter(o=>o.gneptYn!=="N").flatMap(o=>{const n=String(o.optnNm||"");const hit=KOPT.find(([re])=>re.test(n));return hit?[hit[1]]:[]}))],
     inspectionAccident:cm?!/무사고|단순/.test(cm):null,inspectionSimpleRepair:cm?/단순/.test(cm):null,inspectionFlooded:cm?false:null,replacedParts:[],
@@ -133,7 +133,7 @@ async function kcRead(id){
   const vr=d.vrVo,B=vr&&vr.v_detail_base;let im=[];
   if(B&&/3D/i.test(v.view3dFg||"")){
     let ex=[];try{ex=JSON.parse(String(vr.v_extra_description||"[]").replace(/&quot;/g,'"')).map(e=>e&&e.extrapath?B+e.extrapath:"").filter(Boolean)}catch(e){}
-    const fr3=a=>B+"/close/close_"+a+"_hq.jpg",pick=[3,4,1,2].map(i=>ex[i]).filter(Boolean),rest=ex.filter(u=>!pick.includes(u)&&u!==ex[0]);
+    const fr3=a=>B+"/close/close_"+a+"_lq.jpg",pick=[3,4,1,2].map(i=>ex[i]).filter(Boolean),rest=ex.filter(u=>!pick.includes(u)&&u!==ex[0]);
     im=[fr3("340"),fr3("250"),fr3("160"),...pick.slice(0,2),fr3("020"),fr3("200"),...pick.slice(2),...rest,ex[0]].filter(Boolean);
   }else{
     const pl=(d.photoList||[]).filter(p=>p&&/\.jpe?g$/i.test(p.elanPath||"")),by=t=>pl.filter(p=>p.thumbnailType===t).map(p=>p.elanPath),e=by("01"),n=by("02");
@@ -158,9 +158,15 @@ function why(x){
   if(x.accidentCount)return x.accidentCount+" مطالبات تأمين";
   return "";
 }
+/* the detail shots of the second site are far larger than a listing needs */
+async function slim(b){
+  if(b.size<350000)return b;
+  try{const bm=await createImageBitmap(b),k=Math.min(1,1600/Math.max(bm.width,bm.height)),cv=document.createElement("canvas");cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);
+    cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);const o=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));return o&&o.size<b.size?o:b}catch(e){return b}
+}
 async function photos(x,n,say){
   const u=x.images.slice(0,KC?n+4:n),out=new Array(u.length).fill(null);let i=0,d=0;
-  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+(KC?"":"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center"));const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000)out[k]=b}catch(e){if(e instanceof Stop)throw e}say(Math.min(++d,n),Math.min(u.length,n))}};
+  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+(KC?"":"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center"));const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000)out[k]=KC?await slim(b):b}catch(e){if(e instanceof Stop)throw e}say(Math.min(++d,n),Math.min(u.length,n))}};
   await Promise.all([one(),one(),one()]);return out.filter(Boolean).slice(0,n);
 }
 /* file = "AFPACK1\n" + length of the list (10 digits) + "\n" + list as JSON + the photos one after the other */
