@@ -459,7 +459,7 @@ async function page(e,u){const k=key(u),hit=await (await caches.open(P)).match(k
 self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  if(r.mode==='navigate'){if(PAGE.test(u.pathname)&&r.cache!=='reload')e.respondWith(page(e,u));return}
- if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/photos|assets\/notes)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
 """
 # a newer build arrived behind the kept copy: swap at once if the visitor hasn't started, otherwise offer it
@@ -551,6 +551,12 @@ def run(repo):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')
     if REVEAL_NEW not in t and 'el.dataset.rvi=i;io.observe(el)' not in t:
         print('WARN: speedup: reveal hook not found', file=sys.stderr)
+    # the filter sheet (tools/filter_ui.*); if the page's own filter code ever changes, keep that one and say so
+    try:
+        import filter_ui
+        t = filter_ui.apply(repo, t)
+    except Exception as e:
+        print('WARN: new filter skipped, the old one stays:', e, file=sys.stderr)
     t = instant(t)
     if t != s:
         open(p, 'w', encoding='utf-8').write(t)

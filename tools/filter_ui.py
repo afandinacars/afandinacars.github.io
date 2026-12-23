@@ -60,13 +60,3 @@ const FACETS=[
     i = t.index('</head>')
     return t[:i] + '<style id="filter-ui">' + css + '</style>' + t[i:]
 
-
-if __name__ == '__main__':
-    import sys
-    repo = sys.argv[1]
-    t = apply(repo, open(os.path.join(repo, 'index.html'), encoding='utf-8').read())
-    # trial copy at /filter-test/ : not linked from anywhere, hidden from search engines, its own copy of the page
-    t = re.sub(r'<link rel="canonical"[^>]*>', '', t)
-    t = re.sub(r'<meta name="robots"[^>]*>', '', t).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow">', 1)
-    os.makedirs(os.path.join(repo, 'filter-test'), exist_ok=True)
-    open(os.path.join(repo, 'filter-test', 'index.html'), 'w', encoding='utf-8').write(t)
