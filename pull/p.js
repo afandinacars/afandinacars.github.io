@@ -62,7 +62,7 @@ async function readCar(id){
 }
 /* the same strict rule the dashboard uses, plus: the insurance record must be open to read */
 function why(x){
-  if(x.isLeaseTakeover)return "تنازل عن إيجار مش بيع";
+  if(x.isLeaseTakeover)return "معروضة إيجار أو تنازل عن إيجار، مش بيع";
   if(!x.price)return "من غير سعر واضح";
   if(x.inspectionAccident===null)return "مفيش تقرير فحص";
   if(x.inspectionAccident)return "حادثة في الفحص";
@@ -72,7 +72,6 @@ function why(x){
   if(x.totalLossCount)return "خسارة كلية";
   if(!x.recordOpen)return "سجل التأمين مقفول";
   if(x.accidentCount)return x.accidentCount+" مطالبات تأمين";
-  if(x.wasRentalCar)return "كانت إيجار";
   return "";
 }
 async function photos(x,n,say){
@@ -87,9 +86,10 @@ function pack(cars){
   const head=new TextEncoder().encode(JSON.stringify({v:1,at:new Date().toISOString(),cars:list}));
   return new Blob(["AFPACK1\n",String(head.length).padStart(10,"0")+"\n",head,...blobs],{type:"application/octet-stream"});
 }
-/* what this browser already pulled, and what it already turned down for a reason that does not change (accident, claims, replaced parts, rental) */
-const KEY="afPulled",KEY2="afRejected",load=k=>{try{const a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}};
+/* what this browser already pulled, and what it already turned down for a reason that does not change (accident, claims, replaced parts, an ad that offers the car for rent) */
+const KEY="afPulled",KEY2="afRejected2",load=k=>{try{const a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}};
 const remember=(k,ids,max)=>{if(!ids.length)return;try{localStorage.setItem(k,JSON.stringify([...new Set([...load(k),...ids])].slice(-max)))}catch(e){}};
+try{localStorage.removeItem("afRejected")}catch(e){}
 const TEMP=/مفيش تقرير فحص|سجل التأمين مقفول|من غير سعر/;
 /* ---- panel ---- */
 const box=document.createElement("div");box.setAttribute("translate","no");box.className="notranslate";box.style.cssText="all:initial;position:fixed;z-index:2147483647;top:12px;right:12px";const R=box.attachShadow({mode:"open"});
@@ -105,7 +105,7 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <label id="lo">يبدأ بـ<select id="o"><option value="Mileage" selected>الأقل ممشى</option><option value="ModifiedDate">الأحدث إعلاناً</option></select></label>
 <label>صور لكل عربية<select id="ph"><option>5</option><option selected>10</option></select></label>
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
-<p class="m">عربيات الإيجار والتنازل عن إيجار مش بتتسحب في كل الأحوال.</p>
+<p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
 <button class="go" id="g">ابدأ السحب</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
@@ -144,18 +144,18 @@ async function run(){
       let r;try{r=await readCar(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
       const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){twin++;read--;line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
-      const w=why(x),never=x.isLeaseTakeover?"تنازل عن إيجار مش بيع":x.wasRentalCar?"كانت إيجار":"";
-      if(never||(clean&&w)){const t=never||w;if(never)rent=never;const k=t.replace(/^\d+ /,"").replace(/:.*$/,"").replace(" مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
+      const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":"";
+      if(never||(clean&&w)){const t=never||w;if(never)rent=never;const k=t.replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
       if(!bl.length){line(false,nameOf(x),"الصور ما نزلتش");continue}
-      got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
+      got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+(x.wasRentalCar?" · كانت إيجار":"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
   busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
   if(!err&&!halt)bar(1);
   const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&read?"\nاتفحص "+nf(read)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
-  if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب عربيات الإيجار.":"العربية دي ما اتسحبتش."):!read&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+read+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
+  if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+read+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
