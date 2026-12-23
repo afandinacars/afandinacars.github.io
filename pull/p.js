@@ -120,8 +120,12 @@ async function look(){
   try{const j=await listPage(W,0,1);total=j&&j.Count||0;$("w").textContent="البحث المفتوح فيه "+nf(total)+" عربية. هيبدأ "+(W.sort==="Mileage"?"بالأقل ممشى":"بالأحدث")+"."+(total>2000?" ضيّق البحث بالموديل والسنة عشان يجيب اللي محتاجه.":"");$("g").disabled=!total}catch(e){$("w").textContent=e.message}
 }
 const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
+/* the new search pages change the address without reloading: notice it, so the panel never works on an older search */
+const moved=()=>{const w=where();return (w.id||"")!==(W.id||"")||(w.q||"")!==(W.q||"")};
+setInterval(()=>{if(!busy&&box.isConnected&&moved())look()},1500);
 async function run(){
   const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0;
+  if(moved()){await look();if(!(W.id||(W.q&&total)))return}
   if(W.q)W.sort=$("o").value;busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{

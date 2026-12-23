@@ -3,6 +3,8 @@ apply(repo, html) -> html with the new sheet, plus cars/opts.json: which car has
 import hashlib, json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+HAND = {'فتحة سقف': r'بانوراما|فتحة سقف|sunroof', 'كاميرا 360': r'360', 'شاشة على الزجاج HUD': r'\bHUD\b|على الزجاج',
+        'فرش جلد': r'فرش جلد|جلد (?:فاخر|طبيعي|بني|أسود|اسود|نابا)|leather', 'شنطة كهربا': r'شنطة كهرب'}
 
 
 def options(repo):
@@ -11,6 +13,11 @@ def options(repo):
     known = set(re.findall(r'"([^"]+)"', re.search(r'const OPT_GROUPS=(.*?);\n', open(os.path.join(HERE, 'filter_ui.js'), encoding='utf-8').read(), re.S).group(1)))
     for cid, t in notes.items():
         if 'الكماليات:\n' not in t:
+            # a description typed by hand: only the few options nobody words differently
+            got = {o for o, rx in HAND.items() if re.search(rx, t, re.I)} & known
+            if got:
+                cars[cid] = got
+                names.extend(o for o in sorted(got) if o not in names)
             continue
         got = {l[2:].strip() for l in t.split('الكماليات:\n', 1)[1].split('\n') if l.startswith('- ')} & known
         cars[cid] = got

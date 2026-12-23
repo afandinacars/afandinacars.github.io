@@ -110,6 +110,11 @@ def _public_inventory(html):
         c['added']=top+1+n; inv.setdefault('cars',[]).append(c)
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
     inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
+    # a car with no photo at all would show as an empty grey card: it waits in the admin copy until it has one
+    _bare=[c.get('id') for c in inv['cars'] if not [p for p in (c.get('photos') or []) if isinstance(p,dict) and p.get('id')]]
+    if _bare:
+        print('WARN: not published, no photos yet:',', '.join(map(str,_bare)),file=sys.stderr)
+        inv['cars']=[c for c in inv['cars'] if c.get('id') not in _bare]
     # every published car goes public with its photos as they are: the owner (22 Dec 2026) wants no plate check here;
     # he blurs plates himself from the admin copy when he needs to
     # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
@@ -163,7 +168,8 @@ def _public_inventory(html):
     _norm_values(inv.get('cars',[]))  # after the prices: the market rules above read the raw values
     inv['pricing']={}
     # Encar import requests are admin-only (they reveal where a car is bought)
-    if isinstance(inv.get('settings'),dict): inv['settings'].pop('encarQueue',None)
+    if isinstance(inv.get('settings'),dict):
+        for _k in [k for k in inv['settings'] if re.match(r'(?i)enc',k)]: inv['settings'].pop(_k,None)
     # order tracking: publish only a SHA-256 of each order code (never the code or the customer's name)
     _o=[]
     for o in inv.get('orders') or []:
