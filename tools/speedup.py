@@ -106,10 +106,14 @@ def speedup(html):
 
 
 NOTE_OLD = 'c.note&&h("div",{class:"note"},c.note)'
-NOTE_FN = ('let _notesP=null;function noteBox(c){if(c.note)return h("div",{class:"note"},c.note);if(!c.hn)return null;'
+NOTE_FN = ('function noteBox(c){if(c.note)return h("div",{class:"note"},c.note);if(!c.hn)return null;'
            'const d=h("div",{class:"note"},"…");'
-           '(_notesP||(_notesP=fetch("assets/notes.json?v=__V__").then(r=>r.json()).catch(()=>({}))))'
-           '.then(m=>{const t=m&&m[c.id];if(t){c.note=t;d.textContent=t}else d.remove()});return d}\n')
+           'carData(c).then(m=>{const t=m&&m.n;if(t){c.note=t;d.textContent=t}else d.remove()});return d}\n')
+# One small file per car (car/<id>/d.json: its description and its photos past the cover), asked for when that car is
+# opened. Before, every visit pulled the photo list of all cars (300+ KB) and the first opened car pulled every description.
+DATA_FN = ('const _cd={};function carData(c){return _cd[c.id]||(_cd[c.id]=fetch("car/"+String(c.id).replace(/[^A-Za-z0-9-]/g,"")+"/d.json?v=__V__")'
+           '.then(r=>r.ok?r.json():{}).catch(()=>{delete _cd[c.id];return {}}))}\n')
+_DETAIL = {'notes': {}, 'more': {}}
 
 
 def lazy_notes(repo, html):
@@ -133,29 +137,30 @@ def lazy_notes(repo, html):
     if not notes:
         return html
     body = json.dumps(notes, ensure_ascii=False, separators=(',', ':'))
+    # still written whole: the filter builder reads it, and pages kept from before this change ask for it
     open(os.path.join(repo, 'assets', 'notes.json'), 'w', encoding='utf-8').write(body)
-    ver = hashlib.sha1(body.encode()).hexdigest()[:10]
+    _DETAIL['notes'] = notes
     js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     html = html[:m.start(2)] + js + html[m.end(2):]
     html = html.replace(NOTE_OLD, 'noteBox(c)', 1)
-    html = html.replace('function setupReveal(root){', NOTE_FN.replace('__V__', ver) + 'function setupReveal(root){', 1)
+    html = html.replace('function setupReveal(root){', NOTE_FN + 'function setupReveal(root){', 1)
     return html
 
 
 # ---- car photos past the cover load from a cached file (cars/photos.json: inside cars/, which every sync commits) ----
 # the cards only show photo 1 (photo 2 on mouse hover asks for the file); the full gallery is needed only once a car is opened
 OPEN_CAR = 'function openCar(id,fromHash){\n  const c=state.cars.find(x=>x.id===id);if(!c)return;'
-PICS_FN = ('let _pp=null;function morePics(){return _pp||(_pp=fetch("cars/photos.json?v=__V__").then(r=>r.json()).then(m=>{'
-           'for(const c of state.cars)if(m[c.id]&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m[c.id])}).catch(()=>{_pp=null}))}'
-           'addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>morePics()),2500));\n')
-PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics().then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
+PICS_FN = ('function morePics(c){if(!c||(c.photos||[]).length>=(c.np||0))return Promise.resolve();'
+           'return carData(c).then(m=>{if(m&&Array.isArray(m.p)&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m.p)})}\n')
+PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics(c).then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
 
 
 SECOND_OLD = '  const second=(c.photos||[])[1];\n'
 HOVER_OLD = ('if(second&&matchMedia("(hover:hover)").matches){\n    const ph=art.querySelector(".ph");let alt=null;\n'
              '    art.addEventListener("mouseenter",()=>{if(alt)return;alt=h("img",{class:"alt",src:thumbUrl(second),alt:""});')
-HOVER_NEW = ('if((c.np||(c.photos||[]).length)>1&&matchMedia("(hover:hover)").matches){\n    const ph=art.querySelector(".ph");let alt=null;\n'
-             '    art.addEventListener("mouseenter",async()=>{if(alt)return;if((c.photos||[]).length<2)await morePics();const second=(c.photos||[])[1];if(alt||!second)return;'
+HOVER_NEW = ('if(c.hn||(c.np||0)>(c.photos||[]).length)art.addEventListener("pointerdown",()=>{carData(c)},{passive:true,once:true});\n  '  # the finger is down: the car's file is on its way before the tap lands
+             'if((c.np||(c.photos||[]).length)>1&&matchMedia("(hover:hover)").matches){\n    const ph=art.querySelector(".ph");let alt=null;\n'
+             '    art.addEventListener("mouseenter",async()=>{if(alt)return;if((c.photos||[]).length<2)await morePics(c);const second=(c.photos||[])[1];if(alt||!second)return;'
              'alt=h("img",{class:"alt",src:thumbUrl(second),alt:""});')
 
 
@@ -187,12 +192,46 @@ def lazy_photos(repo, html):
     if not more:
         return html
     body = json.dumps(more, separators=(',', ':'))
+    # still written whole for pages kept from before this change; the page itself now asks car by car
     open(os.path.join(repo, 'cars', 'photos.json'), 'w', encoding='utf-8').write(body)
-    ver = hashlib.sha1(body.encode()).hexdigest()[:10]
+    _DETAIL['more'] = more
     js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     html = html[:m.start(2)] + js + html[m.end(2):]
-    html = html.replace(OPEN_CAR, PICS_FN.replace('__V__', ver) + OPEN_CAR + PICS_HOOK, 1)
+    html = html.replace(OPEN_CAR, PICS_FN + OPEN_CAR + PICS_HOOK, 1)
     return html
+
+
+def car_data(repo, html):
+    """write car/<id>/d.json for every car that has a description or more photos than its cover, and give the page
+    the function that asks for it"""
+    import json, hashlib
+    if 'carData(c)' not in html:
+        return html
+    notes, more = _DETAIL['notes'], _DETAIL['more']
+    sig = hashlib.sha1()
+    n = 0
+    for cid in sorted(set(notes) | set(more)):
+        safe = re.sub(r'[^A-Za-z0-9-]', '', str(cid))
+        if not safe:
+            continue
+        d = {}
+        if more.get(cid):
+            d['p'] = more[cid]
+        if notes.get(cid):
+            d['n'] = notes[cid]
+        body = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
+        folder = os.path.join(repo, 'car', safe)
+        os.makedirs(folder, exist_ok=True)
+        open(os.path.join(folder, 'd.json'), 'w', encoding='utf-8').write(body)
+        sig.update((safe + body).encode())
+        n += 1
+    fn = DATA_FN.replace('__V__', sig.hexdigest()[:10])
+    hook = OPEN_CAR if OPEN_CAR in html else 'function setupReveal(root){'
+    if hook not in html:
+        print('WARN: speedup: no place for the car data loader', file=sys.stderr)
+        return html
+    print('car data files:', n, file=sys.stderr)
+    return html.replace(hook, fn + hook, 1)
 
 
 # ---- compact inventory: 1,300+ cars as columns instead of one object per car ----
@@ -463,7 +502,7 @@ async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match
 self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  if(r.mode==='navigate'){if(PAGE.test(u.pathname)&&r.cache!=='reload')e.respondWith(page(e,u));return}
- if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes|car\/[A-Za-z0-9-]+\/d)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
 """
 # a newer build arrived behind the kept copy: swap at once if the visitor hasn't started, otherwise offer it
@@ -540,6 +579,7 @@ def run(repo):
     t = speedup(s)
     t = lazy_notes(repo, t)
     t = lazy_photos(repo, t)
+    t = car_data(repo, t)
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from strip_admin import strip_admin, scrub

@@ -452,6 +452,17 @@ def _small(ph):
     if ph.get("t"): return SITE+"assets/cars/"+str(ph["t"])+".jpg"
     m=os.path.join(repo,"assets","cars",str(ph["id"])+"-m")
     return SITE+"assets/cars/"+str(ph["id"])+("-m.jpg" if os.path.exists(m+".webp") or os.path.exists(m+".jpg") else ".jpg")
+def _fsize(name):
+    """bytes of a car photo on the site (the WebP copy when there is one), 0 when it is not copied in yet"""
+    for ext in (".webp",".jpg"):
+        f=os.path.join(repo,"assets","cars",name+ext)
+        if os.path.exists(f): return os.path.getsize(f)
+    return 0
+def _lighter(pid):
+    """the 900px copy of a photo, but only where it really is lighter: most imported photos are small already
+    and their copy weighs the same, so the photo itself is used"""
+    a,b=_fsize(str(pid)),_fsize(str(pid)+"-m")
+    return str(pid)+"-m" if a and b and b<a*0.8 else str(pid)
 def _dims(pid):
     """width/height of a car's main photo, so the text under it doesn't jump when the photo arrives"""
     try:
@@ -498,9 +509,12 @@ for c in _inv.get('cars',[]):
       ("اللون الخارجي",c.get('color')),("لون الفرش",c.get('interior')),("الفحص",c.get('inspection')),("مكان العربية",BR.get(c.get('branch') or ''))]
     rows="".join(f"<tr><th>{E(k)}</th><td>{E(v)}</td></tr>" for k,v in specs if v not in (None,""))
     phs=[x for x in (c.get('photos') or []) if x.get('id')]
-    gal="".join(f'<img src="{SITE}assets/cars/{E(x.get("t") or x["id"])}.jpg" data-full="{SITE}assets/cars/{E(x["id"])}.jpg" alt="{E(seo_t)} — صورة {i+1}" loading="lazy" width="480" height="360">' for i,x in enumerate(phs))
-    _mid=img[:-4]+'-m.jpg'
-    hero=f'<img class="hero" src="{E(_mid)}" srcset="{E(_mid)} 900w, {E(img)} 1600w" sizes="(max-width:900px) 100vw, 900px"{_dims(phs[0]["id"])} alt="{E(seo_t)}" fetchpriority="high">' if phs else ''
+    gal="".join(f'<img src="{SITE}assets/cars/{E(x.get("t") or _lighter(x["id"]))}.jpg" data-full="{SITE}assets/cars/{E(x["id"])}.jpg" alt="{E(seo_t)} — صورة {i+1}" loading="lazy" width="480" height="360">' for i,x in enumerate(phs))
+    # phones take the 900px copy where one is worth having (a 1600px photo is three times the bytes for a screen that
+    # cannot show the difference); elsewhere the photo itself
+    _mid=(SITE+"assets/cars/"+_lighter(ph["id"])+".jpg") if ph and ph.get("id") else img
+    hero=((f'<img class="hero" src="{E(_mid)}" srcset="{E(_mid)} 900w, {E(img)} 1600w" sizes="(max-width:600px) 65vw, (max-width:900px) 100vw, 900px"' if _mid!=img else f'<img class="hero" src="{E(img)}"')
+          +f'{_dims(phs[0]["id"])} alt="{E(seo_t)}" fetchpriority="high">') if phs else ''
     note=E(c.get('note') or '').replace('\n','<br>')
     title_line=(f"مرحباً أفندينا موتورز، أستفسر عن {c.get('brand') or ''} {c.get('model') or ''} {c.get('trim') or ''} موديل {c.get('year') or ''}").split()
     def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line)+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
