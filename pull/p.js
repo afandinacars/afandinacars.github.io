@@ -37,7 +37,7 @@ function optList(a){
   return o;
 }
 const KEYOPT=[["Panoramic sunroof","بانوراما"],["Dual sunroof","فتحتين سقف"],["360-degree camera","كاميرا 360"],["Power tailgate","شنطة كهربا"],["Power driver seat","كرسي سواق كهربا"],["Power passenger seat","كرسي راكب كهربا"]];
-const optNote=x=>{const k=KEYOPT.filter(([e])=>x.options.includes(e)).map(e=>e[1]);return x.options.length+" أوبشن"+(k.length?" ("+k.join("، ")+")":"")};
+const optNote=x=>{const k=KEYOPT.filter(([e])=>x.options.includes(e)).map(e=>e[1]);return x.options.length?x.options.length+" أوبشن"+(k.length?" ("+k.join("، ")+")":""):"البايع ما كتبش أوبشن"};
 const PART={"후드":"الكبوت","프론트 휀더":"رفرف أمامي","도어":"باب","트렁크 리드":"باب الشنطة","라디에이터 서포트":"شاسيه الردياتير","쿼터 패널":"رفرف خلفي","루프 패널":"السقف","사이드실 패널":"عتبة جانبية"};
 const partAr=t=>{for(const k in PART)if(String(t).includes(k))return PART[k];return String(t)};
 const fuel=(f,g)=>/HEV|hybrid|하이브리드/i.test(g)||/\+\s*전기/.test(f)?(/플러그/.test(f)?"Plug-in hybrid":"Hybrid"):/전기|수소/.test(f)?"Electric":/디젤/.test(f)?"Diesel":/LPG/i.test(f)?"LPG":"Gasoline";
