@@ -1243,8 +1243,8 @@ function cover(c){
 
 /* ---------- filters (Encar style: brand → model → trim, ranges, facets with live counts) ---------- */
 function fillSelect(sel,entries){for(const [v,t] of entries)sel.append(h("option",{value:v},t))}
-const F={b:new Set(),m:new Set(),t:new Set(),y1:0,y2:0,k1:null,k2:null,p1:null,p2:null,f:new Set(),bd:new Set(),s:new Set(),c:new Set(),l:new Set(),tr:new Set(),in:new Set(),op:new Set(),ck:new Set(),sold:false,nw:false};
-const SET_KEYS=["b","m","t","f","bd","s","c","l","tr","in","op","ck"];
+const F={b:new Set(),m:new Set(),t:new Set(),y1:0,y2:0,k1:null,k2:null,p1:null,p2:null,f:new Set(),bd:new Set(),s:new Set(),c:new Set(),l:new Set(),tr:new Set(),op:new Set(),ck:new Set(),sold:false,nw:false};
+const SET_KEYS=["b","m","t","f","bd","s","c","l","tr","op","ck"];
 const lc=v=>String(v==null?"":v).toLowerCase().replace(/\s+/g," ").trim();
 const mKey=c=>lc(c.brand)+"|"+lc(c.model);
 const tKey=c=>mKey(c)+"|"+lc(trimOf(c));
@@ -1256,12 +1256,10 @@ const availIn=(c,mk)=>{const m=modeOf(c);if(isDual(c))return true;if(m)return m=
 const priceCur=()=>market==="sa"?"SAR":market==="eg"?(state.pricing.eg.egpPerUsd>0?"EGP":"USD"):null;
 let OPTS=null,_op=null;const hasOpt=(c,o)=>{const s=OPTS&&OPTS.m[c.id];return !!s&&s.charAt(OPTS.o.indexOf(o))==="1"};
 function loadOpts(){return _op||(_op=fetch("cars/opts.json?v=913b9904fb").then(r=>r.json()).then(j=>{OPTS=j;render()}).catch(()=>{_op=null}))}
-const CK={zero:c=>Number(c.km)===0&&c.km!=null&&c.km!==""||/زيرو/.test(c.inspection||""),acc:c=>CK.zero(c)||/بدون حوادث/.test(c.inspection||""),ins:c=>CK.zero(c)||/بدون مطالبات/.test(c.inspection||"")};
-const CK_NAME={zero:"زيرو",acc:"بدون حوادث",ins:"بدون مطالبات تأمين"};
-const inside=v=>{v=String(v||"").split(/ × | تطريز/)[0].trim();return /كاميل/.test(v)?"بني (كاميل)":v};
+const CK={zero:c=>Number(c.km)===0&&c.km!=null&&c.km!==""||/زيرو/.test(c.inspection||"")};
+const CK_NAME={zero:"زيرو"};
 const FACETS=[
   {k:"tr",label:"ناقل الحركة",val:c=>/يدوي/.test(c.trans||"")?"يدوي":c.trans?"اتوماتيك":"",name:v=>v},
-  {k:"in",label:"لون الفرش",val:c=>inside(c.interior),name:v=>v},
   {k:"f",label:"الوقود",val:c=>c.fuel||"",name:v=>FUEL[v]||v},
   {k:"bd",label:"نوع العربية",val:c=>c.body||"",name:v=>BODY[v]||v},
   {k:"s",label:"عدد الكراسي",val:c=>c.seats?String(c.seats):"",name:v=>v+" كراسي",order:(a,b)=>Number(a)-Number(b)},
@@ -1406,8 +1404,7 @@ const SECS=[
   {k:"km",label:"الممشى",body:secKm,sum:()=>F.k1!=null||F.k2!=null?(F.k2===0?"زيرو":"حتى "+(F.k2!=null?fmt(F.k2):"…")):"",open:true},
   ...FACETS.map(fc=>({k:fc.k,label:fc.label,body:()=>secFacet(fc),sum:()=>[...F[fc.k]].map(fc.name).join("، "),open:fc.k==="f"||fc.k==="bd"})),
   {k:"op",label:"الكماليات",body:()=>{if(!OPTS){loadOpts();return h("p",{class:"fnote"},"جاري التحميل…")}const pool=state.cars.filter(c=>passes(c));return h("div",null,OPT_GROUPS.flatMap(g=>[h("p",{class:"fnote",style:"margin:10px 0 2px;font-weight:600"},g[0]),...g[1].filter(o=>OPTS.o.includes(o)).map(o=>optRow("checkbox",F.op.has(o),o,pool.filter(c=>hasOpt(c,o)).length,v=>{v?F.op.add(o):F.op.delete(o);apply()}))]))},sum:()=>[...F.op].join("، "),open:false},
-  {k:"ck",label:"الفحص والتأمين",body:()=>h("div",null,["acc","ins","zero"].map(k=>optRow("checkbox",F.ck.has(k),CK_NAME[k],state.cars.filter(c=>passes(c)&&CK[k](c)).length,v=>{v?F.ck.add(k):F.ck.delete(k);apply()}))),sum:()=>[...F.ck].map(k=>CK_NAME[k]).join("، "),open:false},
-  {k:"st",label:"حالة العربية",body:secStatus,sum:()=>[F.nw&&"حديثاً",F.sold&&"+المباع"].filter(Boolean).join("، "),open:false}];
+  {k:"st",label:"حالة العربية",body:()=>{const b=secStatus();b.prepend(optRow("checkbox",F.ck.has("zero"),"زيرو",state.cars.filter(c=>passes(c)&&CK.zero(c)).length,v=>{v?F.ck.add("zero"):F.ck.delete("zero");apply()}));return b},sum:()=>[F.ck.has("zero")&&"زيرو",F.nw&&"حديثاً",F.sold&&"+المباع"].filter(Boolean).join("، "),open:false}];
 const secOpen={};for(const x of SECS)secOpen[x.k]=x.open;
 function resetBtn(){const b=h("button",{type:"button",class:"f-reset",disabled:activeCount()||$("q").value.trim()?null:true},h("span",null,"↺"),"مسح الكل");b.addEventListener("click",clearAll);return b}
 function renderSide(){
@@ -1429,7 +1426,7 @@ function ensureSheet(){
 }
 /* ---- filter sheet: one main list, each row opens its own page (maker → model → trim, year, colour, options…) ---- */
 const FS_GROUPS={"ماركات كورية":new Set(BRAND_GROUPS[0][1].map(b=>b[0]))};
-const FS_TITLE={b:"اختار الماركة",m:"اختار الموديل",t:"اختار الفئة",y:"سنة الموديل",l:"مكان العربية",f:"الوقود",bd:"نوع العربية",tr:"ناقل الحركة",c:"اللون الخارجي",in:"لون الفرش",s:"عدد الكراسي",op:"الكماليات"};
+const FS_TITLE={b:"اختار الماركة",m:"اختار الموديل",t:"اختار الفئة",y:"سنة الموديل",l:"مكان العربية",f:"الوقود",bd:"نوع العربية",tr:"ناقل الحركة",c:"اللون الخارجي",s:"عدد الكراسي",op:"الكماليات"};
 const OPT_GROUPS=[["الشكل الخارجي",["فتحة سقف","عارضة سقف","جنوط سبور","فوانيس LED","فوانيس أوتوماتيك","شنطة كهربا","مرايات بتتطوي كهربا"]],
 ["الأمان",["كاميرا 360","كاميرا خلفية","حساسات ركن أمامية","حساسات ركن خلفية","مراقبة النقاط العمياء","تحذير الخروج من الحارة","وسائد جانبية","وسائد ستارية","نظام الثبات ESC","مراقبة ضغط الكاوتش"]],
 ["الراحة والشاشات",["شاشة على الزجاج HUD","شاشة ونظام ملاحة","مثبت سرعة تكيفي","مثبت سرعة","بلوتوث","تكييف أوتوماتيك","مفتاح ذكي","دخول بدون مفتاح","حساس مطر","فرامل يد كهربا","ناقل حركة على الدركسيون","تدفئة الدركسيون","مراية ذاتية التعتيم","شاشة أمامية"]],
@@ -1498,8 +1495,7 @@ function fsMain(){
       h("div",{class:"fsb"},h("div",{class:"fsh"},h("b",null,"الممشى"),kb),fsKeyIn?inKm():fsSlider("km",ks,F.k1,F.k2,v=>v===0?"زيرو":fmt(v)+" كم",(a,b)=>{F.k1=a;F.k2=b},"الممشى")),
       h("div",{class:"fsb",id:"fsPrice"},h("div",{class:"fsh"},h("b",null,"السعر"),h("small",null,cur?(cur==="SAR"?"شامل التوصيل للرياض":"للاستلام في مصر"):"اختار بلد الاستلام الأول")),seg,
         ps.length>1?fsSlider("pr",ps,F.p1,F.p2,v=>shortN(v,cur)+" "+(CUR[cur]||cur),(a,b)=>{F.p1=a;F.p2=b},"السعر"):null)),
-    h("section",null,["l","f","tr","bd","c","in","s","op"].map(fr)),
-    h("section",{class:"fsc"},h("b",null,"الفحص والتأمين"),h("div",{class:"fcg"},ck("acc","بدون حوادث"),ck("ins","بدون مطالبات تأمين"))),
+    h("section",null,["l","f","tr","bd","c","s","op"].map(fr)),
     h("section",{class:"fsc"},h("b",null,"حالة العربية"),h("div",{class:"fcg"},ck("zero","زيرو"),fsCheck("وصل حديثاً",F.nw,state.cars.filter(c=>passes(c,"st")&&isNew(c)).length,v=>{F.nw=v}),nSold?fsCheck("اعرض المباعة كمان",F.sold,nSold,v=>{F.sold=v}):null))];
 }
 function fsPick(label,en,n,on,go){const b=h("button",{type:"button",class:"fsp"+(on?" on":"")+(n?"":" zero"),disabled:!n&&!on||null},h("span",null,label,en?h("small",null,en):null),h("em",null,fmt(n)));b.addEventListener("click",go);return b}
@@ -1556,7 +1552,7 @@ function openSheet(){
     if(!d.dataset.h){d.dataset.h=1;d.addEventListener("cancel",e=>{if(fsView){e.preventDefault();fsGo(fsView==="m"?"b":null)}});
       d.addEventListener("close",()=>{if(history.state&&history.state.fs)history.back();else fsEnd()})}}
   popK=null;renderBar();renderSheet();
-  if(s==="km"||s==="price"||s==="mk"||s==="st"||s==="ck"){const p=d.querySelector(".fs-page"),t=s==="price"||s==="mk"?$("fsPrice"):s==="km"?p.querySelector(".fsb"):p.lastElementChild;if(t)p.scrollTop=t.offsetTop-p.offsetTop-10}
+  if(s==="km"||s==="price"||s==="mk"||s==="st"){const p=d.querySelector(".fs-page"),t=s==="price"||s==="mk"?$("fsPrice"):s==="km"?p.querySelector(".fsb"):p.lastElementChild;if(t)p.scrollTop=t.offsetTop-p.offsetTop-10}
 }
 function fsEnd(){writeUrl();if(fsGoTo){fsGoTo=false;setTimeout(()=>$("cars").scrollIntoView({behavior:"smooth"}),30)}}
 addEventListener("popstate",()=>{const d=$("fSheet");if(d&&d.open){if(fsView){try{history.pushState({fs:1},"",location.href)}catch(e){}fsGo(fsView==="m"?"b":null)}else d.close()}else fsEnd()});
@@ -1605,7 +1601,7 @@ $("fSort").addEventListener("change",()=>{shown=PAGE;render()});
 $("fToggle").addEventListener("click",()=>{sheetSec=null;openSheet()});
 let _sideW=matchMedia("(min-width:1000px)");(_sideW.addEventListener?_sideW.addEventListener("change",()=>{popK=null;renderFilters()}):_sideW.addListener(()=>{popK=null;renderFilters()}));
 /* filters live in the page address, so a filtered list can be shared as a link */
-const URL_KEYS=["tr","in","op","ck","q","b","m","t","y1","y2","k1","k2","p1","p2","f","bd","s","c","l","mk","sort","sold","new"];
+const URL_KEYS=["tr","op","ck","q","b","m","t","y1","y2","k1","k2","p1","p2","f","bd","s","c","l","mk","sort","sold","new"];
 function readUrl(){
   let p;try{p=new URLSearchParams(location.search)}catch(e){return}
   const list=k=>(p.get(k)||"").split(",").map(x=>x.trim()).filter(Boolean);

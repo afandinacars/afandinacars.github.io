@@ -33,26 +33,24 @@ def apply(repo, t):
             raise ValueError(f'filter_ui: {t.count(a)} matches for {a[:70]!r}')
         t = t.replace(a, b)
     ver = options(repo)
-    r('s:new Set(),c:new Set(),l:new Set()', 's:new Set(),c:new Set(),l:new Set(),tr:new Set(),in:new Set(),op:new Set(),ck:new Set()')
-    r('const SET_KEYS=["b","m","t","f","bd","s","c","l"];', 'const SET_KEYS=["b","m","t","f","bd","s","c","l","tr","in","op","ck"];')
-    r('const URL_KEYS=["q",', 'const URL_KEYS=["tr","in","op","ck","q",')
+    r('s:new Set(),c:new Set(),l:new Set()', 's:new Set(),c:new Set(),l:new Set(),tr:new Set(),op:new Set(),ck:new Set()')
+    r('const SET_KEYS=["b","m","t","f","bd","s","c","l"];', 'const SET_KEYS=["b","m","t","f","bd","s","c","l","tr","op","ck"];')
+    r('const URL_KEYS=["q",', 'const URL_KEYS=["tr","op","ck","q",')
     r('const FACETS=[', '''let OPTS=null,_op=null;const hasOpt=(c,o)=>{const s=OPTS&&OPTS.m[c.id];return !!s&&s.charAt(OPTS.o.indexOf(o))==="1"};
 function loadOpts(){return _op||(_op=fetch("cars/opts.json?v=''' + ver + '''").then(r=>r.json()).then(j=>{OPTS=j;render()}).catch(()=>{_op=null}))}
-const CK={zero:c=>Number(c.km)===0&&c.km!=null&&c.km!==""||/زيرو/.test(c.inspection||""),acc:c=>CK.zero(c)||/بدون حوادث/.test(c.inspection||""),ins:c=>CK.zero(c)||/بدون مطالبات/.test(c.inspection||"")};
-const CK_NAME={zero:"زيرو",acc:"بدون حوادث",ins:"بدون مطالبات تأمين"};
-const inside=v=>{v=String(v||"").split(/ × | تطريز/)[0].trim();return /كاميل/.test(v)?"بني (كاميل)":v};
+const CK={zero:c=>Number(c.km)===0&&c.km!=null&&c.km!==""||/زيرو/.test(c.inspection||"")};
+const CK_NAME={zero:"زيرو"};
 const FACETS=[
-  {k:"tr",label:"ناقل الحركة",val:c=>/يدوي/.test(c.trans||"")?"يدوي":c.trans?"اتوماتيك":"",name:v=>v},
-  {k:"in",label:"لون الفرش",val:c=>inside(c.interior),name:v=>v},''')
+  {k:"tr",label:"ناقل الحركة",val:c=>/يدوي/.test(c.trans||"")?"يدوي":c.trans?"اتوماتيك":"",name:v=>v},''')
     r('  if(skip!=="st"&&F.nw&&!isNew(c))return false;', '''  if(F.op.size){if(OPTS){for(const o of F.op)if(!hasOpt(c,o))return false}else loadOpts()}
   if(skip!=="ck")for(const k of F.ck)if(CK[k]&&!CK[k](c))return false;
   if(skip!=="st"&&F.nw&&!isNew(c))return false;''')
     r('if(F.sold||F.nw)n++;return n}', 'if(F.sold||F.nw)n++;if(F.op.size)n++;if(F.ck.size)n++;return n}')
+    r('sum:()=>[F.nw&&"حديثاً"', 'sum:()=>[F.ck.has("zero")&&"زيرو",F.nw&&"حديثاً"')
     r('  if(F.nw)add("عرض"', '  for(const o of F.op)add("الكماليات",o,()=>F.op.delete(o));for(const k of F.ck)add("الحالة",CK_NAME[k]||k,()=>F.ck.delete(k));\n  if(F.nw)add("عرض"')
     # rows for the desktop bar
     r('  {k:"st",label:"حالة العربية",body:secStatus', '''  {k:"op",label:"الكماليات",body:()=>{if(!OPTS){loadOpts();return h("p",{class:"fnote"},"جاري التحميل…")}const pool=state.cars.filter(c=>passes(c));return h("div",null,OPT_GROUPS.flatMap(g=>[h("p",{class:"fnote",style:"margin:10px 0 2px;font-weight:600"},g[0]),...g[1].filter(o=>OPTS.o.includes(o)).map(o=>optRow("checkbox",F.op.has(o),o,pool.filter(c=>hasOpt(c,o)).length,v=>{v?F.op.add(o):F.op.delete(o);apply()}))]))},sum:()=>[...F.op].join("، "),open:false},
-  {k:"ck",label:"الفحص والتأمين",body:()=>h("div",null,["acc","ins","zero"].map(k=>optRow("checkbox",F.ck.has(k),CK_NAME[k],state.cars.filter(c=>passes(c)&&CK[k](c)).length,v=>{v?F.ck.add(k):F.ck.delete(k);apply()}))),sum:()=>[...F.ck].map(k=>CK_NAME[k]).join("، "),open:false},
-  {k:"st",label:"حالة العربية",body:secStatus''')
+  {k:"st",label:"حالة العربية",body:()=>{const b=secStatus();b.prepend(optRow("checkbox",F.ck.has("zero"),"زيرو",state.cars.filter(c=>passes(c)&&CK.zero(c)).length,v=>{v?F.ck.add("zero"):F.ck.delete("zero");apply()}));return b}''')
     a, b = t.index('function renderSheet(){'), t.index('const ICON_FILTER=')
     t = t[:a] + js + t[b:]
     a = t.index('function openSheet(){const d=ensureSheet()')

@@ -1,6 +1,6 @@
 /* ---- filter sheet: one main list, each row opens its own page (maker → model → trim, year, colour, options…) ---- */
 const FS_GROUPS={"ماركات كورية":new Set(BRAND_GROUPS[0][1].map(b=>b[0]))};
-const FS_TITLE={b:"اختار الماركة",m:"اختار الموديل",t:"اختار الفئة",y:"سنة الموديل",l:"مكان العربية",f:"الوقود",bd:"نوع العربية",tr:"ناقل الحركة",c:"اللون الخارجي",in:"لون الفرش",s:"عدد الكراسي",op:"الكماليات"};
+const FS_TITLE={b:"اختار الماركة",m:"اختار الموديل",t:"اختار الفئة",y:"سنة الموديل",l:"مكان العربية",f:"الوقود",bd:"نوع العربية",tr:"ناقل الحركة",c:"اللون الخارجي",s:"عدد الكراسي",op:"الكماليات"};
 const OPT_GROUPS=[["الشكل الخارجي",["فتحة سقف","عارضة سقف","جنوط سبور","فوانيس LED","فوانيس أوتوماتيك","شنطة كهربا","مرايات بتتطوي كهربا"]],
 ["الأمان",["كاميرا 360","كاميرا خلفية","حساسات ركن أمامية","حساسات ركن خلفية","مراقبة النقاط العمياء","تحذير الخروج من الحارة","وسائد جانبية","وسائد ستارية","نظام الثبات ESC","مراقبة ضغط الكاوتش"]],
 ["الراحة والشاشات",["شاشة على الزجاج HUD","شاشة ونظام ملاحة","مثبت سرعة تكيفي","مثبت سرعة","بلوتوث","تكييف أوتوماتيك","مفتاح ذكي","دخول بدون مفتاح","حساس مطر","فرامل يد كهربا","ناقل حركة على الدركسيون","تدفئة الدركسيون","مراية ذاتية التعتيم","شاشة أمامية"]],
@@ -69,8 +69,7 @@ function fsMain(){
       h("div",{class:"fsb"},h("div",{class:"fsh"},h("b",null,"الممشى"),kb),fsKeyIn?inKm():fsSlider("km",ks,F.k1,F.k2,v=>v===0?"زيرو":fmt(v)+" كم",(a,b)=>{F.k1=a;F.k2=b},"الممشى")),
       h("div",{class:"fsb",id:"fsPrice"},h("div",{class:"fsh"},h("b",null,"السعر"),h("small",null,cur?(cur==="SAR"?"شامل التوصيل للرياض":"للاستلام في مصر"):"اختار بلد الاستلام الأول")),seg,
         ps.length>1?fsSlider("pr",ps,F.p1,F.p2,v=>shortN(v,cur)+" "+(CUR[cur]||cur),(a,b)=>{F.p1=a;F.p2=b},"السعر"):null)),
-    h("section",null,["l","f","tr","bd","c","in","s","op"].map(fr)),
-    h("section",{class:"fsc"},h("b",null,"الفحص والتأمين"),h("div",{class:"fcg"},ck("acc","بدون حوادث"),ck("ins","بدون مطالبات تأمين"))),
+    h("section",null,["l","f","tr","bd","c","s","op"].map(fr)),
     h("section",{class:"fsc"},h("b",null,"حالة العربية"),h("div",{class:"fcg"},ck("zero","زيرو"),fsCheck("وصل حديثاً",F.nw,state.cars.filter(c=>passes(c,"st")&&isNew(c)).length,v=>{F.nw=v}),nSold?fsCheck("اعرض المباعة كمان",F.sold,nSold,v=>{F.sold=v}):null))];
 }
 function fsPick(label,en,n,on,go){const b=h("button",{type:"button",class:"fsp"+(on?" on":"")+(n?"":" zero"),disabled:!n&&!on||null},h("span",null,label,en?h("small",null,en):null),h("em",null,fmt(n)));b.addEventListener("click",go);return b}
@@ -127,7 +126,7 @@ function openSheet(){
     if(!d.dataset.h){d.dataset.h=1;d.addEventListener("cancel",e=>{if(fsView){e.preventDefault();fsGo(fsView==="m"?"b":null)}});
       d.addEventListener("close",()=>{if(history.state&&history.state.fs)history.back();else fsEnd()})}}
   popK=null;renderBar();renderSheet();
-  if(s==="km"||s==="price"||s==="mk"||s==="st"||s==="ck"){const p=d.querySelector(".fs-page"),t=s==="price"||s==="mk"?$("fsPrice"):s==="km"?p.querySelector(".fsb"):p.lastElementChild;if(t)p.scrollTop=t.offsetTop-p.offsetTop-10}
+  if(s==="km"||s==="price"||s==="mk"||s==="st"){const p=d.querySelector(".fs-page"),t=s==="price"||s==="mk"?$("fsPrice"):s==="km"?p.querySelector(".fsb"):p.lastElementChild;if(t)p.scrollTop=t.offsetTop-p.offsetTop-10}
 }
 function fsEnd(){writeUrl();if(fsGoTo){fsGoTo=false;setTimeout(()=>$("cars").scrollIntoView({behavior:"smooth"}),30)}}
 addEventListener("popstate",()=>{const d=$("fSheet");if(d&&d.open){if(fsView){try{history.pushState({fs:1},"",location.href)}catch(e){}fsGo(fsView==="m"?"b":null)}else d.close()}else fsEnd()});
