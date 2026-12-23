@@ -121,7 +121,7 @@ async function look(){
 }
 const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
 async function run(){
-  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={};let read=0,off=0,err="",jumped=0,rent="",out=false;
+  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0;
   if(W.q)W.sort=$("o").value;busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
@@ -135,11 +135,11 @@ async function run(){
       if(!ids.length&&lazy&&at<total&&read<cap){const j=await listPage(W,at,50);at+=50;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id))}
       if(!ids.length){out=true;break}
       if(read>=cap)break;
-      const id=ids.shift();if(did.has(id))continue;if(skip.has(id)){jumped++;continue}did.add(id);read++;
+      const id=ids.shift();if(did.has(id)){twin++;continue}if(skip.has(id)){jumped++;continue}did.add(id);read++;
       say("بيفحص عربية رقم "+read+" · "+(clean?"سليمة":"اتسحبت")+" لحد دلوقتي "+got.length+" من "+want+(jumped?" · اتخطّى "+jumped+" من قبل كده":""));
       let r;try{r=await readCar(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
-      const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
+      const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){twin++;read--;line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
       const w=why(x),never=x.isLeaseTakeover?"تنازل عن إيجار مش بيع":x.wasRentalCar?"كانت إيجار":"";
       if(never||(clean&&w)){const t=never||w;if(never)rent=never;const k=t.replace(/^\d+ /,"").replace(/:.*$/,"").replace(" مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
@@ -149,7 +149,7 @@ async function run(){
   }catch(e){err=e.message||String(e)}
   busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
   if(!err&&!halt)bar(1);
-  const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&read?"\nاتفحص "+nf(read)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
+  const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&read?"\nاتفحص "+nf(read)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
   if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب عربيات الإيجار.":"العربية دي ما اتسحبتش."):!read&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+read+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
