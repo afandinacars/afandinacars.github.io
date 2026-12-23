@@ -158,13 +158,13 @@ def _public_inventory(html):
                 if E.get('note'): c['priceNote']=E['note']
         elif mode:
             c['price']=None
-        for k in ('krw','auto','encar','draft'): c.pop(k,None)
-        # where a car is bought stays private: no "Encar" in the public notes or inspection line
+        for k in ('krw','auto','encar','kcar','draft'): c.pop(k,None)
+        # where a car is bought stays private: neither site is named in the public notes or inspection line
         for k in ('note','inspection'):
             if isinstance(c.get(k),str):
-                v=re.sub(r'\s*\((?:فحص\s*)?Encar\)',lambda m:' (فحص كوريا)' if 'فحص' in m.group(0) else '',c[k],flags=re.I)
-                v=re.sub(r'فحص\s+Encar','الفحص في كوريا',v,flags=re.I)
-                c[k]=re.sub(r'(?i)\bencar\b','كوريا',v)
+                v=re.sub(r'\s*\((?:فحص\s*)?(?:Encar|K\s?Car)\)',lambda m:' (فحص كوريا)' if 'فحص' in m.group(0) else '',c[k],flags=re.I)
+                v=re.sub(r'فحص\s+(?:Encar|K\s?Car)','الفحص في كوريا',v,flags=re.I)
+                c[k]=re.sub(r'(?i)\b(?:encar|k\s?car)\b','كوريا',v)
     _norm_values(inv.get('cars',[]))  # after the prices: the market rules above read the raw values
     inv['pricing']={}
     # Encar import requests are admin-only (they reveal where a car is bought)
@@ -229,7 +229,7 @@ def _drop_encar_code(html):
             if d==0: end=k+1; break
     if end<0: return html
     html=html[:a]+'function encarSettings(){return ""}'+html[end:]
-    for x,y in (('"مسودات Encar"','"مسودات"'),('"Encar ↗"','"المصدر ↗"'),('"افتح الإعلان على Encar وشوف لسه موجود ولا لا (ببلاش)"','""')):
+    for x,y in (('"مسودات Encar"','"مسودات"'),('"Encar ↗"','"المصدر ↗"'),('"K Car ↗"','"المصدر ↗"'),('"افتح الإعلان على K Car وشوف لسه موجود ولا لا (ببلاش)"','""'),('"افتح الإعلان على Encar وشوف لسه موجود ولا لا (ببلاش)"','""')):
         html=html.replace(x,y)
     return html
 s=_drop_encar_code(s)

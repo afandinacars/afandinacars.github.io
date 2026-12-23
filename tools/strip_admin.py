@@ -123,8 +123,8 @@ def strip_admin(html):
 
 
 # ---- nothing about where cars are bought, or how prices are worked out, in the public page source ----
-SECRET = r'(?i)encar|apify|scrap|margin|commission|formula|purchase|krw'
-SECRET_TXT = 'Encar|Apify|وون|هامش|عمولة|معادلة'
+SECRET = r'(?i)encar|kcar|k car|apify|scrap|margin|commission|formula|purchase|krw'
+SECRET_TXT = 'Encar|K Car|kcar|Apify|وون|هامش|عمولة|معادلة'
 HANDLERS = re.compile(r'\$\("(?:saveCar|e-file|e-rfile)"\)\.addEventListener\("(?:click|change)",async ?(?:\(\)|e)=>\{')
 
 
@@ -173,7 +173,7 @@ def scrub(html):
     def css(mm):
         return mm.group(1) + re.sub(r'/\*(?:(?!\*/).)*?(?:' + SECRET[4:] + r')(?:(?!\*/).)*?\*/', '', mm.group(2), flags=re.S | re.I) + mm.group(3)
     html = re.sub(r'(<style[^>]*>)(.*?)(</style>)', css, html, flags=re.S)
-    left = re.findall(r'(?i).{0,30}(?:(?<![a-z])encar|apify).{0,30}', re.sub(r'<script type="application/(?:ld\+)?json".*?</script>', '', html, flags=re.S))
+    left = re.findall(r'(?i).{0,30}(?:(?<![a-z])encar|(?<![a-z])k ?car(?![a-z])|apify).{0,30}', re.sub(r'<script type="application/(?:ld\+)?json".*?</script>', '', html, flags=re.S))
     if left:
         print('WARN: scrub: still in the public page:', left[:5], file=sys.stderr)
     return html
