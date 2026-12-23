@@ -29,8 +29,8 @@ function where(){
   let a="",s="ModifiedDate";
   try{const j=JSON.parse(decodeURIComponent(location.hash.replace(/^#!?/,"")));a=j.action||"";s=j.sort||s}catch(e){}
   if(!a){try{const j=JSON.parse(new URLSearchParams(location.search).get("search")||"{}");a=j.action||"";s=j.sort||s}catch(e){}}
-  s=/Price|Mileage|Year/.test(s)?s:"ModifiedDate";
-  return a?{q:a,sort:s}:{};
+  /* the order comes from the panel, lowest mileage first unless the owner picks newest */
+  return a?{q:a,sort:"Mileage"}:{};
 }
 const listPage=(w,off,n)=>js(API+"/search/car/list/general?count=true&q="+encodeURIComponent(w.q)+"&sr="+encodeURIComponent("|"+w.sort+"|"+off+"|"+n));
 /* ---- one car: listing + inspection report + insurance record ---- */
@@ -102,6 +102,7 @@ select{font:inherit;padding:6px 10px;border:1px solid #cfd8de;border-radius:9px;
 ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-height:210px;overflow:auto}li{display:flex;gap:7px;justify-content:space-between;border-bottom:1px solid #eef2f4;padding:3px 0}li.ok b{color:#1e7a55}li.no{color:#7b878e}li span{text-align:left;font-size:12.5px}[hidden]{display:none!important}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d2241f;outline-offset:2px}</style>
 <section role="dialog" aria-label="سحب العربيات"><header><span>سحب العربيات ببلاش</span><button aria-label="إغلاق">×</button></header><div class="b">
 <p id="w"></p><label id="ln">عايز كام عربية؟<select id="n"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
+<label id="lo">يبدأ بـ<select id="o"><option value="Mileage" selected>الأقل ممشى</option><option value="ModifiedDate">الأحدث إعلاناً</option></select></label>
 <label>صور لكل عربية<select id="ph"><option>5</option><option selected>10</option></select></label>
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة أو إيجار)</label>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
@@ -110,17 +111,17 @@ const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
 const say=t=>{$("t").textContent=t};
 function line(ok,name,note){const li=document.createElement("li");li.className=ok?"ok":"no";const b=document.createElement("b");b.textContent=(ok?"✓ ":"– ")+name;const s=document.createElement("span");s.textContent=note;li.append(b,s);$("l").prepend(li)}
 async function look(){
-  W=where();$("ln").hidden=$("ls").hidden=!W.q;$("g").disabled=!(W.id||W.q);
+  W=where();if(W.q)W.sort=$("o").value;$("ln").hidden=$("ls").hidden=$("lo").hidden=!W.q;$("g").disabled=!(W.id||W.q);
   if(W.id){$("w").textContent="هيسحب العربية المفتوحة دي.";$("lc").hidden=true;return}
   $("lc").hidden=false;
   if(!W.q){$("w").textContent="اعمل بحث الأول (اختار الماركة والموديل والسنة…) وبعدين دوس الزرار تاني.";return}
   $("w").textContent="بيعد نتايج البحث…";
-  try{const j=await listPage(W,0,1);total=j&&j.Count||0;$("w").textContent="البحث المفتوح فيه "+nf(total)+" عربية. هيبدأ بالأحدث."+(total>2000?" ضيّق البحث بالموديل والسنة عشان يجيب اللي محتاجه.":"");$("g").disabled=!total}catch(e){$("w").textContent=e.message}
+  try{const j=await listPage(W,0,1);total=j&&j.Count||0;$("w").textContent="البحث المفتوح فيه "+nf(total)+" عربية. هيبدأ "+(W.sort==="Mileage"?"بالأقل ممشى":"بالأحدث")+"."+(total>2000?" ضيّق البحث بالموديل والسنة عشان يجيب اللي محتاجه.":"");$("g").disabled=!total}catch(e){$("w").textContent=e.message}
 }
 const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
 async function run(){
   const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[];let read=0,off=0,err="",jumped=0;
-  busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
+  if(W.q)W.sort=$("o").value;busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
@@ -148,7 +149,7 @@ async function run(){
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
   say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q?" دوس «اسحب تاني» يكمّل على اللي بعدهم.":""));
 }
-$("g").onclick=()=>{if(!busy)run()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
+$("g").onclick=()=>{if(!busy)run()};$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
 addEventListener("hashchange",()=>{if(!busy&&box.isConnected)look()});
 window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar,why};
