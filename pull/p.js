@@ -1,9 +1,10 @@
-/* Pulls cars from the listing page the user has open, in the user's own browser, into one file for the dashboard.
+/* Works on two sites. Pulls cars from the listing page the user has open, in the user's own browser, into one file for the dashboard.
    Reads one car at a time, stops at the first sign the site wants it to stop. */
 (()=>{
 if(window.__afPull){window.__afPull.open();return}
 const host=location.hostname;
-if(!/(^|\.)encar\.com$/.test(host)){alert("افتح الأول صفحة عربية أو صفحة بحث على إنكار، وبعدين دوس الزرار.");return}
+const KC=/(^|\.)kcar\.com$/.test(host),SITE=KC?"K Car":"إنكار";
+if(!KC&&!/(^|\.)encar\.com$/.test(host)){alert("افتح الأول صفحة عربية أو صفحة بحث على Encar أو K Car، وبعدين دوس الزرار.");return}
 const API="https://api.encar.com",IMG="https://ci.encar.com",sleep=ms=>new Promise(r=>setTimeout(r,ms)),nf=n=>Number(n||0).toLocaleString("en-US");
 const COLOR={"흰색":"White","진주색":"Pearl white","검정색":"Black","쥐색":"Dark gray","은색":"Silver","은회색":"Silver gray","회색":"Gray","명은색":"Bright silver","은하색":"Galaxy silver","청색":"Blue","하늘색":"Sky blue","빨간색":"Red","갈색":"Brown","녹색":"Green","담녹색":"Dark green","연두색":"Light green","청옥색":"Turquoise","갈대색":"Beige","연금색":"Champagne gold","금색":"Gold","주황색":"Orange","노란색":"Yellow","보라색":"Purple","자주색":"Purple","분홍색":"Pink","흰색투톤":"White two-tone","진주투톤":"White two-tone","검정투톤":"Black two-tone","은색투톤":"Silver two-tone","금색투톤":"Gold two-tone","갈색투톤":"Brown two-tone"};
 const OPT={"010":"Sunroof","075":"LED headlamps","059":"Power tailgate","024":"Power-folding mirrors","017":"Alloy wheels","062":"Roof rack","082":"Heated steering wheel","084":"Paddle shifters","030":"Auto-dimming mirror","020":"Side airbags","056":"Curtain airbags","055":"Stability control (ESC)","033":"Tire pressure monitoring","088":"Lane departure warning","085":"Front parking sensors","032":"Rear parking sensors","086":"Blind-spot warning","058":"Rear camera","087":"360-degree camera","068":"Cruise control","079":"Adaptive cruise control","095":"Head-up display","094":"Electronic parking brake","023":"Automatic climate control","057":"Smart key","015":"Keyless entry","081":"Rain sensor","097":"Automatic headlights","005":"Navigation","004":"Front AV screen","096":"Bluetooth","014":"Leather seats","021":"Power driver seat","035":"Power passenger seat","022":"Heated front seats","063":"Heated rear seats","051":"Driver seat memory","078":"Passenger seat memory","034":"Ventilated driver seat","077":"Ventilated passenger seat","090":"Ventilated rear seats"};
@@ -17,7 +18,7 @@ async function get(u,opt404){
     let r;try{r=await fetch(u,{credentials:"omit"})}catch(e){if(k<2){await sleep(1500*(k+1));continue}throw new Stop("النت وقع أو الموقع مش بيرد. استنى شوية وجرب تاني.")}
     if(r.ok)return r;
     if(r.status===404&&opt404)return null;
-    if(r.status===403||r.status===429)throw new Stop("إنكار طلب نهدّي شوية (كود "+r.status+"). استنى ساعة وكمّل، واسحب عدد أقل في المرة.");
+    if(r.status===403||r.status===429)throw new Stop(SITE+" طلب نهدّي شوية (كود "+r.status+"). استنى ساعة وكمّل، واسحب عدد أقل في المرة.");
     if(r.status>=500&&k<2){await sleep(2500*(k+1));continue}
     throw new Error("كود "+r.status);
   }
@@ -25,6 +26,7 @@ async function get(u,opt404){
 const js=async(u,o)=>{const r=await get(u,o);if(!r)return null;try{return await r.json()}catch(e){return null}};
 /* ---- where are we: one car, or a search ---- */
 function where(){
+  if(KC)return kcWhere();
   const m=(location.pathname+location.search).match(/(?:detail\/|carid=)(\d{6,10})/i);if(m)return {id:m[1]};
   let a="",s="ModifiedDate";
   try{const j=JSON.parse(decodeURIComponent(location.hash.replace(/^#!?/,"")));a=j.action||"";s=j.sort||s}catch(e){}
@@ -60,6 +62,88 @@ async function readCar(id){
   x.photosCount=ph.length;x.images=ph.map(p=>IMG+p.path);
   return {x};
 }
+/* ---- K Car: the list comes from the page's own search (its own sort and its own "more"), each car from its detail record ---- */
+const KAPI="https://api.kcar.com";
+const KMAKE={"현대":"Hyundai","기아":"Kia","제네시스":"Genesis","KGM":"KG_Mobility_Ssangyong","KG모빌리티":"KG_Mobility_Ssangyong","쌍용":"KG_Mobility_Ssangyong","르노코리아":"Renault Korea","르노삼성":"Renault Korea","르노":"Renault Korea","쉐보레":"Chevrolet","벤츠":"Mercedes-Benz","아우디":"Audi","테슬라":"Tesla","볼보":"Volvo","렉서스":"Lexus","포르쉐":"Porsche","도요타":"Toyota","미니":"Mini","랜드로버":"Land Rover","폭스바겐":"Volkswagen","포드":"Ford","폴스타":"Polestar","지프":"Jeep","혼다":"Honda","링컨":"Lincoln","푸조":"Peugeot","캐딜락":"Cadillac","마세라티":"Maserati","재규어":"Jaguar","인피니티":"Infiniti","닛산":"Nissan","시트로엥":"Citroen"};
+const KMODEL=[[/아이오닉\s?(\d)/,"Ioniq $1"],["아이오닉","Ioniq"],["그랜저","Grandeur"],["쏘나타","Sonata"],["아반떼","Avante"],["싼타페","Santa Fe"],["투싼","Tucson"],["팰리세이드","Palisade"],["코나","Kona"],["캐스퍼","Casper"],["베뉴","Venue"],["스타리아","Staria"],["스타렉스","Starex"],["넥쏘","Nexo"],["벨로스터","Veloster"],["엑센트","Accent"],["포터","Porter"],["맥스크루즈","Maxcruz"],["에쿠스","Equus"],["아슬란","Aslan"],
+["모닝","Morning"],[/(^|\s)레이(\s|$)/,"Ray"],["쏘렌토","Sorento"],["스포티지","Sportage"],["카니발","Carnival"],["셀토스","Seltos"],["니로","Niro"],["모하비","Mohave"],["스팅어","Stinger"],["쏘울","Soul"],["스토닉","Stonic"],["봉고","Bongo"],["타스만","Tasman"],["카렌스","Carens"],["프라이드","Pride"],
+["토레스","Torres"],["티볼리","Tivoli"],["렉스턴 스포츠","Rexton Sports"],["렉스턴","Rexton"],["코란도","Korando"],["액티언","Actyon"],["무쏘","Musso"],
+["그랑 콜레오스","Grand Koleos"],["아르카나","Arkana"],["캡처","Captur"],["클리오","Clio"],["마스터","Master"],
+["스파크","Spark"],["말리부","Malibu"],["트랙스","Trax"],["트레일블레이저","Trailblazer"],["이쿼녹스","Equinox"],["트래버스","Traverse"],["콜로라도","Colorado"],["올란도","Orlando"],["크루즈","Cruze"],["임팔라","Impala"],["볼트","Bolt"],["타호","Tahoe"],
+["익스플로러","Explorer"],["머스탱","Mustang"],["레인지로버 스포츠","Range Rover Sport"],["레인지로버 벨라","Range Rover Velar"],["레인지로버 이보크","Range Rover Evoque"],["레인지로버","Range Rover"],["디스커버리","Discovery"],["디펜더","Defender"],["에스컬레이드","Escalade"],["랭글러","Wrangler"],["체로키","Cherokee"],["카이엔","Cayenne"],["마칸","Macan"],["파나메라","Panamera"],["타이칸","Taycan"],["모델\\s?([3SXY])","Model $1"]];
+const KTRIM=[["가솔린","Gasoline"],["디젤","Diesel"],["터보","Turbo"],["플러그인","Plug-in"],["하이브리드","Hybrid"],["인승","-seater"],["프레스티지","Prestige"],["노블레스","Noblesse"],["시그니처","Signature"],["그래비티","Gravity"],["캘리그래피","Calligraphy"],["익스클루시브","Exclusive"],["프리미엄","Premium"],["모던","Modern"],["스마트","Smart"],["인스퍼레이션","Inspiration"],["럭셔리","Luxury"],["트렌디","Trendy"],["르블랑","Le Blanc"],["스포츠","Sport"],["스페셜","Special"],["플래티넘","Platinum"],["블랙","Black"],["에디션","Edition"],["마스터즈","Masters"],["베스트","Best"],["셀렉션","Selection"],["초이스","Choice"],["플러스","Plus"],["스탠다드","Standard"],["디럭스","Deluxe"],["어스","Earth"],["에어","Air"],["라이트","Light"],["롱레인지","Long Range"],["하이리무진","Hi-Limousine"],["리무진","Limousine"],["라운지","Lounge"],["투어러","Tourer"],["투어링","Touring"],["엣지","Edge"],["어드벤처","Adventure"],["밸류","Value"],["퍼포먼스","Performance"],["컴포트","Comfort"],["에센셜","Essential"],["아방가르드","Avantgarde"],["라인","Line"],["쿠페","Coupe"],["세단","Sedan"],["카브리올레","Cabriolet"],["컨버터블","Convertible"],["그란","Gran"],["밴","Van"]];
+const KOPT=[[/파노라마/,"Panoramic sunroof"],[/선루프/,"Sunroof"],[/LED\s*헤드/,"LED headlamps"],[/(전동|파워)\s*(식\s*)?(트렁크|테일)/,"Power tailgate"],[/전동\s*접이/,"Power-folding mirrors"],[/알루미늄\s*휠|알로이/,"Alloy wheels"],[/루프\s*랙/,"Roof rack"],[/(스티어링\s*휠|핸들)\s*열선|열선\s*(핸들|스티어링)/,"Heated steering wheel"],[/패들\s*시프트/,"Paddle shifters"],[/ECM/,"Auto-dimming mirror"],[/에어백\s*:\s*사이드/,"Side airbags"],[/에어백\s*:\s*커튼/,"Curtain airbags"],[/차체자세|ESP|VDC|ESC/,"Stability control (ESC)"],[/TPMS|타이어\s*공기압/,"Tire pressure monitoring"],[/LDWS|차선\s*이탈/,"Lane departure warning"],[/감지센서\s*:\s*전방|전방\s*감지/,"Front parking sensors"],[/감지센서\s*:\s*후방|후방\s*감지/,"Rear parking sensors"],[/후측방/,"Blind-spot warning"],[/어라운드|서라운드|360/,"360-degree camera"],[/카메라\s*:\s*후방|후방\s*카메라/,"Rear camera"],[/스마트\s*크루즈|어댑티브/,"Adaptive cruise control"],[/크루즈/,"Cruise control"],[/헤드업|HUD/,"Head-up display"],[/전자식\s*파킹/,"Electronic parking brake"],[/오토\s*에어컨|풀오토/,"Automatic climate control"],[/스마트\s*키/,"Smart key"],[/무선\s*도어|키리스/,"Keyless entry"],[/레인\s*센서/,"Rain sensor"],[/오토\s*라이트/,"Automatic headlights"],[/내비게이션/,"Navigation"],[/블루투스/,"Bluetooth"],[/가죽\s*시트/,"Leather seats"],[/전동시트\s*:\s*운전석/,"Power driver seat"],[/전동시트\s*:\s*조수석/,"Power passenger seat"],[/열선시트\s*:\s*(운전석|조수석)/,"Heated front seats"],[/열선시트\s*:\s*뒷/,"Heated rear seats"],[/통풍시트\s*:\s*운전석/,"Ventilated driver seat"],[/통풍시트\s*:\s*조수석/,"Ventilated passenger seat"],[/통풍시트\s*:\s*뒷/,"Ventilated rear seats"],[/메모리시트\s*:\s*운전석/,"Driver seat memory"],[/메모리시트\s*:\s*조수석/,"Passenger seat memory"],[/무선\s*충전/,"Wireless phone charger"],[/오토\s*홀드/,"Auto hold"]];
+const HAN=/[\u3131-\u318e\uac00-\ud7a3]/,title=t=>String(t).toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+function kcModel(n,hist){
+  n=String(n||"").replace(/\s*\([^)]*\)/g," ");
+  for(const [k,e] of KMODEL){if(k instanceof RegExp||/\\/.test(k)){const m=n.match(k instanceof RegExp?k:new RegExp(k));if(m)return e.replace("$1",m[1]||"")}else if(n.includes(k))return e}
+  const t=n.replace(/시리즈/g,"-Series").replace(/-?클래스/g,"-Class").split(/\s+/).filter(w=>w&&!HAN.test(w)&&!/^(the|new|all)$/i.test(w));
+  while(t.length>1&&/^[A-Z]{1,2}\d{2,3}$/.test(t[t.length-1]))t.pop();
+  if(t.length)return t.join(" ");
+  const en=(String(hist||"").match(/\(([A-Za-z0-9 .\-]+)\)/)||[])[1];
+  return en?title(en):n.trim();
+}
+function kcTrim(g,model){
+  let t=String(g||"");for(const [k,e] of KTRIM)t=t.split(k).join(" "+e+" ");
+  t=t.split(/\s+/).filter(w=>w&&!HAN.test(w)).join(" ").replace(/(\d) -seater/g,"$1-seater").replace(/-\s+/g,"-").replace(/\s+/g," ").trim();
+  return /하이브리드/.test(model||"")&&!/HEV|Hybrid/i.test(t)?("HEV "+t.replace(/\bGasoline( Turbo)?\b/,"")).replace(/\s+/g," ").trim():t;
+}
+function kcVue(){
+  const el=document.querySelector("#app")||document.querySelector("#__nuxt"),root=el&&el.__vue__;if(!root)return null;
+  const walk=(c,d,f)=>{if(f(c))return c;if(d>16)return null;for(const x of c.$children||[]){const r=walk(x,d+1,f);if(r)return r}return null};
+  const top=walk(root,0,c=>c.activeWholeTab!==undefined);if(top&&top.activeWholeTab&&top.activeWholeTab!=="b2cCarList")return null;
+  const ct=walk(root,0,c=>c.drctList&&c.searchCondByTab);if(!ct)return null;
+  const cl=walk(ct,0,c=>c.$listeners&&c.$listeners.loadMore);return cl?{ct,cl}:null;
+}
+const kcRows=()=>{const k=kcVue();return (k&&k.ct.drctList&&k.ct.drctList.rows)||[]},kcTotal=()=>{const k=kcVue();return Number(k&&k.ct.drctList&&k.ct.drctList.totalCnt)||0};
+function kcWhere(){
+  const m=location.href.match(/i_sCarCd=([A-Z]{2}\d{6,10})/);if(m&&/detail/i.test(location.pathname))return {id:m[1]};
+  const k=kcVue();if(!k)return {};let c="";try{c=JSON.stringify(k.ct.searchCond)}catch(e){}
+  return {q:"kc|"+c,sort:"milg:asc"};
+}
+/* the page re-runs its own search when its sort changes */
+async function kcSort(sort){
+  const k=kcVue();if(!k)throw new Stop("صفحة البحث اتقفلت. افتحها تاني ودوس الزرار.");
+  if(k.ct.searchCondByTab.orderBy===sort)return;
+  const old=k.ct.drctList.rows;k.ct.searchCondByTab.orderBy=sort;
+  for(let i=0;i<40;i++){await sleep(250);const r=kcRows();if(r!==old&&r.length)return}
+}
+/* the next rows, the way the page loads them when the visitor scrolls down */
+async function kcMore(){
+  const k=kcVue();if(!k)return false;const n=k.ct.drctList.rows.length;if(n>=kcTotal())return false;
+  k.cl.$emit("loadMore");for(let i=0;i<40;i++){await sleep(250);if(kcRows().length>n)return true}return false;
+}
+async function kcRead(id){
+  const j=await js(KAPI+"/bc/car-info-detail-of-ng?i_sCarCd="+encodeURIComponent(id)+"&i_sPassYn=N&bltbdKnd=CM050",true),d=j&&j.data,v=d&&d.rvo;
+  if(!v||!v.carCd)return {skip:"مش موجودة (ممكن اتباعت)"};
+  if(v.statCdNm&&v.statCdNm!=="판매중")return {skip:"مش معروضة للبيع دلوقتي"};
+  const h=d.carhistory&&d.carhistory.rsltCd==="000"?d.carhistory:null,num=k=>h?Number(h[k])||0:0;
+  const mk=String(v.mnuftrNm||"").replace(/\s*\(.*$/,"").trim(),model=String(v.modelNm||""),cm=String(v.acdtHistComnt||"");
+  const grade=kcTrim([v.grdNm,v.grdDtlNm].filter(Boolean).join(" "),model),fr=String(v.fstCarRegYm||v.mfgDt||"");
+  const x={id:String(v.carCd),src:"kcar",url:"https://www.kcar.com/bc/detail/carInfoDtl?i_sCarCd="+v.carCd,aliasIds:[String(v.carCd)],
+    makeEnglish:KMAKE[mk]||mk,modelGroupEnglish:kcModel(model,h&&h.modelNm),gradeEnglish:grade,gradeDetailEnglish:"",
+    year:v.regModelyr||String(v.mfgDt||"").slice(0,4),firstRegistration:fr.length>=6?fr.slice(0,4)+"-"+fr.slice(4,6):"",mileage:Number(v.milg)||0,displacement:Number(v.engdispmnt)||null,seats:Number(v.pasngrCnt)||null,
+    fuelType:fuel(v.fuelTypecdNm||"",model+" "+grade),bodyType:bodyOf(v.carctgr||v.carctgrCdNm||""),transmission:/수동/.test(v.trnsmsncdNm||"")?"Manual":"Automatic",color:COLOR[v.extrColorNm]||v.extrColorNm||"",
+    price:Number(v.salprc)>0&&Number(v.salprc)<900000?Number(v.salprc)*1e4:null,
+    options:[...new Set((d.optList||[]).filter(o=>o.gneptYn!=="N").flatMap(o=>{const n=String(o.optnNm||"");const hit=KOPT.find(([re])=>re.test(n));return hit?[hit[1]]:[]}))],
+    inspectionAccident:cm?!/무사고|단순/.test(cm):null,inspectionSimpleRepair:cm?/단순/.test(cm):null,inspectionFlooded:cm?false:null,replacedParts:[],
+    recordOpen:!!h,accidentCount:num("owncarDmgeAcdtCnt")+num("othrcarWrdgAcdtCnt"),ownDamageCount:num("owncarDmgeAcdtCnt"),otherDamageCount:num("othrcarWrdgAcdtCnt"),totalLossCount:num("gnrlTtlsAcdtCnt")+num("rbrTtlsAcdtCnt"),floodDamageCount:num("fldgAcdtCnt"),
+    wasRentalCar:!!h&&(h.rentHistYn==="Y"||h.bizuseHistYn==="Y"),isLeaseTakeover:false,sellType:"sale",status:"ADVERTISE",description:""};
+  /* cars shot on the turntable keep their pictures as turntable frames plus detail shots; the others as plain photo lists */
+  const vr=d.vrVo,B=vr&&vr.v_detail_base;let im=[];
+  if(B&&/3D/i.test(v.view3dFg||"")){
+    let ex=[];try{ex=JSON.parse(String(vr.v_extra_description||"[]").replace(/&quot;/g,'"')).map(e=>e&&e.extrapath?B+e.extrapath:"").filter(Boolean)}catch(e){}
+    const fr3=a=>B+"/close/close_"+a+"_hq.jpg",pick=[3,4,1,2].map(i=>ex[i]).filter(Boolean),rest=ex.filter(u=>!pick.includes(u)&&u!==ex[0]);
+    im=[fr3("340"),fr3("250"),fr3("160"),...pick.slice(0,2),fr3("020"),fr3("200"),...pick.slice(2),...rest,ex[0]].filter(Boolean);
+  }else{
+    const pl=(d.photoList||[]).filter(p=>p&&/\.jpe?g$/i.test(p.elanPath||"")),by=t=>pl.filter(p=>p.thumbnailType===t).map(p=>p.elanPath),e=by("01"),n=by("02");
+    im=[...e.slice(0,3),...n.slice(0,2),...e.slice(3,6),...n.slice(2,4),...e.slice(6),...n.slice(4),...by("03")];
+    if(!im.length)im=pl.map(p=>p.elanPath);
+  }
+  x.photosCount=im.length;x.images=[...new Set(im)];
+  return {x};
+}
+const readAny=id=>KC?kcRead(id):readCar(id);
 /* the same strict rule the dashboard uses, plus: the insurance record must be open to read */
 function why(x){
   if(x.isLeaseTakeover)return "معروضة إيجار أو تنازل عن إيجار، مش بيع";
@@ -75,9 +159,9 @@ function why(x){
   return "";
 }
 async function photos(x,n,say){
-  const u=x.images.slice(0,n),out=new Array(u.length).fill(null);let i=0,d=0;
-  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center");const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000)out[k]=b}catch(e){if(e instanceof Stop)throw e}say(++d,u.length)}};
-  await Promise.all([one(),one(),one()]);return out.filter(Boolean);
+  const u=x.images.slice(0,KC?n+4:n),out=new Array(u.length).fill(null);let i=0,d=0;
+  const one=async()=>{while(i<u.length){const k=i++;try{const r=await get(u[k]+(KC?"":"?impolicy=heightRate&rh=696&cw=1160&ch=696&cg=Center"));const b=await r.blob();if(/^image\//.test(b.type)&&b.size>2000)out[k]=b}catch(e){if(e instanceof Stop)throw e}say(Math.min(++d,n),Math.min(u.length,n))}};
+  await Promise.all([one(),one(),one()]);return out.filter(Boolean).slice(0,n);
 }
 /* file = "AFPACK1\n" + length of the list (10 digits) + "\n" + list as JSON + the photos one after the other */
 function pack(cars){
@@ -115,16 +199,17 @@ async function look(){
   W=where();if(W.q)W.sort=$("o").value;$("ln").hidden=$("ls").hidden=$("lo").hidden=!W.q;$("g").disabled=!(W.id||W.q);
   if(W.id){$("w").textContent="هيسحب العربية المفتوحة دي.";$("lc").hidden=true;return}
   $("lc").hidden=false;
-  if(!W.q){$("w").textContent="اعمل بحث الأول (اختار الماركة والموديل والسنة…) وبعدين دوس الزرار تاني.";return}
+  if(!W.q){$("w").textContent=KC?"افتح صفحة البحث في K Car (تبويب عربيات الشركة)، اختار الماركة والموديل، وبعدين دوس الزرار تاني.":"اعمل بحث الأول (اختار الماركة والموديل والسنة…) وبعدين دوس الزرار تاني.";return}
   $("w").textContent="بيعد نتايج البحث…";
-  try{const j=await listPage(W,0,1);total=j&&j.Count||0;$("w").textContent="البحث المفتوح فيه "+nf(total)+" عربية. هيبدأ "+(W.sort==="Mileage"?"بالأقل ممشى":"بالأحدث")+"."+(total>2000?" ضيّق البحث بالموديل والسنة عشان يجيب اللي محتاجه.":"");$("g").disabled=!total}catch(e){$("w").textContent=e.message}
+  try{if(KC){for(let i=0;i<24&&!kcRows().length&&!kcTotal();i++)await sleep(250);total=kcTotal()}else{const j=await listPage(W,0,1);total=j&&j.Count||0}
+    $("w").textContent="البحث المفتوح فيه "+nf(total)+" عربية. هيبدأ بـ«"+$("o").selectedOptions[0].textContent+"»."+(total>2000?" ضيّق البحث بالموديل والسنة عشان يجيب اللي محتاجه.":"");$("g").disabled=!total}catch(e){$("w").textContent=e.message}
 }
 const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
 /* the new search pages change the address without reloading: notice it, so the panel never works on an older search */
 const moved=()=>{const w=where();return (w.id||"")!==(W.id||"")||(w.q||"")!==(W.q||"")};
 setInterval(()=>{if(!busy&&box.isConnected&&moved())look()},1500);
 async function run(){
-  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0;
+  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0;
   if(moved()){await look();if(!(W.id||(W.q&&total)))return}
   if(W.q)W.sort=$("o").value;busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
@@ -132,16 +217,23 @@ async function run(){
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
     /* lowest-mileage order stays put, so its pages are read as they are needed. The newest-first list
        reshuffles every few seconds: there the ids are taken in one quick pass first */
-    const lazy=!!W.q&&W.sort==="Mileage";let at=0;
+    const lazy=!!W.q&&(KC||W.sort==="Mileage");let at=0;
+    if(KC&&W.q){say("بيرتّب البحث…");await kcSort(W.sort);total=kcTotal()}
     if(W.q&&!lazy){const lim=Math.min(total,1500),all=new Set();
       for(let o=0;o<lim&&!halt;o+=50){say("بيجمع قايمة العربيات… "+nf(ids.length)+" من "+nf(lim));const j=await listPage(W,o,50);const pg=((j&&j.SearchResults)||[]).map(r=>String(r.Id));if(!pg.length)break;for(const i of pg)if(!all.has(i)){all.add(i);ids.push(i)}await sleep(150)}}
     while(got.length<want&&!halt){
-      if(!ids.length&&lazy&&at<total&&read<cap){const j=await listPage(W,at,50);at+=50;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id))}
+      if(!ids.length&&lazy&&at<total&&read<cap){
+        if(KC){if(at>=kcRows().length){say("بيحمّل عربيات أكتر من البحث…");await kcMore()}const pg=kcRows().slice(at,at+26);at+=pg.length||total;pg.forEach(r=>{krow[String(r.carCd)]=r});ids=pg.map(r=>String(r.carCd))}
+        else{const j=await listPage(W,at,50);at+=50;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id))}}
       if(!ids.length){out=true;break}
-      if(read>=cap)break;
-      const id=ids.shift();if(did.has(id)){twin++;continue}if(skip.has(id)){jumped++;continue}did.add(id);read++;
+      if(read>=cap||pre>=Math.max(600,want*60))break;
+      const id=ids.shift();if(did.has(id)){twin++;continue}if(skip.has(id)){jumped++;continue}
+      /* K Car writes its own verdict on every card: a car it marks as repaired or damaged is turned down without opening it */
+      const kr=KC&&clean&&krow[id]&&String(krow[id].acdtHistCnts||"");
+      if(kr&&!/무사고/.test(kr)){did.add(id);pre++;const t=/단순/.test(kr)?"سمكرة بسيطة":"حادثة في الفحص";whys[t]=(whys[t]||0)+1;no.push(id);continue}
+      did.add(id);read++;
       say("بيفحص عربية رقم "+read+" · "+(clean?"سليمة":"اتسحبت")+" لحد دلوقتي "+got.length+" من "+want+(jumped?" · اتخطّى "+jumped+" من قبل كده":""));
-      let r;try{r=await readCar(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
+      let r;try{r=await readAny(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
       const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){twin++;read--;line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
       const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":"";
@@ -153,9 +245,9 @@ async function run(){
   }catch(e){err=e.message||String(e)}
   busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
   if(!err&&!halt)bar(1);
-  const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&read?"\nاتفحص "+nf(read)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
+  const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&(read+pre)?"\nاتفحص "+nf(read+pre)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
-  if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+read+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
+  if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&!pre&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+(read+pre)+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
@@ -164,6 +256,7 @@ async function run(){
 $("g").onclick=()=>{if(!busy)run()};$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
 addEventListener("hashchange",()=>{if(!busy&&box.isConnected)look()});
-window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar,why};
+if(KC)$("o").innerHTML='<option value="milg:asc" selected>الأقل ممشى</option><option value="mfg_dt:desc">الأحدث موديل</option><option value="prc:asc">الأقل سعر</option>';
+window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar:readAny,why};
 window.__afPull.open();
 })();
