@@ -124,8 +124,11 @@ async function run(){
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
+    /* the newest-first list reshuffles every few seconds: take the ids in one quick pass, then work through them */
+    if(!W.id){say("بيجمع قايمة العربيات…");const lim=Math.min(total,1500),all=new Set();
+      for(let o=0;o<lim&&!halt;o+=50){const j=await listPage(W,o,50);const pg=((j&&j.SearchResults)||[]).map(r=>String(r.Id));if(!pg.length)break;for(const i of pg)if(!all.has(i)){all.add(i);ids.push(i)}await sleep(150)}}
     while(got.length<want&&!halt){
-      if(!ids.length){if(W.id||read>=cap||off>=total)break;const j=await listPage(W,off,20);off+=20;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id));if(!ids.length)break}
+      if(!ids.length||read>=cap)break;
       const id=ids.shift();if(did.has(id))continue;if(skip.has(id)){jumped++;continue}did.add(id);read++;
       say("بيفحص عربية رقم "+read+" · "+(clean?"سليمة":"اتسحبت")+" لحد دلوقتي "+got.length+" من "+want+(jumped?" · اتخطّى "+jumped+" من قبل كده":""));
       let r;try{r=await readCar(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
