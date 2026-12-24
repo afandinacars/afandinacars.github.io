@@ -113,7 +113,7 @@ NOTE_FN = ('function noteBox(c){if(c.note)return h("div",{class:"note"},c.note);
 # opened. Before, every visit pulled the photo list of all cars (300+ KB) and the first opened car pulled every description.
 DATA_FN = ('const _cd={};function carData(c){return _cd[c.id]||(_cd[c.id]=fetch("car/"+String(c.id).replace(/[^A-Za-z0-9-]/g,"")+"/d.json?v=__V__")'
            '.then(r=>r.ok?r.json():{}).catch(()=>{delete _cd[c.id];return {}}))}\n')
-_DETAIL = {'notes': {}, 'more': {}}
+_DETAIL = {'notes': {}, 'more': {}, 'cover': {}}
 
 
 def lazy_notes(repo, html):
@@ -151,8 +151,11 @@ def lazy_notes(repo, html):
 # the cards only show photo 1 (photo 2 on mouse hover asks for the file); the full gallery is needed only once a car is opened
 OPEN_CAR = 'function openCar(id,fromHash){\n  const c=state.cars.find(x=>x.id===id);if(!c)return;'
 PICS_FN = ('function morePics(c){if(!c||(c.photos||[]).length>=(c.np||0))return Promise.resolve();'
-           'return carData(c).then(m=>{if(m&&Array.isArray(m.p)&&(c.photos||[]).length<(c.np||0))c.photos=(c.photos||[]).concat(m.p)})}\n')
-PICS_HOOK = 'if((c.photos||[]).length<(c.np||0))morePics(c).then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>=c.np)openCar(id,"pop")});'
+           'return carData(c).then(m=>{if(!m||!Array.isArray(m.p)||(c.photos||[]).length>=(c.np||0))return;'
+           'let a=c.photos||[];const has=new Set(a.map(p=>p&&p.id));'
+           'if(m.c&&!has.has(m.c)){a=[{id:m.c}].concat(a);has.add(m.c)}'
+           'c.photos=a.concat(m.p.filter(p=>p&&!has.has(p.id)))})}\n')
+PICS_HOOK = 'if((c.photos||[]).length<(c.np||0)){const n0=(c.photos||[]).length;morePics(c).then(()=>{if(curCar===id&&$("detail").open&&(c.photos||[]).length>n0)openCar(id,"pop")})}'
 
 
 SECOND_OLD = '  const second=(c.photos||[])[1];\n'
@@ -174,6 +177,7 @@ def lazy_photos(repo, html):
         return html
     inv = json.loads(m.group(2).replace('\\u003c', '<'))
     more = {}
+    cover = {}
     KEEP = 2
     if HOVER_OLD in html:
         html = html.replace(HOVER_OLD, HOVER_NEW, 1).replace(SECOND_OLD, '', 1)
@@ -187,6 +191,8 @@ def lazy_photos(repo, html):
             p.pop('a', None)  # "archived in the admin copy" flag: means nothing to visitors
         if len(ph) > KEEP:
             more[c['id']] = ph[KEEP:]
+            if KEEP == 1 and ph[0].get('id'):
+                cover[c['id']] = ph[0]['id']
             c['photos'] = ph[:KEEP]
             c['np'] = len(ph)
     if not more:
@@ -195,6 +201,7 @@ def lazy_photos(repo, html):
     # still written whole for pages kept from before this change; the page itself now asks car by car
     open(os.path.join(repo, 'cars', 'photos.json'), 'w', encoding='utf-8').write(body)
     _DETAIL['more'] = more
+    _DETAIL['cover'] = cover
     js = json.dumps(inv, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     html = html[:m.start(2)] + js + html[m.end(2):]
     html = html.replace(OPEN_CAR, PICS_FN + OPEN_CAR + PICS_HOOK, 1)
@@ -217,6 +224,8 @@ def car_data(repo, html):
         d = {}
         if more.get(cid):
             d['p'] = more[cid]
+            if _DETAIL['cover'].get(cid):
+                d['c'] = _DETAIL['cover'][cid]
         if notes.get(cid):
             d['n'] = notes[cid]
         body = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
@@ -429,6 +438,11 @@ def own_fonts(repo, t):
     head, rest = t[:h], t[h:]
     head = re.sub(r'<noscript><link rel="stylesheet" href="https://fonts\.googleapis\.com/[^>]*></noscript>', '', head)
     head = re.sub(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>', '', head)
+    # the page's own markup repeats the two "connect early" hints after </head>; the fonts are served from this site,
+    # so each hint only made the phone open a connection it never used
+    k = rest.find('<script id="main">')
+    if k > 0:
+        rest = re.sub(r'<link rel="preconnect" href="https://fonts\.(?:googleapis|gstatic)\.com"[^>]*>', '', rest[:k]) + rest[k:]
     # first visit: the car photos go first and the fonts load after them; later visits have the fonts on the phone already
     return (head + '<style id="fonts" media="not all">' + css + '</style><script>(function(){var f=function(){document.getElementById("fonts").media="all"},n=navigator.serviceWorker;'
             'if(n&&n.controller)f();else addEventListener("load",f)})()</script>' + rest)
@@ -436,16 +450,21 @@ def own_fonts(repo, t):
 
 # ---- car covers: only the newest 48 travel ahead of the page script; the other ~1,500 ids follow right after it ----
 COV_HOOK = 'state.pricing=Object.assign({},PDEF,state.pricing||{});'
-COV_JS = ('addEventListener("af-cov",()=>{const e=document.getElementById("cov");if(!e)return;const m=JSON.parse(e.textContent),miss=new Set();'
-          'state.cars.forEach((c,i)=>{const k=m.i.charAt(i);if(k!=="1")return;miss.add(c)});let j=0;'
-          'for(const c of miss){c.photos=[{id:m.p.substr(j*32,32)}].concat(c.photos||[]);j++}'
-          'e.remove();if(market||favView||activeCount()||$("q").value.trim()||location.hash.length>1||($("recent")&&!$("recent").hidden)||$("fSort").value!=="new"||document.querySelector("#grid .ph svg.sil")){'
-          'render();if($("detail").open&&curCar)openCar(curCar,"pop")}});\n')
+# The list is keyed by car, not by position, so a page kept from an earlier build can take a newer list and still
+# give every car its own cover. It is asked for at low priority once the first cards are on screen; a failed try is
+# repeated once, and until it lands the older cars show the grey outline they already show today.
+# It lands after the first cards are drawn, so only what is showing a placeholder is redrawn: the grid, the "seen
+# lately" strip, or the open car. A link that opens straight on a filter or a car asks for it at high priority.
+COV_JS = ('let _covN=0;function covLoad(){fetch("cars/cov.json?v=__V__",{priority:location.hash.length>1?"high":"low"}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{const got=new Set();'
+          'for(const c of state.cars){const id=m[c.id];if(!id||(c.photos||[]).some(p=>p&&p.id===id))continue;c.photos=[{id}].concat(c.photos||[]);got.add(c.id)}'
+          'if(document.querySelector("#grid .ph svg.sil"))render();else if(document.querySelector("#recentRow .sil-box"))renderRecent();'
+          'if($("detail").open&&curCar&&got.has(curCar))openCar(curCar,"pop")}).catch(()=>{if(_covN++<1)setTimeout(covLoad,4000)})}\n'
+          'setTimeout(covLoad,0);\n')
 COV_AHEAD = 48
 
 
-def split_covers(html):
-    import json
+def split_covers(html, repo=None):
+    import json, hashlib
     m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
     if not m or COV_HOOK not in html:
         print('WARN: speedup: cover split skipped', file=sys.stderr)
@@ -469,9 +488,16 @@ def split_covers(html):
         return html
     a = html[:m.start(2)] + json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') + html[m.end(2):]
     a = a.replace(old, 'else{let j=0;for(let i=0;i<n;i++)if(c[3][i]==="1")r[i]=[];else{r[i]=c[2][i]||[{id:c[1].substr(j*32,32)}];j++}}return r', 1)
-    a = a.replace(COV_HOOK, COV_JS + COV_HOOK, 1)
-    k = a.index('</script>', a.index('<script id="main">')) + 9
-    return a[:k] + '<script type="application/json" id="cov">' + json.dumps({'i': flags, 'p': late}, separators=(',', ':')) + '</script><script>dispatchEvent(new Event("af-cov"))</script>' + a[k:]
+    if not repo:
+        return html
+    ids = [str(cars[i].get('id') or '') for i in range(n)]
+    if len(set(ids)) != n or not all(ids):
+        print('WARN: speedup: cover split skipped (car ids not unique)', file=sys.stderr)
+        return html
+    body = json.dumps({ids[i]: col[1][i * 32:i * 32 + 32] for i in range(n) if i not in keep}, separators=(',', ':'))
+    os.makedirs(os.path.join(repo, 'cars'), exist_ok=True)
+    open(os.path.join(repo, 'cars', 'cov.json'), 'w', encoding='utf-8').write(body)
+    return a.replace(COV_HOOK, COV_JS.replace('__V__', hashlib.sha1(body.encode()).hexdigest()[:10]) + COV_HOOK, 1)
 
 
 # ---- repeat visits: car photos never change under the same id, so the browser keeps them ----
@@ -502,7 +528,7 @@ async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match
 self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  if(r.mode==='navigate'){if(PAGE.test(u.pathname)&&r.cache!=='reload')e.respondWith(page(e,u));return}
- if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts)|assets\/notes|car\/[A-Za-z0-9-]+\/d)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
+ if(!/^\/assets\/(cars\/[0-9a-f]{32}(-m|-s)?\.(webp|jpg)|fonts\/[\w-]+\.woff2)$/.test(u.pathname)&&!(/^\/(cars\/(photos|opts|cov)|assets\/notes|car\/[A-Za-z0-9-]+\/d)\.json$/.test(u.pathname)&&u.searchParams.get('v')))return;
  e.respondWith(caches.open(C).then(c=>c.match(r).then(hit=>hit||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone()).then(()=>c.keys()).then(k=>{if(k.length>900)for(const x of k.slice(0,k.length-900))c.delete(x)}).catch(()=>{});return n}))).catch(()=>fetch(r)))});
 """
 # a newer build arrived behind the kept copy: swap at once if the visitor hasn't started, otherwise offer it
@@ -542,13 +568,16 @@ GRID_NEW = ('const my=++_rg,first=_boot&&location.hash.length<2?6:list.length;_b
             'grid.replaceChildren(...(list.length?list.slice(0,first).map(card):')
 
 
-def tune(t):
+def tune(t, repo=None):
     """Small public-copy tweaks, each skipped quietly if its target text is gone."""
     # phones: the hero sits under a dark gradient, so the 800px file is plenty (the 1080px one was picked on 2.6x screens)
+    # phones get a 560px copy (24 KB instead of 51): the photo sits under a dark gradient there and shows no difference
+    _hs = ('assets/hero-bmw-560.webp 560w, ' if (repo and os.path.exists(os.path.join(repo, 'assets', 'hero-bmw-560.webp'))) else '') + 'assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w'
+    _hz = ('(max-width:480px) 40vw, ' if _hs.startswith('assets/hero-bmw-560') else '') + '(max-width:760px) 62vw, 100vw'
     t = t.replace('imagesrcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" imagesizes="100vw"',
-                  'imagesrcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" imagesizes="(max-width:760px) 62vw, 100vw"')
+                  'imagesrcset="' + _hs + '" imagesizes="' + _hz + '"')
     t = t.replace('srcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" sizes="100vw"',
-                  'srcset="assets/hero-bmw-800.webp 800w, assets/hero-bmw.webp 1080w" sizes="(max-width:760px) 62vw, 100vw"')
+                  'srcset="' + _hs + '" sizes="' + _hz + '"')
     # first filter-bar render read scrollLeft, forcing a full-page layout in the middle of the start-up script
     t = t.replace('const sl=bar.scrollLeft;bar.replaceChildren(all,...pills);bar.scrollLeft=sl;',
                   'const sl=bar.firstChild?bar.scrollLeft:0;bar.replaceChildren(all,...pills);if(sl)bar.scrollLeft=sl;')
@@ -588,9 +617,9 @@ def run(repo):
     except Exception as e:
         print('WARN: strip_admin skipped:', e, file=sys.stderr)
     t = webp_html(t, repo, main=True)
-    t = tune(t)
+    t = tune(t, repo)
     t = compact_inventory(t)
-    t = split_covers(t)
+    t = split_covers(t, repo)
     t = own_fonts(repo, t)
     if '<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">' in t and not os.path.exists(os.path.join(repo, 'assets', 'favicon-64.png')):
         t = t.replace('href="assets/favicon-64.png"', 'href="assets/logo.png"')

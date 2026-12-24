@@ -446,6 +446,25 @@ def _small(ph):
     if ph.get("t"): return SITE+"assets/cars/"+str(ph["t"])+".jpg"
     m=os.path.join(repo,"assets","cars",str(ph["id"])+"-m")
     return SITE+"assets/cars/"+str(ph["id"])+("-m.jpg" if os.path.exists(m+".webp") or os.path.exists(m+".jpg") else ".jpg")
+_FIRST_MAX=45000
+def _first(src):
+    """the top photo of a list page is the one the phone waits for. Most are 20 KB; where it is a heavy hand-shot
+    photo (60-90 KB), a 640px copy (<id>-s.webp, the width most car photos here already have) is made once and used"""
+    m=re.search(r'assets/cars/([0-9a-f]{32})(-m)?\.jpg$',src)
+    if not m: return src
+    pid=m.group(1); now=_fsize(pid+(m.group(2) or ''))
+    if now<=_FIRST_MAX: return src
+    out=os.path.join(repo,'assets','cars',pid+'-s.webp')
+    if not os.path.exists(out):
+        try:
+            from PIL import Image, ImageOps
+            f=next(x for x in (os.path.join(repo,'assets','cars',pid+e) for e in ('.jpg','.webp','-m.jpg','-m.webp')) if os.path.exists(x))
+            im=ImageOps.exif_transpose(Image.open(f)).convert('RGB')
+            im.thumbnail((640,1600),Image.LANCZOS)  # bound by width: an upright photo keeps 640 across too
+            im.save(out,'WEBP',quality=70,method=6)
+        except Exception as e:
+            print('WARN: no light copy for the top photo',pid,e,file=sys.stderr); return src
+    return SITE+'assets/cars/'+pid+'-s.webp' if os.path.getsize(out)<now*0.8 else src
 def _fsize(name):
     """bytes of a car photo on the site (the WebP copy when there is one), 0 when it is not copied in yet"""
     for ext in (".webp",".jpg"):
@@ -610,7 +629,7 @@ def _landing(path,title,h1,intro,cards,crumbs,related,canonical=None,faq=None,ex
     E=lambda t:_h.escape(str(t),quote=True)
     url=SITE+path; canon=canonical or url
     _pl=lambda k:(k["psa"].replace('السعودية: ','') if sa else " · ".join(k["p"]))
-    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+k["imgs"]+'" alt="'+E(k["t"])+'" width="480" height="360"'+(' fetchpriority="high"' if _i==0 else ' loading="lazy"')+'>') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(_pl(k))}{(" · محجوزة" if k["reserved"] else "")}</span></a></li>''' for _i,k in enumerate(cards))
+    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+(_first(k["imgs"]) if _i==0 else k["imgs"])+'" alt="'+E(k["t"])+'" width="480" height="360"'+(' fetchpriority="high"' if _i==0 else ' loading="lazy"')+'>') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(_pl(k))}{(" · محجوزة" if k["reserved"] else "")}</span></a></li>''' for _i,k in enumerate(cards))
     rel="".join(f'<a href="{E(SITE+u)}">{E(t)}</a>' for u,t in related)
     cr="".join(f' › <a href="{E(SITE+u)}">{E(t)}</a>' for u,t in crumbs)
     ld={"@context":"https://schema.org","@graph":[
@@ -714,7 +733,7 @@ _sa_cards=[k for k in _cards if 'sa' in k["mk"]]
 _sa_brands=sorted({k["brand"] for k in _sa_cards})
 SA_FAQ=[("هل السعر المعروض شامل الجمارك والضريبة والتوصيل؟","نعم. السعر اللي تشوفه بالريال شامل سعر السيارة في كوريا والشحن والجمارك وضريبة القيمة المضافة والتخليص والتوصيل لين الرياض."),
         ("وش الماركات اللي عندكم؟","متوفر عندنا حالياً: "+"، ".join(_ar(x) for x in _sa_brands)+"، ونقدر ندوّر لك على أي موديل ثاني في كوريا."),
-        ("هل السيارات مفحوصة؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص، وأغلبها معها تقرير فحص Encar الكوري."),
+        ("هل السيارات مفحوصة؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص، وأغلبها معها تقرير الفحص الكوري."),
         ("كيف يكون الدفع؟","عرض حالياً: تدفع 50% عند التعاقد و50% الباقية عند وصول السيارة."),
         ("كيف أحجز أو أشوف السيارة؟","كلمنا واتساب على 966569634665+ أو زور معرضنا في الرياض: معارض القادسية، شارع وادي السرح، حي القادسية."),
         ("ما لقيت السيارة اللي أبيها، وش أسوي؟","اطلبها من نموذج الطلب في الموقع (الماركة والموديل والسنة والميزانية) ونبحث لك عنها في كوريا ونرسل لك الخيارات.")]
@@ -748,7 +767,7 @@ _guide=('<section class="guide">'
   '<li><b>التوصيل</b>: لين الرياض.</li></ol>'
   '<p>في أفندينا موتورز نحسب لك كل هذا مقدماً: <b>السعر المعروض بالريال على كل سيارة شامل كل البنود اللي فوق لين الرياض</b>، فما تتفاجأ بأي مبلغ زيادة.</p>'
   +(('<h2>أمثلة من سياراتنا المتوفرة الحين</h2><table><thead><tr><th>السيارة</th><th>السعر شامل كل شي لين الرياض</th></tr></thead><tbody>'+_rows+'</tbody></table>') if _rows else '')+
-  '<h2>ليش كوريا؟</h2><p>السيارات الكورية المستعملة (الفئات الكورية الداخلية) تكون غالباً ممشاها قليل ومواصفاتها عالية، وأغلب السيارات عندنا معها تقرير فحص Encar، فتعرف حالة السيارة قبل ما تشتريها.</p>'
+  '<h2>ليش كوريا؟</h2><p>السيارات الكورية المستعملة (الفئات الكورية الداخلية) تكون غالباً ممشاها قليل ومواصفاتها عالية، وأغلب السيارات عندنا معها تقرير الفحص الكوري، فتعرف حالة السيارة قبل ما تشتريها.</p>'
   '</section>')
 _landing("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟ الجمارك والشحن والتوصيل للرياض",
          "كم تكلفة استيراد سيارة من كوريا للسعودية؟",

@@ -24,6 +24,12 @@ def options(repo):
         if lines & {'فتحة سقف بانوراما', 'فتحتين سقف'}:
             lines.add('فتحة سقف')  # a wider roof is still a roof for whoever filters by "sunroof"
         got = lines & known
+        # a list typed or edited by hand words a few options its own way ("سقف بانوراما", "كاميرات 360")
+        typed = '\n'.join(lines - known)
+        if typed:
+            got |= {o for o, rx in HAND.items() if re.search(rx, typed, re.I)} & known
+        if got & {'فتحة سقف بانوراما'}:
+            got.add('فتحة سقف')
         cars[cid] = got
         for o in sorted(got):
             if o not in names:

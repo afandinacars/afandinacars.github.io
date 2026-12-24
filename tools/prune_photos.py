@@ -44,7 +44,7 @@ def prune(repo, inv, staff_photos=(), max_delete=MAX_DELETE):
         return 0
     drop = []
     for fn in os.listdir(photos_dir):
-        m = re.match(r'([0-9a-f]{32})(?:-m)?\.(?:jpg|webp)$', fn)
+        m = re.match(r'([0-9a-f]{32})(?:-m|-s)?\.(?:jpg|webp)$', fn)
         if m and m.group(1) not in keep:
             drop.append(fn)
     total = sum(1 for fn in os.listdir(photos_dir) if fn.endswith(('.jpg', '.webp')))
