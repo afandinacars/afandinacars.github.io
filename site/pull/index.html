@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>سحب العربيات | أفندينا موتورز</title>
+<link rel="icon" href="/assets/favicon-64.png"><meta name="theme-color" content="#002838">
+<style>
+@font-face{font-family:Kufi;font-weight:700;font-display:swap;src:url(/assets/fonts/kufi-arabic-700.woff2) format("woff2")}
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(/assets/fonts/plex-arabic-400.woff2) format("woff2")}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(/assets/fonts/plex-arabic-600.woff2) format("woff2")}
+:root{--bg:#f3f5f7;--card:#fff;--ink:#0b1e28;--mute:#586873;--line:#dae1e6;--red:#d2241f}
+@media (prefers-color-scheme:dark){:root{--bg:#0a131a;--card:#111d25;--ink:#e5ecf0;--mute:#97a6af;--line:#21303a;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.8 Plex,Tahoma,sans-serif}
+header{background:#002838;color:#fff;padding:34px 16px 78px}header>div,main{max-width:760px;margin:auto}h1,h2{font-family:Kufi,Plex,sans-serif;line-height:1.5;margin:0;text-wrap:balance}h1{font-size:1.6rem}h2{font-size:1.08rem}header p{margin:8px 0 0;color:#c4d3da}
+main{padding:0 16px 56px;margin-top:-50px;display:grid;gap:14px}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+section p{margin:6px 0 0}.mute{color:var(--mute);font-size:.94rem}
+.drag{display:inline-block;margin:16px 0 6px;background:var(--red);color:#fff;text-decoration:none;font-weight:600;border-radius:99px;padding:12px 26px;cursor:grab;font-size:1.05rem}
+ol{margin:10px 0 0;padding-inline-start:24px}li{margin:5px 0}button{font:inherit;font-weight:600;border:1px solid var(--line);background:none;color:inherit;border-radius:99px;padding:9px 20px;cursor:pointer;margin-top:10px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:3px}kbd{font:600 .86em monospace;border:1px solid var(--line);border-radius:6px;padding:2px 7px;direction:ltr;display:inline-block}
+</style></head><body>
+<header><div><h1>سحب العربيات ببلاش</h1><p>زرار في متصفحك بيقرا العربيات اللي قدامك على إنكار أو K Car بصورها، وينزّلها في ملف جاهز للداشبورد.</p></div></header>
+<main>
+<section><h2>أول مرة بس: ركّب الزرار</h2><p>افتح الصفحة دي من الكمبيوتر، واسحب الزرار الأحمر بالماوس لشريط المفضلة فوق.</p>
+<a class="drag" id="bm" href="#">سحب أفندينا</a><p class="mute">لو شريط المفضلة مش ظاهر: دوس <kbd>Ctrl + Shift + B</kbd> (أو <kbd>⌘ + Shift + B</kbd> على ماك).</p><p class="mute" id="hint" role="status"></p></section>
+<section><h2>كل مرة تسحب</h2><ol><li>افتح إنكار أو K Car، واعمل البحث بالفلاتر اللي عايزها، أو افتح عربية واحدة.</li><li>دوس «سحب أفندينا» من شريط المفضلة.</li><li>اختار العدد ودوس «ابدأ السحب»، وسيب الصفحة مفتوحة لحد ما الملف ينزل.</li><li>ارفع الملف من الداشبورد.</li></ol>
+<p class="mute">«السليم بس» بيعدّي أي عربية عليها حادثة أو مطالبة تأمين أو سمكرة أو قطعة متغيّرة، أو سجل تأمينها مقفول. الإعلان المعروض للإيجار مش بيتسحب، والعربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي.</p></section>
+<section><h2>من الموبايل</h2><p>احفظ أي صفحة في المفضلة، وعدّل اللينك بتاعها وحط الكود ده بداله وسمّيها «سحب». وانت على إنكار أو K Car اكتب «سحب» في شريط العنوان واختارها.</p><button id="cp">انسخ الكود</button></section>
+</main>
+<script>
+const code='javascript:(()=>{const s=document.createElement("script");s.src="https://afandinacars.com/pull/p.js?"+Date.now();s.onerror=()=>alert("الأداة ما فتحتش. جرب تاني.");document.documentElement.append(s)})()';
+const b=document.getElementById("bm"),h=document.getElementById("hint"),c=document.getElementById("cp");b.href=code;
+b.addEventListener("click",e=>{e.preventDefault();h.textContent="الزرار ده بيتسحب لشريط المفضلة، مش بيتداس عليه هنا."});
+c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);c.textContent="اتنسخ ✓"}catch(e){prompt("انسخ الكود:",code)}});
+</script></body></html>
