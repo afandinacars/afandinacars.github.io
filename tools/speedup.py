@@ -591,6 +591,9 @@ AUTO_FN = ('let _apT=0,_apOff="";\n'
            '    if(document.hidden||$("viewer").open)return;const r=track.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;\n'
            '    const i=(getI()+1)%n,s=track.children[i],im=s&&s.querySelector("img.fg");if(im&&!im.complete){warm(i);return}\n'
            '    goSlide(track,i,i>0);warm((i+1)%n)},2000)}\n')
+SORT_OPT = '<option value="km">الممشى: الأقل</option>'
+SORT_OLD = 's==="km"?num(a.km)-num(b.km):'
+SORT_NEW = SORT_OLD + 's==="km-d"?((b.km==null||b.km==="")?-1:Number(b.km))-((a.km==null||a.km==="")?-1:Number(a.km)):'
 THUMB_OLD = 'if(b&&b.scrollIntoView)b.scrollIntoView({block:"nearest",inline:"nearest"})'
 THUMB_NEW = 'if(b&&thumbs.scrollTo)thumbs.scrollTo({left:b.offsetLeft-thumbs.offsetLeft-(thumbs.clientWidth-b.offsetWidth)/2,behavior:"smooth"})'
 
@@ -616,6 +619,11 @@ def tune(t, repo=None):
         t = t.replace(GRID_OLD, GRID_NEW, 1).replace('function render(){', 'let _rg=0,_boot=true;\nfunction render(){', 1)
     elif GRID_NEW not in t:
         print('WARN: speedup: grid hook not found', file=sys.stderr)
+    # one more way to sort: highest mileage first (cars with no mileage written go last)
+    if SORT_OPT in t and SORT_OLD in t:
+        t = t.replace(SORT_OPT, SORT_OPT + '\n          <option value="km-d">الممشى: الأعلى</option>', 1).replace(SORT_OLD, SORT_NEW, 1)
+    elif 'value="km-d"' not in t:
+        print('WARN: speedup: sort hook not found', file=sys.stderr)
     # a car's photos turn by themselves in its window (see AUTO_FN)
     if AUTO_HOOK in t and AUTO_AT in t and 'function autoPlay(' not in t:
         t = t.replace(AUTO_HOOK, 'setI(0);autoPlay(track,photos.length,()=>gi,c.id);' + AUTO_HOOK[len('setI(0);'):], 1).replace(AUTO_AT, AUTO_FN + AUTO_AT, 1)

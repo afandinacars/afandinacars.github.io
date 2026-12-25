@@ -824,6 +824,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
           <option value="price">السعر: الأقل</option>
           <option value="price-d">السعر: الأعلى</option>
           <option value="km">الممشى: الأقل</option>
+          <option value="km-d">الممشى: الأعلى</option>
           <option value="year">الموديل: الأحدث</option>
         </select></label></div>
         <div class="chips" id="chips"></div>
@@ -1622,7 +1623,7 @@ function hayOf(c){
 function filtered(){
   const list=state.cars.filter(c=>passes(c));
   const s=$("fSort").value,num=v=>(v==null||v==="")?Infinity:Number(v);
-  list.sort((a,b)=>s==="year"?(b.year||0)-(a.year||0):s==="km"?num(a.km)-num(b.km):s==="price"?num(effPrice(a).price)-num(effPrice(b).price):s==="price-d"?(Number(effPrice(b).price)||-1)-(Number(effPrice(a).price)||-1):(b.added||0)-(a.added||0));
+  list.sort((a,b)=>s==="year"?(b.year||0)-(a.year||0):s==="km"?num(a.km)-num(b.km):s==="km-d"?((b.km==null||b.km==="")?-1:Number(b.km))-((a.km==null||a.km==="")?-1:Number(a.km)):s==="price"?num(effPrice(a).price)-num(effPrice(b).price):s==="price-d"?(Number(effPrice(b).price)||-1)-(Number(effPrice(a).price)||-1):(b.added||0)-(a.added||0));
   return list;
 }
 
