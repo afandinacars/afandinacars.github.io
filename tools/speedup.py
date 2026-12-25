@@ -575,6 +575,26 @@ GRID_NEW = ('const my=++_rg,first=_boot&&location.hash.length<2?6:list.length;_b
             'grid.replaceChildren(...(list.length?list.slice(0,first).map(card):')
 
 
+# A car's photos turn by themselves every 3 seconds once its window is open. They stop for good (for that car) at the
+# first touch, click, wheel or key on the photos; they wait while the photos are off screen, the tab is hidden or the
+# full-screen viewer is open; and never start for a visitor who asked for less motion or for data saving.
+# Each next photo is fetched one step ahead, and the turn waits for it to arrive.
+AUTO_HOOK = 'setI(0);\n  const d=$("detail");if(!d.open)d.showModal();'
+AUTO_AT = 'function goSlide(track,i,smooth){'
+AUTO_FN = ('let _apT=0,_apOff="";\n'
+           'function autoPlay(track,n,getI,id){clearInterval(_apT);const cn=navigator.connection;\n'
+           '  if(n<2||_apOff===id||(cn&&cn.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;\n'
+           '  const stop=()=>{clearInterval(_apT);_apOff=id},main=track.parentNode,th=main&&main.nextElementSibling;\n'
+           '  for(const el of [main,th])if(el)for(const k of ["pointerdown","touchstart","wheel","keydown"])el.addEventListener(k,stop,{passive:true,once:true});\n'
+           '  const warm=i=>{const s=track.children[i];if(s)s.querySelectorAll("img").forEach(m=>{if(m.loading==="lazy")m.loading="eager"})};warm(1);\n'
+           '  _apT=setInterval(()=>{if(!track.isConnected||!$("detail").open){clearInterval(_apT);return}\n'
+           '    if(document.hidden||$("viewer").open)return;const r=track.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;\n'
+           '    const i=(getI()+1)%n,s=track.children[i],im=s&&s.querySelector("img.fg");if(im&&!im.complete){warm(i);return}\n'
+           '    goSlide(track,i,i>0);warm((i+1)%n)},3000)}\n')
+THUMB_OLD = 'if(b&&b.scrollIntoView)b.scrollIntoView({block:"nearest",inline:"nearest"})'
+THUMB_NEW = 'if(b&&thumbs.scrollTo)thumbs.scrollTo({left:b.offsetLeft-thumbs.offsetLeft-(thumbs.clientWidth-b.offsetWidth)/2,behavior:"smooth"})'
+
+
 def tune(t, repo=None):
     """Small public-copy tweaks, each skipped quietly if its target text is gone."""
     # phones: the hero sits under a dark gradient, so the 800px file is plenty (the 1080px one was picked on 2.6x screens)
@@ -596,6 +616,13 @@ def tune(t, repo=None):
         t = t.replace(GRID_OLD, GRID_NEW, 1).replace('function render(){', 'let _rg=0,_boot=true;\nfunction render(){', 1)
     elif GRID_NEW not in t:
         print('WARN: speedup: grid hook not found', file=sys.stderr)
+    # a car's photos turn by themselves in its window (see AUTO_FN)
+    if AUTO_HOOK in t and AUTO_AT in t and 'function autoPlay(' not in t:
+        t = t.replace(AUTO_HOOK, 'setI(0);autoPlay(track,photos.length,()=>gi,c.id);' + AUTO_HOOK[len('setI(0);'):], 1).replace(AUTO_AT, AUTO_FN + AUTO_AT, 1)
+        # marking the current thumbnail moved the whole window to bring it on screen; now only the strip itself moves
+        t = t.replace(THUMB_OLD, THUMB_NEW, 1)
+    elif 'function autoPlay(' not in t:
+        print('WARN: speedup: photo auto-play hook not found', file=sys.stderr)
     # sections far below the fold skip layout and paint until they come near the screen
     cv = '<style id="cv">#grid .card{content-visibility:auto;contain-intrinsic-size:auto 488px}@media (max-width:640px){#grid .card{contain-intrinsic-size:auto 596px}}</style>'
     # jumping to a section (menu links, /#branches) needs real card heights, so the skip is switched off first
