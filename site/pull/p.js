@@ -241,7 +241,7 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <section role="dialog" aria-label="سحب العربيات"><header><span>سحب العربيات ببلاش</span><button aria-label="إغلاق">×</button></header><div class="b">
 <p id="w"></p><label id="ln">عايز كام عربية؟<select id="n"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
 <label id="lo">يبدأ بـ<select id="o"><option value="Mileage" selected>الأقل ممشى</option><option value="ModifiedDate">الأحدث إعلاناً</option></select></label>
-<label>صور لكل عربية<select id="ph"><option>5</option><option>10</option><option selected>15</option></select></label>
+<label>صور لكل عربية<select id="ph"><option>10</option><option selected>15</option></select></label>
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
 <p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي. الزيرو (لحد 100 كم) بتتسحب حتى لو تقريرها مش ظاهر.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
