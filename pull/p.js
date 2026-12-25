@@ -245,12 +245,12 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
 <p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي. الزيرو (لحد 100 كم) بتتسحب حتى لو تقريرها مش ظاهر.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
-<button class="go" id="g">ابدأ السحب</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
+<button class="go" id="g">ابدأ السحب</button><button class="go s" id="d">اسحب الجديد النهارده من موديلاتي</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
 const say=t=>{$("t").textContent=t};
 function line(ok,name,note){const li=document.createElement("li");li.className=ok?"ok":"no";const b=document.createElement("b");b.textContent=(ok?"✓ ":"– ")+name;const s=document.createElement("span");s.textContent=note;li.append(b,s);$("l").prepend(li)}
 async function look(){
-  W=where();if(W.q)W.sort=$("o").value;$("ln").hidden=$("ls").hidden=$("lo").hidden=!W.q;$("g").disabled=!(W.id||W.q);
+  W=where();if(W.q)W.sort=$("o").value;$("ln").hidden=!W.q&&KC;$("ls").hidden=$("lo").hidden=!W.q;$("g").disabled=!(W.id||W.q);
   if(W.id){$("w").textContent="هيسحب العربية المفتوحة دي.";$("lc").hidden=true;return}
   $("lc").hidden=false;
   if(!W.q){$("w").textContent=KC?"افتح صفحة البحث في K Car (تبويب عربيات الشركة)، اختار الماركة والموديل، وبعدين دوس الزرار تاني.":"اعمل بحث الأول (اختار الماركة والموديل والسنة…) وبعدين دوس الزرار تاني.";return}
@@ -262,18 +262,43 @@ const nameOf=x=>[x.makeEnglish,x.modelGroupEnglish,x.year].join(" ");
 /* the new search pages change the address without reloading: notice it, so the panel never works on an older search */
 const moved=()=>{const w=where();return (w.id||"")!==(W.id||"")||(w.q||"")!==(W.q||"")};
 setInterval(()=>{if(!busy&&box.isConnected&&moved())look()},1500);
-async function run(){
-  const want=W.id?1:+$("n").value,np=+$("ph").value,clean=!W.id&&$("c").checked,skip=new Set(!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0;
-  if(moved()){await look();if(!(W.id||(W.q&&total)))return}
-  if(W.q)W.sort=$("o").value;busy=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
+/* ---- the owner's own list: what is new today in the models he buys ----
+   name, home (Y) or imported (N) make, make, model group (none = every model of the make), first model year (0 = any),
+   fuels (p petrol, h hybrid), seats wanted. Each model's 100 most recently posted or renewed ads are looked at, newest first;
+   an ad this browser already pulled or turned down is passed over, so every day only the new ones are left. */
+const WATCH=[["Kia Sorento","Y","기아","쏘렌토",2024,"h"],["Kia K5","Y","기아","K5",2022,"ph"],["Kia K8","Y","기아","K8",2022,"ph"],["Kia Seltos","Y","기아","셀토스",2026,"ph"],["Kia Sportage","Y","기아","스포티지",2024,"ph"],["Kia Carnival","Y","기아","카니발",2024,"h",[7,9]],
+["Mercedes E-Class","N","벤츠","E-클래스",2022,"ph"],["Mercedes C-Class","N","벤츠","C-클래스",2022,"ph"],["Mercedes GLC","N","벤츠","GLC-클래스",2022,"ph"],["Mercedes A-Class","N","벤츠","A-클래스",2022,"ph"],["Mercedes GLB","N","벤츠","GLB-클래스",2022,"ph"],["Mercedes S-Class","N","벤츠","S-클래스",2022,"ph"],
+["Hyundai Tucson","Y","현대","투싼",2024,"ph"],["Hyundai Avante","Y","현대","아반떼",2024,"ph"],["KGM Torres","Y","KG모빌리티(쌍용)","토레스",2024,"ph"],["KGM Actyon","Y","KG모빌리티(쌍용)","액티언",2024,"ph"],
+["Genesis GV80","Y","제네시스","GV80",2022,"ph"],["Genesis G80","Y","제네시스","G80",2022,"p"],["Genesis G90","Y","제네시스","G90",2022,"p"],["Genesis G70","Y","제네시스","G70",2022,"p"],["Genesis GV70","Y","제네시스","GV70",2022,"p"],
+["Land Rover","N","랜드로버","",0,"ph"]],WATCH_TO=2027;
+const watchQ=w=>"(And.Hidden.N._.(C.CarType."+w[1]+"._."+(w[3]?"(C.Manufacturer."+w[2]+"._.ModelGroup."+w[3]+".)":"Manufacturer."+w[2]+".")+")"+(w[4]?"_.Year.range("+((w[4]-1)*100)+"..).":"")+")";
+const watchRow=(w,r)=>{const f=String(r.FuelType||""),y=Number(r.FormYear)||0;
+  return (!r.SellType||r.SellType==="일반")&&(!w[4]||(y>=w[4]&&y<=WATCH_TO))&&((w[5].includes("p")&&f==="가솔린")||(w[5].includes("h")&&f==="가솔린+전기"))};
+async function dailyIds(skip,seatOf,say){
+  const lanes=[];let seen=0;
+  for(let k=0;k<WATCH.length&&!halt;k++){const w=WATCH[k],lane=[];say("بيشوف الجديد في موديلاتك: "+w[0]+" ("+(k+1)+" من "+WATCH.length+")");
+    for(let o=0;o<100;o+=50){const j=await listPage({q:watchQ(w),sort:"ModifiedDate"},o,50),rs=(j&&j.SearchResults)||[];
+      for(const r of rs){const id=String(r.Id);if(!watchRow(w,r))continue;seen++;if(skip.has(id))continue;lane.push(id);if(w[6])seatOf[id]=w[6]}
+      if(rs.length<50)break;await sleep(180)}
+    lanes.push(lane)}
+  /* one car from each model in turn, so a busy model does not use up the day's number */
+  const ids=[];for(let i=0;lanes.some(l=>i<l.length);i++)for(const l of lanes)if(i<l.length)ids.push(l[i]);
+  return {ids:[...new Set(ids)],seen};
+}
+async function run(daily){
+  daily=daily===true;
+  const want=daily?+$("n").value:W.id?1:+$("n").value,np=+$("ph").value,clean=daily||(!W.id&&$("c").checked),skip=new Set(daily?[...load(KEY),...load(KEY2)]:!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={},seatOf={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0,dseen=0;
+  if(!daily&&moved()){await look();if(!(W.id||(W.q&&total)))return}
+  if(daily)W={q:"daily",sort:"ModifiedDate"};else if(W.q)W.sort=$("o").value;busy=true;if($("d"))$("d").hidden=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
+    if(daily){const dl=await dailyIds(skip,seatOf,say);ids=dl.ids;dseen=dl.seen}
     /* lowest-mileage order stays put, so its pages are read as they are needed. The newest-first list
        reshuffles every few seconds: there the ids are taken in one quick pass first */
     const lazy=!!W.q&&(KC||W.sort==="Mileage");let at=0;
     if(KC&&W.q){say("بيرتّب البحث…");await kcSort(W.sort);total=kcTotal()}
-    if(W.q&&!lazy){const lim=Math.min(total,1500),all=new Set();
+    if(W.q&&!lazy&&!daily){const lim=Math.min(total,1500),all=new Set();
       for(let o=0;o<lim&&!halt;o+=50){say("بيجمع قايمة العربيات… "+nf(ids.length)+" من "+nf(lim));const j=await listPage(W,o,50);const pg=((j&&j.SearchResults)||[]).map(r=>String(r.Id));if(!pg.length)break;for(const i of pg)if(!all.has(i)){all.add(i);ids.push(i)}await sleep(150)}}
     while(got.length<want&&!halt){
       if(!ids.length&&lazy&&at<total&&read<cap){
@@ -290,27 +315,28 @@ async function run(){
       let r;try{r=await readAny(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
       const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){twin++;read--;line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
-      const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":"";
-      if(never||(clean&&w)){const t=never||w;if(never)rent=never;const k=t.replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
+      const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":seatOf[id]&&x.seats&&!seatOf[id].includes(Number(x.seats))?x.seats+" كراسي، مش من المطلوب":"";
+      if(never||(clean&&w)){const t=never||w;if(never&&x.isLeaseTakeover)rent=never;const k=t.replace(/^\d+ كراسي/,"كراسي").replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
       if(!bl.length){line(false,nameOf(x),"الصور ما نزلتش");continue}
       got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+" · "+optNote(x)+(x.wasRentalCar?" · كانت إيجار":"")+(!w&&noPapers(x)?" · زيرو "+noPapers(x):"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
-  busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
+  busy=false;$("g").hidden=false;if(!daily)$("g").textContent="اسحب تاني";if($("d"))$("d").hidden=KC;$("x").hidden=true;remember(KEY2,no,30000);
   if(!err&&!halt)bar(1);
   const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&(read+pre)?"\nاتفحص "+nf(read+pre)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
+  if(daily&&!got.length){say(err||(!read?"مفيش إعلانات جديدة النهارده في موديلاتك ("+nf(dseen)+" إعلان اتشافوا وكلهم اتسحبوا أو اترفضوا قبل كده).":"مفيش عربية سليمة جديدة النهارده في موديلاتك."+tally));return}
   if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&!pre&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+(read+pre)+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
-  say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q&&!out?" دوس «اسحب تاني» يكمّل على اللي بعدهم.":"")+tally);
+  say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q&&!out?(daily?" لسه فيه جديد: دوس «اسحب الجديد» تاني يكمّل.":" دوس «اسحب تاني» يكمّل على اللي بعدهم."):"")+tally);
 }
-$("g").onclick=()=>{if(!busy)run()};$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
+$("g").onclick=()=>{if(!busy)run()};$("d").onclick=()=>{if(!busy)run(true)};$("d").hidden=KC;$("d").textContent+=" ("+WATCH.length+")";$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
 addEventListener("hashchange",()=>{if(!busy&&box.isConnected)look()});
 if(KC)$("o").innerHTML='<option value="milg:asc" selected>الأقل ممشى</option><option value="mfg_dt:desc">الأحدث موديل</option><option value="prc:asc">الأقل سعر</option>';
-window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar:readAny,why};
+window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar:readAny,why,dailyIds,WATCH,watchQ};
 window.__afPull.open();
 })();
