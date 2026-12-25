@@ -89,7 +89,7 @@ async function readCar(id){
     inspectionAccident:m?!!(m.accdient||m.accident):null,inspectionSimpleRepair:m?!!m.simpleRepair:null,inspectionFlooded:m?!!det.waterlog:null,replacedParts:parts,
     recordOpen:!!ro,accidentCount:ro?(ro.myAccidentCnt||0)+(ro.otherAccidentCnt||0):0,ownDamageCount:ro?ro.myAccidentCnt||0:0,otherDamageCount:ro?ro.otherAccidentCnt||0:0,totalLossCount:ro?ro.totalLossCnt||0:0,
     floodDamageCount:ro?(ro.floodTotalLossCnt||0)+(ro.floodPartLossCnt||0):0,wasRentalCar:!!(ro&&(ro.loan||ro.business))||/렌트|영업/.test(JSON.stringify(det.usageChangeTypes||"")),
-    isLeaseTakeover:!!ad.leaseRentInfo||/RENT|LEASE/.test(ad.advertisementType||""),sellType:"sale",status:ad.status||"",
+    isLeaseTakeover:!!ad.leaseRentInfo||/RENT|LEASE/.test(ad.advertisementType||""),sellType:"sale",status:ad.status||"",firstAd:String(v.manage&&(v.manage.firstAdvertisedDateTime||v.manage.registDateTime)||""),
     description:String(v.contents&&v.contents.text||"").slice(0,3000)};
   const ph=(v.photos||[]).filter(p=>p.path).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
   x.optionsCount=x.options.length;x.photosCount=ph.length;x.images=ph.map(p=>IMG+p.path);
@@ -246,7 +246,7 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
 <p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي. الزيرو (لحد 100 كم) بتتسحب حتى لو تقريرها مش ظاهر.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
-<button class="go" id="g">ابدأ السحب</button><button class="go s" id="d">اسحب الجديد النهارده من موديلاتي</button><details id="we"><summary id="ws">تعديل الموديلات</summary><div id="wl"></div><button class="mini" type="button" id="wa">＋ ضيف البحث المفتوح دلوقتي للقايمة</button> <button class="mini" type="button" id="wz">رجّع الأصلية</button><p class="m" id="wm" role="status"></p></details><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
+<button class="go" id="g">ابدأ السحب</button><button class="go s" id="d">اسحب الجديد النهارده من موديلاتي</button><details id="we"><summary id="ws">تعديل الموديلات</summary><label style="margin-top:8px">يسحب الإعلانات اللي نزلت من يوم<input type="date" id="wd" style="width:auto;height:auto;font:inherit;padding:3px 6px;border:1px solid #cfd8de;border-radius:8px"></label><div id="wl"></div><button class="mini" type="button" id="wa">＋ ضيف البحث المفتوح دلوقتي للقايمة</button> <button class="mini" type="button" id="wz">رجّع الأصلية</button><p class="m" id="wm" role="status"></p></details><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
 const say=t=>{$("t").textContent=t};
 function line(ok,name,note){const li=document.createElement("li");li.className=ok?"ok":"no";const b=document.createElement("b");b.textContent=(ok?"✓ ":"– ")+name;const s=document.createElement("span");s.textContent=note;li.append(b,s);$("l").prepend(li)}
@@ -274,7 +274,13 @@ const WATCH=[["Kia Sorento","Y","기아","쏘렌토",2024,"h"],["Kia K5","Y","�
 ["Land Rover","N","랜드로버","",0,"ph"]],WATCH_TO=2027;
 /* the owner's own changes to the list, kept in this browser: models switched off, a different first year or fuel,
    and searches of his own saved from the open results page (those carry their whole filter, so nothing else is checked) */
-const WKEY="afWatch",wLoad=()=>{try{const j=JSON.parse(localStorage.getItem(WKEY)||"{}");return {off:Array.isArray(j.off)?j.off:[],ed:j.ed&&typeof j.ed==="object"?j.ed:{},own:Array.isArray(j.own)?j.own.filter(o=>o&&o.n&&o.q):[]}}catch(e){return {off:[],ed:{},own:[]}}};
+/* only ads first put up on or after this day are pulled (Korean date, as the site writes it). The site numbers its ads in
+   the order they are entered, about 5,000 a day, and an ad can wait a few days before it is shown: so an ad numbered far
+   below the newest one known to be older than the day is passed over unread, and the ones near it are opened and dated. */
+const WATCH_SINCE="2026-12-26",WATCH_FLOOR=43408413,WATCH_GAP=30000;
+const wSince=j=>/^\d{4}-\d{2}-\d{2}$/.test(j.since||"")?j.since:WATCH_SINCE;
+const wFloor=j=>{const s=wSince(j);return Math.max(s===WATCH_SINCE?WATCH_FLOOR:0,j.floor&&j.floor.s===s?Number(j.floor.id)||0:0)};
+const WKEY="afWatch",wLoad=()=>{try{const j=JSON.parse(localStorage.getItem(WKEY)||"{}");return {since:j.since,floor:j.floor,off:Array.isArray(j.off)?j.off:[],ed:j.ed&&typeof j.ed==="object"?j.ed:{},own:Array.isArray(j.own)?j.own.filter(o=>o&&o.n&&o.q):[]}}catch(e){return {off:[],ed:{},own:[]}}};
 const wSave=j=>{try{localStorage.setItem(WKEY,JSON.stringify(j))}catch(e){}};
 const watchAll=()=>{const j=wLoad();return [...WATCH.map(w=>{const e=j.ed[w[0]]||{},c=w.slice();if(e.y>=2000&&e.y<=WATCH_TO)c[4]=e.y;if(/^(p|h|ph)$/.test(e.f||""))c[5]=e.f;return c}),...j.own.map(o=>[o.n,"","","",0,"",null,o.q])]};
 const watchOn=()=>{const off=new Set(wLoad().off);return watchAll().filter(w=>!off.has(w[0]))};
@@ -283,25 +289,25 @@ const watchRow=(w,r)=>{const f=String(r.FuelType||""),y=Number(r.FormYear)||0;
   if(w[7])return !r.SellType||r.SellType==="일반";
   return (!r.SellType||r.SellType==="일반")&&(!w[4]||(y>=w[4]&&y<=WATCH_TO))&&((w[5].includes("p")&&f==="가솔린")||(w[5].includes("h")&&f==="가솔린+전기"))};
 async function dailyIds(skip,seatOf,say){
-  const lanes=[],L=watchOn();let seen=0;
+  const lanes=[],L=watchOn(),low=wFloor(wLoad())-WATCH_GAP;let seen=0,old=0;
   for(let k=0;k<L.length&&!halt;k++){const w=L[k],lane=[];say("بيشوف الجديد في موديلاتك: "+w[0]+" ("+(k+1)+" من "+L.length+")");
     for(let o=0;o<100;o+=50){const j=await listPage({q:watchQ(w),sort:"ModifiedDate"},o,50),rs=(j&&j.SearchResults)||[];
-      for(const r of rs){const id=String(r.Id);if(!watchRow(w,r))continue;seen++;if(skip.has(id))continue;lane.push(id);if(w[6])seatOf[id]=w[6]}
+      for(const r of rs){const id=String(r.Id);if(!watchRow(w,r))continue;seen++;if(skip.has(id))continue;if(Number(id)<low){old++;continue}lane.push(id);if(w[6])seatOf[id]=w[6]}
       if(rs.length<50)break;await sleep(180)}
     lanes.push(lane)}
   /* one car from each model in turn, so a busy model does not use up the day's number */
   const ids=[];for(let i=0;lanes.some(l=>i<l.length);i++)for(const l of lanes)if(i<l.length)ids.push(l[i]);
-  return {ids:[...new Set(ids)],seen};
+  return {ids:[...new Set(ids)],seen,old};
 }
 async function run(daily){
   daily=daily===true;
-  const want=daily?+$("n").value:W.id?1:+$("n").value,np=+$("ph").value,clean=daily||(!W.id&&$("c").checked),skip=new Set(daily?[...load(KEY),...load(KEY2)]:!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={},seatOf={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0,dseen=0;
+  const want=daily?+$("n").value:W.id?1:+$("n").value,np=+$("ph").value,clean=daily||(!W.id&&$("c").checked),skip=new Set(daily?[...load(KEY),...load(KEY2)]:!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={},seatOf={},since=daily?wSince(wLoad()):"";let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0,dseen=0,dold=0,olds=0,floorId=0;
   if(!daily&&moved()){await look();if(!(W.id||(W.q&&total)))return}
   if(daily)W={q:"daily",sort:"ModifiedDate"};else if(W.q)W.sort=$("o").value;busy=true;if($("d"))$("d").hidden=$("we").hidden=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
-    if(daily){const dl=await dailyIds(skip,seatOf,say);ids=dl.ids;dseen=dl.seen}
+    if(daily){const dl=await dailyIds(skip,seatOf,say);ids=dl.ids;dseen=dl.seen;dold=dl.old}
     /* lowest-mileage order stays put, so its pages are read as they are needed. The newest-first list
        reshuffles every few seconds: there the ids are taken in one quick pass first */
     const lazy=!!W.q&&(KC||W.sort==="Mileage");let at=0;
@@ -313,7 +319,7 @@ async function run(daily){
         if(KC){if(at>=kcRows().length){say("بيحمّل عربيات أكتر من البحث…");await kcMore()}const pg=kcRows().slice(at,at+26);at+=pg.length||total;pg.forEach(r=>{krow[String(r.carCd)]=r});ids=pg.map(r=>String(r.carCd))}
         else{const j=await listPage(W,at,50);at+=50;ids=((j&&j.SearchResults)||[]).map(r=>String(r.Id))}}
       if(!ids.length){out=true;break}
-      if(read>=cap||pre>=Math.max(600,want*60))break;
+      if(read-olds>=cap||read>=cap+400||pre>=Math.max(600,want*60))break;
       const id=ids.shift();if(did.has(id)){twin++;continue}if(skip.has(id)){jumped++;continue}
       /* K Car writes its own verdict on every card: a car it marks as repaired or damaged is turned down without opening it */
       const kr=KC&&clean&&krow[id]&&String(krow[id].acdtHistCnts||"");
@@ -323,18 +329,20 @@ async function run(daily){
       let r;try{r=await readAny(id)}catch(e){if(e instanceof Stop)throw e;r={skip:e.message}}
       if(!r.x){line(false,"عربية "+id,r.skip);await sleep(400);continue}
       const x=r.x;if(x.id!==id&&(did.has(x.id)||skip.has(x.id))){twin++;read--;line(false,nameOf(x),"نفس العربية بإعلان تاني");continue}x.aliasIds.forEach(a=>did.add(a));
-      const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":seatOf[id]&&x.seats&&!seatOf[id].includes(Number(x.seats))?x.seats+" كراسي، مش من المطلوب":"";
-      if(never||(clean&&w)){const t=never||w;if(never&&x.isLeaseTakeover)rent=never;const k=t.replace(/^\d+ كراسي/,"كراسي").replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
+      const w=why(x),never=x.isLeaseTakeover?"معروضة إيجار أو تنازل عن إيجار، مش بيع":since&&x.firstAd&&x.firstAd.slice(0,10)<since?"إعلان قديم، نزل "+x.firstAd.slice(0,10):seatOf[id]&&x.seats&&!seatOf[id].includes(Number(x.seats))?x.seats+" كراسي، مش من المطلوب":"";
+      if(/^إعلان قديم/.test(never)){olds++;floorId=Math.max(floorId,Number(id)||0)}
+      if(never||(clean&&w)){const t=never||w;if(never&&x.isLeaseTakeover)rent=never;const k=t.replace(/^إعلان قديم.*$/,"إعلان قديم").replace(/^\d+ كراسي/,"كراسي").replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
       if(!bl.length){line(false,nameOf(x),"الصور ما نزلتش");continue}
       got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+" · "+optNote(x)+(x.wasRentalCar?" · كانت إيجار":"")+(!w&&noPapers(x)?" · زيرو "+noPapers(x):"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
   busy=false;$("g").hidden=false;if(!daily)$("g").textContent="اسحب تاني";if($("d"))$("d").hidden=$("we").hidden=KC;$("x").hidden=true;remember(KEY2,no,30000);
+  if(daily&&floorId){const j=wLoad();if(floorId>wFloor(j)){j.floor={s:since,id:floorId};wSave(j)}}
   if(!err&&!halt)bar(1);
   const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&(read+pre)?"\nاتفحص "+nf(read+pre)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
-  if(daily&&!got.length){say(err||(!read?"مفيش إعلانات جديدة النهارده في موديلاتك ("+nf(dseen)+" إعلان اتشافوا وكلهم اتسحبوا أو اترفضوا قبل كده).":"مفيش عربية سليمة جديدة النهارده في موديلاتك."+tally));return}
+  if(daily&&!got.length){say(err||(!read?"مفيش إعلانات جديدة من يوم "+since+" في موديلاتك ("+nf(dseen)+" إعلان اتشافوا: كلهم أقدم من اليوم ده أو اتسحبوا أو اترفضوا قبل كده).":"مفيش عربية سليمة جديدة من يوم "+since+" في موديلاتك."+tally));return}
   if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&!pre&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+(read+pre)+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
   const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
@@ -346,7 +354,7 @@ $("g").onclick=()=>{if(!busy)run()};$("d").onclick=()=>{if(!busy)run(true)};$("d
 function drawWatch(){
   const j=wLoad(),off=new Set(j.off),all=watchAll(),on=all.filter(w=>!off.has(w[0])).length,box=$("wl");
   $("d").textContent="اسحب الجديد النهارده من موديلاتي ("+on+")";$("d").disabled=!on;$("ws").textContent="تعديل الموديلات ("+on+" شغّال من "+all.length+")";
-  box.textContent="";
+  box.textContent="";$("wd").value=wSince(j);
   for(const w of all){
     const row=document.createElement("div");row.className="wr";
     const lb=document.createElement("label");lb.className="k";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!off.has(w[0]);
@@ -373,7 +381,8 @@ $("wa").onclick=async()=>{
     x.own.push({n,q:w.q});wSave(x);drawWatch();$("wm").textContent="اتضاف ✓ "+n+". فلاتر البحث (السنة، الوقود، الممشى…) محفوظة معاه.";
   }catch(e){$("wm").textContent=e.message||"ما اتقراش. جرب تاني."}
   $("wa").disabled=false};
-$("wz").onclick=()=>{wSave({off:[],ed:{},own:wLoad().own});drawWatch();$("wm").textContent="القايمة الأصلية رجعت زي ما كانت. بحوثك المحفوظة لسه موجودة."};
+$("wd").onchange=()=>{const v=$("wd").value,x=wLoad();if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){$("wd").value=wSince(x);return}x.since=v;delete x.floor;wSave(x);$("wm").textContent="تمام: هيسحب الإعلانات اللي نزلت من يوم "+v+" وطالع. الأقدم من كده مش هيتسحب."};
+$("wz").onclick=()=>{const k=wLoad();wSave({since:k.since,floor:k.floor,off:[],ed:{},own:k.own});drawWatch();$("wm").textContent="القايمة الأصلية رجعت زي ما كانت. بحوثك المحفوظة لسه موجودة."};
 drawWatch();$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
 addEventListener("hashchange",()=>{if(!busy&&box.isConnected)look()});
