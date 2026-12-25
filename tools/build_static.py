@@ -458,7 +458,9 @@ def _first(src):
     if not os.path.exists(out):
         try:
             from PIL import Image, ImageOps
-            f=next(x for x in (os.path.join(repo,'assets','cars',pid+e) for e in ('.jpg','.webp','-m.jpg','-m.webp')) if os.path.exists(x))
+            import store as _st
+            f=next((x for x in (os.path.join(repo,'assets','cars',pid+e) for e in ('.jpg','.webp','-m.jpg','-m.webp')) if os.path.exists(x) and not _st.is_stub(x)),None)
+            if f is None: return src  # the photo is only in the store (see tools/store.py): nothing here to shrink
             im=ImageOps.exif_transpose(Image.open(f)).convert('RGB')
             im.thumbnail((640,1600),Image.LANCZOS)  # bound by width: an upright photo keeps 640 across too
             im.save(out,'WEBP',quality=70,method=6)
@@ -480,9 +482,14 @@ def _dims(pid):
     """width/height of a car's main photo, so the text under it doesn't jump when the photo arrives"""
     try:
         from PIL import Image
+        import store as _st
         for ext in ('.webp','.jpg'):
             f=os.path.join(repo,'assets','cars',str(pid)+ext)
             if os.path.exists(f):
+                if _st.is_stub(f):  # only in the store: its size was written down when it was sent
+                    _d=_st.dims(repo,str(pid)+ext)
+                    if _d: return f' width="{_d[0]}" height="{_d[1]}"'
+                    continue
                 with Image.open(f) as im: return f' width="{im.size[0]}" height="{im.size[1]}"'
     except Exception: pass
     return ''

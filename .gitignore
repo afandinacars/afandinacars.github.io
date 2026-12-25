@@ -1,1 +1,4 @@
 __pycache__/
+# car photos are not kept in git any more: new ones go straight to the photo store (tools/store.py).
+# Files already tracked here stay tracked; this only keeps new photos and stand-ins out.
+assets/cars/*

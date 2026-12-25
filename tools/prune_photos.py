@@ -33,7 +33,9 @@ def prune(repo, inv, staff_photos=(), max_delete=MAX_DELETE):
             keep.update(v for k, v in cv.items() if k in ('id', 't') and isinstance(v, str))
     photos_dir = os.path.join(repo, 'assets', 'cars')
     for root, dirs, files in os.walk(repo):
-        dirs[:] = [d for d in dirs if d != '.git' and os.path.join(root, d) != photos_dir]
+        # store/ is the list of photos that are only in the photo store: it names every such photo, used or not,
+        # so it must not count as "still used" or none of them would ever be dropped
+        dirs[:] = [d for d in dirs if d != '.git' and os.path.join(root, d) != photos_dir and os.path.join(root, d) != os.path.join(repo, 'store')]
         for fn in files:
             if fn.endswith(TEXT_EXT):
                 try:
