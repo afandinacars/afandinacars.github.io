@@ -4,17 +4,21 @@ self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
 const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
 const build=t=>(t.match(/<meta name="af-build" content="(\w+)"/)||[])[1]||'';
 async function keep(k,r){const t=await r.text();const c=await caches.open(P);
- await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now())}}));
+ await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now()),'x-v':r.headers.get('x-v')||''}}));
  const ks=await c.keys();for(const x of ks.slice(0,Math.max(0,ks.length-80)))if(new URL(x.url).pathname!=='/')await c.delete(x);return t}
 async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match(k),at=hit?+hit.headers.get('x-at'):0,fresh=hit&&Date.now()-at<MAX;
- const net=fetch(k,{cache:'no-cache'});
- if(!hit){const r=await net;if(r.redirected)return Response.redirect(r.url,302);if(r.ok){e.waitUntil(keep(k,r.clone()))}return r}
+ const get=()=>fetch(k,{cache:'no-cache'});
+ if(!hit){const r=await get();if(r.redirected)return Response.redirect(r.url,302);if(r.ok){e.waitUntil(keep(k,r.clone()))}return r}
  const tell=async m=>{const w=await self.clients.get(e.resultingClientId);if(w)w.postMessage(m)};
- if(fresh){const old=hit.clone();
-  e.waitUntil(net.then(async r=>{if(r.status===404){await c.delete(k);return tell('af-gone')}if(!r.ok||r.redirected)return;const n=await keep(k,r);
-   if(build(n)!==build(await old.text()))return tell('af-new')}).catch(()=>{}));
+ if(fresh){const old=hit.clone(),v=hit.headers.get('x-v');
+  e.waitUntil((async()=>{
+   if(v){const h=await fetch(k,{method:'HEAD',cache:'no-store'});
+    if(h.status===404){await c.delete(k);return tell('af-gone')}
+    if(h.ok&&!h.redirected&&h.headers.get('x-v')===v)return}
+   const r=await get();if(r.status===404){await c.delete(k);return tell('af-gone')}if(!r.ok||r.redirected)return;const n=await keep(k,r);
+   if(build(n)!==build(await old.text()))return tell('af-new')})().catch(()=>{}));
   return hit}
- const r=await Promise.race([net.catch(()=>null),new Promise(s=>setTimeout(()=>s(null),8000))]);
+ const r=await Promise.race([get().catch(()=>null),new Promise(s=>setTimeout(()=>s(null),8000))]);
  if(!r)return hit;
  if(r.status===404){await c.delete(k);return r}
  if(r.ok&&!r.redirected){e.waitUntil(keep(k,r.clone()));return r}
