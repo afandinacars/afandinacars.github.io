@@ -10,6 +10,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 main_sha=$(git rev-parse HEAD)
+git config user.name >/dev/null 2>&1 || export GIT_AUTHOR_NAME=Claude GIT_COMMITTER_NAME=Claude
+git config user.email >/dev/null 2>&1 || export GIT_AUTHOR_EMAIL=noreply@anthropic.com GIT_COMMITTER_EMAIL=noreply@anthropic.com
 export GIT_INDEX_FILE="$(mktemp -u)"
 tmp="$(mktemp)"
 trap 'rm -f "$GIT_INDEX_FILE" "$tmp"' EXIT
