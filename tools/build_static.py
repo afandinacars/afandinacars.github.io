@@ -627,7 +627,7 @@ try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{metho
     _ic={"زيرو":"https://schema.org/NewCondition","مستعملة":"https://schema.org/UsedCondition"}.get(_cond)
     if 'price' in offer:
         _ld1['@type']=["Product","Car"]; _ld1['sku']=cid
-        _ld1['offers']=dict(offer,priceValidUntil=_PVU,seller={"@type":"AutoDealer","name":"أفندينا موتورز","url":SITE},**({"itemCondition":_ic} if _ic else {}))
+        _ld1['offers']=dict(offer,priceValidUntil=_PVU,seller={"@type":"Organization","name":"أفندينا موتورز","url":SITE},**({"itemCondition":_ic} if _ic else {}))
     if _ic: _ld1['itemCondition']=_ic
     if FUEL.get(c.get('fuel') or ''): _ld1['fuelType']=FUEL[c['fuel']]
     if c.get('trans'): _ld1['vehicleTransmission']=str(c['trans'])
