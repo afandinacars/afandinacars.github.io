@@ -237,7 +237,8 @@ header{display:flex;align-items:center;justify-content:space-between;background:
 select{font:inherit;padding:6px 10px;border:1px solid #cfd8de;border-radius:9px;background:#fff;color:inherit}input{width:19px;height:19px;accent-color:#d2241f;margin:0}
 .go{font:inherit;font-weight:700;border:0;border-radius:99px;padding:11px;background:#d2241f;color:#fff;cursor:pointer}.go.s{background:#fff;color:#0b1e28;border:1px solid #cfd8de}.go:disabled{opacity:.45;cursor:default}
 .bar{height:7px;border-radius:9px;background:#e7ecf0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#1e7a55;transition:width .3s}
-ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-height:210px;overflow:auto}li{display:flex;gap:7px;justify-content:space-between;border-bottom:1px solid #eef2f4;padding:3px 0}li.ok b{color:#1e7a55}li.no{color:#7b878e}li span{text-align:left;font-size:12.5px}[hidden]{display:none!important}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d2241f;outline-offset:2px}</style>
+ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-height:210px;overflow:auto}li{display:flex;gap:7px;justify-content:space-between;border-bottom:1px solid #eef2f4;padding:3px 0}li.ok b{color:#1e7a55}li.no{color:#7b878e}li span{text-align:left;font-size:12.5px}details{border:1px solid #dae1e6;border-radius:10px;padding:6px 10px;font-size:13.5px}summary{cursor:pointer;font-weight:600}#wl{display:grid;gap:4px;margin:8px 0;max-height:230px;overflow:auto}.wr{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.wr label{flex:1 1 130px;gap:7px}.wr select{padding:3px 6px;font-size:12.5px}.wr input{width:16px;height:16px}.mini{font:inherit;font-size:12.5px;border:1px solid #cfd8de;background:#fff;color:#0b1e28;border-radius:99px;padding:3px 11px;cursor:pointer}.mini:disabled{opacity:.5}
+[hidden]{display:none!important}summary:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d2241f;outline-offset:2px}</style>
 <section role="dialog" aria-label="سحب العربيات"><header><span>سحب العربيات ببلاش</span><button aria-label="إغلاق">×</button></header><div class="b">
 <p id="w"></p><label id="ln">عايز كام عربية؟<select id="n"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
 <label id="lo">يبدأ بـ<select id="o"><option value="Mileage" selected>الأقل ممشى</option><option value="ModifiedDate">الأحدث إعلاناً</option></select></label>
@@ -245,7 +246,7 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
 <p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي. الزيرو (لحد 100 كم) بتتسحب حتى لو تقريرها مش ظاهر.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
-<button class="go" id="g">ابدأ السحب</button><button class="go s" id="d">اسحب الجديد النهارده من موديلاتي</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
+<button class="go" id="g">ابدأ السحب</button><button class="go s" id="d">اسحب الجديد النهارده من موديلاتي</button><details id="we"><summary id="ws">تعديل الموديلات</summary><div id="wl"></div><button class="mini" type="button" id="wa">＋ ضيف البحث المفتوح دلوقتي للقايمة</button> <button class="mini" type="button" id="wz">رجّع الأصلية</button><p class="m" id="wm" role="status"></p></details><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
 const say=t=>{$("t").textContent=t};
 function line(ok,name,note){const li=document.createElement("li");li.className=ok?"ok":"no";const b=document.createElement("b");b.textContent=(ok?"✓ ":"– ")+name;const s=document.createElement("span");s.textContent=note;li.append(b,s);$("l").prepend(li)}
@@ -271,12 +272,19 @@ const WATCH=[["Kia Sorento","Y","기아","쏘렌토",2024,"h"],["Kia K5","Y","�
 ["Hyundai Tucson","Y","현대","투싼",2024,"ph"],["Hyundai Avante","Y","현대","아반떼",2024,"ph"],["KGM Torres","Y","KG모빌리티(쌍용)","토레스",2024,"ph"],["KGM Actyon","Y","KG모빌리티(쌍용)","액티언",2024,"ph"],
 ["Genesis GV80","Y","제네시스","GV80",2022,"ph"],["Genesis G80","Y","제네시스","G80",2022,"p"],["Genesis G90","Y","제네시스","G90",2022,"p"],["Genesis G70","Y","제네시스","G70",2022,"p"],["Genesis GV70","Y","제네시스","GV70",2022,"p"],
 ["Land Rover","N","랜드로버","",0,"ph"]],WATCH_TO=2027;
-const watchQ=w=>"(And.Hidden.N._.(C.CarType."+w[1]+"._."+(w[3]?"(C.Manufacturer."+w[2]+"._.ModelGroup."+w[3]+".)":"Manufacturer."+w[2]+".")+")"+(w[4]?"_.Year.range("+((w[4]-1)*100)+"..).":"")+")";
+/* the owner's own changes to the list, kept in this browser: models switched off, a different first year or fuel,
+   and searches of his own saved from the open results page (those carry their whole filter, so nothing else is checked) */
+const WKEY="afWatch",wLoad=()=>{try{const j=JSON.parse(localStorage.getItem(WKEY)||"{}");return {off:Array.isArray(j.off)?j.off:[],ed:j.ed&&typeof j.ed==="object"?j.ed:{},own:Array.isArray(j.own)?j.own.filter(o=>o&&o.n&&o.q):[]}}catch(e){return {off:[],ed:{},own:[]}}};
+const wSave=j=>{try{localStorage.setItem(WKEY,JSON.stringify(j))}catch(e){}};
+const watchAll=()=>{const j=wLoad();return [...WATCH.map(w=>{const e=j.ed[w[0]]||{},c=w.slice();if(e.y>=2000&&e.y<=WATCH_TO)c[4]=e.y;if(/^(p|h|ph)$/.test(e.f||""))c[5]=e.f;return c}),...j.own.map(o=>[o.n,"","","",0,"",null,o.q])]};
+const watchOn=()=>{const off=new Set(wLoad().off);return watchAll().filter(w=>!off.has(w[0]))};
+const watchQ=w=>w[7]||"(And.Hidden.N._.(C.CarType."+w[1]+"._."+(w[3]?"(C.Manufacturer."+w[2]+"._.ModelGroup."+w[3]+".)":"Manufacturer."+w[2]+".")+")"+(w[4]?"_.Year.range("+((w[4]-1)*100)+"..).":"")+")";
 const watchRow=(w,r)=>{const f=String(r.FuelType||""),y=Number(r.FormYear)||0;
+  if(w[7])return !r.SellType||r.SellType==="일반";
   return (!r.SellType||r.SellType==="일반")&&(!w[4]||(y>=w[4]&&y<=WATCH_TO))&&((w[5].includes("p")&&f==="가솔린")||(w[5].includes("h")&&f==="가솔린+전기"))};
 async function dailyIds(skip,seatOf,say){
-  const lanes=[];let seen=0;
-  for(let k=0;k<WATCH.length&&!halt;k++){const w=WATCH[k],lane=[];say("بيشوف الجديد في موديلاتك: "+w[0]+" ("+(k+1)+" من "+WATCH.length+")");
+  const lanes=[],L=watchOn();let seen=0;
+  for(let k=0;k<L.length&&!halt;k++){const w=L[k],lane=[];say("بيشوف الجديد في موديلاتك: "+w[0]+" ("+(k+1)+" من "+L.length+")");
     for(let o=0;o<100;o+=50){const j=await listPage({q:watchQ(w),sort:"ModifiedDate"},o,50),rs=(j&&j.SearchResults)||[];
       for(const r of rs){const id=String(r.Id);if(!watchRow(w,r))continue;seen++;if(skip.has(id))continue;lane.push(id);if(w[6])seatOf[id]=w[6]}
       if(rs.length<50)break;await sleep(180)}
@@ -289,7 +297,7 @@ async function run(daily){
   daily=daily===true;
   const want=daily?+$("n").value:W.id?1:+$("n").value,np=+$("ph").value,clean=daily||(!W.id&&$("c").checked),skip=new Set(daily?[...load(KEY),...load(KEY2)]:!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={},seatOf={};let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0,dseen=0;
   if(!daily&&moved()){await look();if(!(W.id||(W.q&&total)))return}
-  if(daily)W={q:"daily",sort:"ModifiedDate"};else if(W.q)W.sort=$("o").value;busy=true;if($("d"))$("d").hidden=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
+  if(daily)W={q:"daily",sort:"ModifiedDate"};else if(W.q)W.sort=$("o").value;busy=true;if($("d"))$("d").hidden=$("we").hidden=true;halt=false;$("g").hidden=true;$("x").hidden=!W.q;$("br").hidden=false;$("l").textContent="";
   const bar=k=>{$("br").firstChild.style.width=Math.min(100,k*100)+"%"};bar(0);
   try{
     let ids=W.id?[W.id]:[];const cap=Math.max(60,want*8);
@@ -322,7 +330,7 @@ async function run(daily){
       got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+" · "+optNote(x)+(x.wasRentalCar?" · كانت إيجار":"")+(!w&&noPapers(x)?" · زيرو "+noPapers(x):"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
-  busy=false;$("g").hidden=false;if(!daily)$("g").textContent="اسحب تاني";if($("d"))$("d").hidden=KC;$("x").hidden=true;remember(KEY2,no,30000);
+  busy=false;$("g").hidden=false;if(!daily)$("g").textContent="اسحب تاني";if($("d"))$("d").hidden=$("we").hidden=KC;$("x").hidden=true;remember(KEY2,no,30000);
   if(!err&&!halt)bar(1);
   const nno=Object.values(whys).reduce((a,b)=>a+b,0),tally=W.q&&(read+pre)?"\nاتفحص "+nf(read+pre)+" عربية: "+got.length+" اتسحبت"+(nno?" · "+nno+" اترفضت ("+Object.entries(whys).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+" "+e[1]).join(" · ")+")":"")+(twin?" · "+twin+" إعلان متكرر لنفس العربيات":"")+"."+(out&&got.length<want?" دي كل اللي ينفع في البحث ده، مفيش عربيات تانية.":""):"";
   window.__afPull.last=got;
@@ -333,10 +341,43 @@ async function run(daily){
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
   say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q&&!out?(daily?" لسه فيه جديد: دوس «اسحب الجديد» تاني يكمّل.":" دوس «اسحب تاني» يكمّل على اللي بعدهم."):"")+tally);
 }
-$("g").onclick=()=>{if(!busy)run()};$("d").onclick=()=>{if(!busy)run(true)};$("d").hidden=KC;$("d").textContent+=" ("+WATCH.length+")";$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
+$("g").onclick=()=>{if(!busy)run()};$("d").onclick=()=>{if(!busy)run(true)};$("d").hidden=$("we").hidden=KC;
+/* ---- the list editor ---- */
+function drawWatch(){
+  const j=wLoad(),off=new Set(j.off),all=watchAll(),on=all.filter(w=>!off.has(w[0])).length,box=$("wl");
+  $("d").textContent="اسحب الجديد النهارده من موديلاتي ("+on+")";$("d").disabled=!on;$("ws").textContent="تعديل الموديلات ("+on+" شغّال من "+all.length+")";
+  box.textContent="";
+  for(const w of all){
+    const row=document.createElement("div");row.className="wr";
+    const lb=document.createElement("label");lb.className="k";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!off.has(w[0]);
+    cb.onchange=()=>{const x=wLoad(),o=new Set(x.off);cb.checked?o.delete(w[0]):o.add(w[0]);x.off=[...o];wSave(x);drawWatch()};
+    const nm=document.createElement("span");nm.textContent=w[0]+(w[6]?" · "+w[6].join("/")+" كراسي":"");nm.dir="auto";lb.append(cb,nm);row.append(lb);
+    if(w[7]){const del=document.createElement("button");del.type="button";del.className="mini";del.textContent="شيل";del.setAttribute("aria-label","شيل "+w[0]);
+      del.onclick=()=>{const x=wLoad();x.own=x.own.filter(o=>o.n!==w[0]);x.off=x.off.filter(n=>n!==w[0]);wSave(x);drawWatch()};row.append(del)}
+    else{
+      const set=(k,v)=>{const x=wLoad();x.ed[w[0]]=Object.assign({},x.ed[w[0]],{[k]:v});wSave(x);drawWatch()};
+      if(w[4]){const y=document.createElement("select");y.setAttribute("aria-label","من موديل سنة");for(let v=2018;v<=WATCH_TO;v++){const o=document.createElement("option");o.value=v;o.textContent="من "+v;if(v===w[4])o.selected=true;y.append(o)}y.onchange=()=>set("y",+y.value);row.append(y)}
+      const f=document.createElement("select");f.setAttribute("aria-label","الوقود");for(const [v,t] of [["ph","بنزين وهايبرد"],["h","هايبرد بس"],["p","بنزين بس"]]){const o=document.createElement("option");o.value=v;o.textContent=t;if(v===w[5])o.selected=true;f.append(o)}f.onchange=()=>set("f",f.value);row.append(f)}
+    box.append(row)}
+}
+/* a search of his own: whatever is filtered on the open results page, under the name of its first car */
+$("wa").onclick=async()=>{
+  const w=where();if(!w.q){$("wm").textContent="اعمل البحث اللي عايزه على إنكار الأول (ماركة، موديل، سنة، وقود…) وبعدين دوس هنا.";return}
+  const x=wLoad();if(x.own.some(o=>o.q===w.q)){$("wm").textContent="البحث ده موجود في القايمة قبل كده.";return}
+  $("wa").disabled=true;$("wm").textContent="بيقرا البحث…";let n="";
+  try{const j=await listPage({q:w.q,sort:"ModifiedDate"},0,1),r0=j&&j.SearchResults&&j.SearchResults[0];
+    if(!r0){$("wm").textContent="البحث ده مفيهوش عربيات.";$("wa").disabled=false;return}
+    try{const v=await js(API+"/v1/readside/vehicle/"+r0.Id,true),c=v&&v.category;if(c)n=[c.manufacturerEnglishName,c.modelGroupEnglishName].filter(Boolean).join(" ")}catch(e){}
+    if(!n)n=[r0.Manufacturer,r0.Model].filter(Boolean).join(" ");
+    n="بحثي: "+n+" ("+nf(j.Count)+")";let k=2;const base=n;while(watchAll().some(a=>a[0]===n))n=base+" "+k++;
+    x.own.push({n,q:w.q});wSave(x);drawWatch();$("wm").textContent="اتضاف ✓ "+n+". فلاتر البحث (السنة، الوقود، الممشى…) محفوظة معاه.";
+  }catch(e){$("wm").textContent=e.message||"ما اتقراش. جرب تاني."}
+  $("wa").disabled=false};
+$("wz").onclick=()=>{wSave({off:[],ed:{},own:wLoad().own});drawWatch();$("wm").textContent="القايمة الأصلية رجعت زي ما كانت. بحوثك المحفوظة لسه موجودة."};
+drawWatch();$("o").onchange=()=>{if(!busy)look()};$("x").onclick=()=>{halt=true;say("بيوقّف بعد العربية دي…")};
 R.querySelector("header button").onclick=()=>{halt=true;box.remove()};
 addEventListener("hashchange",()=>{if(!busy&&box.isConnected)look()});
 if(KC)$("o").innerHTML='<option value="milg:asc" selected>الأقل ممشى</option><option value="mfg_dt:desc">الأحدث موديل</option><option value="prc:asc">الأقل سعر</option>';
-window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar:readAny,why,dailyIds,WATCH,watchQ};
+window.__afPull={open(){if(!box.isConnected)document.documentElement.append(box);if(!busy)look()},run,root:R,where,readCar:readAny,why,dailyIds,WATCH,watchQ,watchOn};
 window.__afPull.open();
 })();
