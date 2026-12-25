@@ -28,6 +28,7 @@ DOOR = os.environ.get('AFANDINA_STORE', 'https://afandina-photos.mahmoudkotb199.
 RAW = os.environ.get('AFANDINA_RAW', 'https://raw.githubusercontent.com/afandinacars/afandinacars.github.io')
 NAME = re.compile(r'[0-9a-f]{32}(?:-m|-s)?\.(?:jpg|webp)')
 STUB_MTIME = 946684800  # 2000-01-01 00:00 UTC
+UA = 'afandina-sync/1'  # Cloudflare turns away Python's default user agent with a 403
 
 
 def cars(repo):
@@ -118,7 +119,7 @@ def new_files(repo):
 
 def call(path, body=None, method=None, timeout=40):
     data = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode()
-    req = urllib.request.Request(DOOR + path, data=data, method=method or ('POST' if data is not None else 'GET'))
+    req = urllib.request.Request(DOOR + path, data=data, method=method or ('POST' if data is not None else 'GET'), headers={'user-agent': UA})
     if isinstance(body, bytes):
         req.add_header('content-type', 'application/octet-stream')
     try:
@@ -235,7 +236,7 @@ def upload(repo, sha):
     first = sorted(t)[0][:2]
     for attempt in range(30):
         try:
-            with urllib.request.urlopen(f'{RAW}/{sha}/store/up/{first}.txt', timeout=20) as r:
+            with urllib.request.urlopen(urllib.request.Request(f'{RAW}/{sha}/store/up/{first}.txt', headers={'user-agent': UA}), timeout=20) as r:
                 if r.status == 200:
                     break
         except Exception:
