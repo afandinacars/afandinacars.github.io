@@ -25,6 +25,23 @@ async function call(path, body) {
 }
 
 const [sha, ...lines] = readFileSync(new URL("./photos.txt", import.meta.url), "utf8").trim().split("\n");
+
+// Every answer from the site carries this deploy's id in an X-V header. The site's offline worker compares it with
+// the id of the page copy it kept, so it can tell "nothing new" from a headers-only request instead of
+// downloading the page again. A failure here must never stop the deploy.
+try {
+  const ver = String(process.env.CF_PAGES_COMMIT_SHA || sha || "").slice(0, 12);
+  if (/^[0-9a-f]{7,12}$/.test(ver)) {
+    const hp = new URL("../site/_headers", import.meta.url);
+    const h = readFileSync(hp, "utf8");
+    if (!/^\s*X-V:/m.test(h)) {
+      writeFileSync(hp, /^\/\*$/m.test(h) ? h.replace(/^\/\*$/m, "/*\n  X-V: " + ver) : "/*\n  X-V: " + ver + "\n\n" + h);
+      console.log("site version header: " + ver);
+    }
+  }
+} catch (e) {
+  console.log("site version header: skipped (" + (e && e.message || e) + ")");
+}
 const want = new Map(lines.map(l => { const [n, s] = l.split(" "); return [n, Number(s)]; }));
 let todo = [], note = "";
 try {
