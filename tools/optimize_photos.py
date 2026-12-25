@@ -8,6 +8,8 @@ Files already within the limit are left untouched, so running it again changes n
 """
 import json, os, re, sys
 from PIL import Image, ImageOps
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from store import is_stub  # a stand-in for a photo that is only in the photo store: never opened, never remade
 
 html, repo = sys.argv[1], sys.argv[2]
 s = open(html, encoding='utf-8').read()
@@ -31,7 +33,7 @@ for p in pics:
         if not aid:
             continue
         f = os.path.join(repo, 'assets', 'cars', aid + '.jpg')
-        if not os.path.exists(f):
+        if not os.path.exists(f) or is_stub(f):
             continue
         try:
             im = Image.open(f)
@@ -51,7 +53,7 @@ for p in pics:
         continue
     f = os.path.join(repo, 'assets', 'cars', aid + '.jpg')
     m = os.path.join(repo, 'assets', 'cars', aid + '-m.jpg')
-    if not os.path.exists(f) or os.path.exists(m):
+    if not os.path.exists(f) or is_stub(f) or os.path.exists(m):
         continue
     try:
         im = ImageOps.exif_transpose(Image.open(f)).convert('RGB')
@@ -70,7 +72,7 @@ for fn in os.listdir(cars_dir):
         continue
     f = os.path.join(cars_dir, fn)
     w = f[:-4] + '.webp'
-    if os.path.exists(w) and os.path.getmtime(w) >= os.path.getmtime(f):
+    if is_stub(f) or (os.path.exists(w) and os.path.getmtime(w) >= os.path.getmtime(f)):
         continue
     try:
         Image.open(f).convert('RGB').save(w, 'WEBP', quality=82, method=6)

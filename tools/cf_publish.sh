@@ -9,6 +9,7 @@
 #                    If that repository cannot be read, the copy already deployed is kept.
 #   cf/build.mjs     run by Cloudflare before each deploy: copies photos the store does not have yet
 #   cf/photos.txt    main's commit id, then one line per photo the site needs: "<file name> <bytes>"
+#                    (photos still kept in git, and photos that are only in the store: see tools/store.py)
 # Nothing is checked out and main is not touched. Prints "pages: pushed <commit>" or "pages: nothing new".
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -23,7 +24,7 @@ parent=""
 if git fetch -q --depth 1 origin pages 2>/dev/null; then parent=$(git rev-parse FETCH_HEAD); fi
 
 git read-tree --prefix=site/ "$main_sha^{tree}"
-git rm -r -q --cached --ignore-unmatch site/assets/cars site/tools site/CNAME site/.github site/attendance >/dev/null
+git rm -r -q --cached --ignore-unmatch site/assets/cars site/tools site/store site/.gitignore site/CNAME site/.github site/attendance >/dev/null
 if git fetch -q --depth 1 https://github.com/afandinacars/attendance HEAD 2>/dev/null; then
   git read-tree --prefix=site/attendance/ "FETCH_HEAD^{tree}"
 elif [ -n "$parent" ] && git rev-parse -q --verify "$parent:site/attendance" >/dev/null; then
@@ -33,13 +34,27 @@ else
   echo "pages: the attendance app could not be read, refusing to publish without it" >&2; exit 1
 fi
 
-{ echo "$main_sha"; git ls-tree -l "$main_sha" assets/cars/ | python3 -I -c '
+# the photos the site needs: the ones still kept in git, plus the ones that are only in the store (store/photos.txt)
+{ echo "$main_sha"
+  { git ls-tree -l "$main_sha" assets/cars/; echo "--store--"; git show "$main_sha:store/photos.txt" 2>/dev/null || true; } | python3 -I -c '
 import re, sys
+ok = re.compile(r"[0-9a-f]{32}(-m|-s)?\.(jpg|webp)")
+seen, store = {}, False
 for line in sys.stdin:
-    meta, path = line.rstrip("\n").split("\t", 1)
-    name = path.rsplit("/", 1)[-1]
-    if re.fullmatch(r"[0-9a-f]{32}(-m|-s)?\.(jpg|webp)", name):
-        print(name, meta.split()[3])
+    line = line.rstrip("\n")
+    if line == "--store--":
+        store = True
+    elif store:
+        a = line.split()
+        if len(a) >= 2 and ok.fullmatch(a[0]) and a[1].isdigit():
+            seen.setdefault(a[0], a[1])
+    elif "\t" in line:
+        meta, path = line.split("\t", 1)
+        name = path.rsplit("/", 1)[-1]
+        if ok.fullmatch(name):
+            seen[name] = meta.split()[3]
+for name in sorted(seen):
+    print(name, seen[name])
 '; } > "$tmp"
 photos=$(( $(wc -l < "$tmp") - 1 ))
 [ "$photos" -gt 0 ] || { echo "pages: no photos listed, refusing to publish" >&2; exit 1; }
