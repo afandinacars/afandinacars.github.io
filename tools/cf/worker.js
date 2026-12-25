@@ -13,12 +13,13 @@ function looksRight(name, buf) {
   return b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
 }
 
-// copy up to 16 photos from the repo (at one exact commit) into the store; ones already there are left alone
+// copy up to 8 photos from the repo (at one exact commit) into the store; ones already there are left alone.
+// The free plan allows 10 ms of processor time per call, so a photo is streamed straight through, never held in memory.
 async function copy(env, sha, src, list) {
   const want = (Array.isArray(list) ? list : [])
     .map(x => (Array.isArray(x) ? x : [x, 0]))
     .filter(x => typeof x[0] === "string" && NAME.test(x[0]))
-    .slice(0, 16);
+    .slice(0, 8);
   const out = {};
   const one = async ([n, size]) => {
     const key = "assets/cars/" + n;
@@ -30,14 +31,21 @@ async function copy(env, sha, src, list) {
         : "https://raw.githubusercontent.com/" + REPO + "/" + sha + "/assets/cars/" + n;
       const r = await fetch(url);
       if (!r.ok) { out[n] = "src" + r.status; return; }
-      const buf = await r.arrayBuffer();
-      if (!buf.byteLength || !looksRight(n, buf)) { out[n] = "notphoto"; return; }
-      if (size && buf.byteLength !== size) { out[n] = "size" + buf.byteLength; return; }
-      await env.PHOTOS.put(key, buf, { httpMetadata: { contentType: TYPES[n.split(".").pop()], cacheControl: "public, max-age=31536000, immutable" } });
+      const meta = { httpMetadata: { contentType: TYPES[n.split(".").pop()], cacheControl: "public, max-age=31536000, immutable" } };
+      const len = Number(r.headers.get("content-length")) || 0;
+      if (len && r.body && !r.headers.get("content-encoding")) {
+        if (size && len !== size) { r.body.cancel(); out[n] = "size" + len; return; }
+        await env.PHOTOS.put(key, r.body, meta);
+      } else {
+        const buf = await r.arrayBuffer();
+        if (!buf.byteLength || !looksRight(n, buf)) { out[n] = "notphoto"; return; }
+        if (size && buf.byteLength !== size) { out[n] = "size" + buf.byteLength; return; }
+        await env.PHOTOS.put(key, buf, meta);
+      }
       out[n] = "ok";
     } catch (e) { out[n] = "err"; }
   };
-  for (let i = 0; i < want.length; i += 5) await Promise.all(want.slice(i, i + 5).map(one));
+  for (let i = 0; i < want.length; i += 4) await Promise.all(want.slice(i, i + 4).map(one));
   return out;
 }
 
@@ -49,17 +57,17 @@ export default {
       try { const r = await fetch(u); if (r.ok) { m = await r.json(); break; } } catch (e) {}
     }
     if (!m || !/^[0-9a-f]{40}$/.test(m.sha || "") || !Array.isArray(m.missing) || !m.missing.length) return;
-    const at = (Math.floor(Date.now() / 120000) * 14) % m.missing.length;
-    await copy(env, m.sha, "raw", m.missing.concat(m.missing).slice(at, at + 14));
+    const at = (Math.floor(Date.now() / 120000) * 8) % m.missing.length;
+    await copy(env, m.sha, "raw", m.missing.concat(m.missing).slice(at, at + 8));
   },
 
   async fetch(req, env) {
     const u = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
-    // what the store holds: [name, bytes] in pages of 1000
+    // what the store holds: [name, bytes] in pages of 400
     if (u.pathname === "/list") {
-      const r = await env.PHOTOS.list({ prefix: "assets/cars/", cursor: u.searchParams.get("cursor") || undefined, limit: 1000 });
+      const r = await env.PHOTOS.list({ prefix: "assets/cars/", cursor: u.searchParams.get("cursor") || undefined, limit: 400 });
       return json({ files: r.objects.map(o => [o.key.slice(12), o.size]), cursor: r.truncated ? r.cursor : null });
     }
 
