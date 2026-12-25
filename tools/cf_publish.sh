@@ -19,7 +19,14 @@ trap 'rm -f "$GIT_INDEX_FILE" "$tmp"' EXIT
 git read-tree --prefix=site/ "$main_sha^{tree}"
 git rm -r -q --cached --ignore-unmatch site/assets/cars site/tools site/CNAME site/.github >/dev/null
 
-{ echo "$main_sha"; git ls-tree -l "$main_sha" assets/cars/ | awk '{n=$5; sub(/^assets\/cars\//,"",n); if (n ~ /^[0-9a-f]{32}(-m|-s)?\.(jpg|webp)$/) print n, $4}'; } > "$tmp"
+{ echo "$main_sha"; git ls-tree -l "$main_sha" assets/cars/ | python3 -I -c '
+import re, sys
+for line in sys.stdin:
+    meta, path = line.rstrip("\n").split("\t", 1)
+    name = path.rsplit("/", 1)[-1]
+    if re.fullmatch(r"[0-9a-f]{32}(-m|-s)?\.(jpg|webp)", name):
+        print(name, meta.split()[3])
+'; } > "$tmp"
 photos=$(( $(wc -l < "$tmp") - 1 ))
 [ "$photos" -gt 0 ] || { echo "pages: no photos listed, refusing to publish" >&2; exit 1; }
 git update-index --add --cacheinfo "100644,$(git hash-object -w "$tmp"),cf/photos.txt"
