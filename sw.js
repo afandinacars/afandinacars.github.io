@@ -8,7 +8,7 @@ async function keep(k,r){const t=await r.text();const c=await caches.open(P);
  const ks=await c.keys();for(const x of ks.slice(0,Math.max(0,ks.length-80)))if(new URL(x.url).pathname!=='/')await c.delete(x);return t}
 async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match(k),at=hit?+hit.headers.get('x-at'):0,fresh=hit&&Date.now()-at<MAX;
  const net=fetch(k,{cache:'no-cache'});
- if(!hit){const r=await net;if(r.ok&&!r.redirected){e.waitUntil(keep(k,r.clone()))}return r}
+ if(!hit){const r=await net;if(r.redirected)return Response.redirect(r.url,302);if(r.ok){e.waitUntil(keep(k,r.clone()))}return r}
  const tell=async m=>{const w=await self.clients.get(e.resultingClientId);if(w)w.postMessage(m)};
  if(fresh){const old=hit.clone();
   e.waitUntil(net.then(async r=>{if(r.status===404){await c.delete(k);return tell('af-gone')}if(!r.ok||r.redirected)return;const n=await keep(k,r);
