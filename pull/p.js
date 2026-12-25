@@ -177,17 +177,27 @@ async function kcRead(id){
   return {x};
 }
 const readAny=id=>KC?kcRead(id):readCar(id);
-/* the same strict rule the dashboard uses, plus: the insurance record must be open to read */
+/* brand new: 100 km at most and first registered (or built) within the last year and a half, so an old car with a mistyped
+   mileage does not pass. The second site gives 0 when the mileage is simply missing, so 0 does not count there. */
+function isNew(x){
+  const km=x.mileage;if(typeof km!=="number"||km<(x.src==="kcar"?1:0)||km>100)return false;
+  const m=String(x.firstRegistration||"").match(/^(\d{4})-(\d{2})$/),d=new Date();
+  return m?(d.getFullYear()-m[1])*12+d.getMonth()+1-m[2]<=18:Number(x.year)>=d.getFullYear();
+}
+const noPapers=x=>[x.inspectionAccident===null?"من غير تقرير فحص":"",x.recordOpen?"":"سجل التأمين مش ظاهر"].filter(Boolean).join("، ");
+/* the same strict rule the dashboard uses, plus: the insurance record must be open to read.
+   A brand-new car usually has neither paper yet: a missing one does not refuse it, anything bad that is written still does */
 function why(x){
+  const zero=isNew(x);
   if(x.isLeaseTakeover)return "معروضة إيجار أو تنازل عن إيجار، مش بيع";
   if(!x.price)return "من غير سعر واضح";
-  if(x.inspectionAccident===null)return "مفيش تقرير فحص";
+  if(x.inspectionAccident===null&&!zero)return "مفيش تقرير فحص";
   if(x.inspectionAccident)return "حادثة في الفحص";
   if(x.replacedParts.length)return "قطع متغيّرة: "+x.replacedParts.join("، ");
   if(x.inspectionSimpleRepair)return "سمكرة بسيطة";
   if(x.inspectionFlooded||x.floodDamageCount)return "غرق";
   if(x.totalLossCount)return "خسارة كلية";
-  if(!x.recordOpen)return "سجل التأمين مقفول";
+  if(!x.recordOpen&&!zero)return "سجل التأمين مقفول";
   if(x.accidentCount)return x.accidentCount+" مطالبات تأمين";
   return "";
 }
@@ -233,7 +243,7 @@ ol{list-style:none;margin:0;padding:0;font-size:13.5px;display:grid;gap:3px;max-
 <label id="lo">يبدأ بـ<select id="o"><option value="Mileage" selected>الأقل ممشى</option><option value="ModifiedDate">الأحدث إعلاناً</option></select></label>
 <label>صور لكل عربية<select id="ph"><option>5</option><option selected>10</option></select></label>
 <label class="k" id="lc"><input type="checkbox" id="c" checked>السليم بس (بدون حوادث أو تأمين أو قطع متغيّرة)</label>
-<p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي.</p>
+<p class="m">الإعلان المعروض للإيجار أو تنازل عن إيجار مش بيتسحب. العربية اللي كانت إيجار قبل كده وسليمة بتتسحب عادي. الزيرو (لحد 100 كم) بتتسحب حتى لو تقريرها مش ظاهر.</p>
 <label class="k" id="ls"><input type="checkbox" id="s" checked>تخطّى اللي اتسحبت أو اترفضت قبل كده</label>
 <button class="go" id="g">ابدأ السحب</button><div class="bar" id="br" hidden><i></i></div><p class="m" id="t" role="status" style="white-space:pre-line"></p><button class="go s" id="x" hidden>وقّف ونزّل اللي اتسحب</button><ol id="l"></ol></div></section>`;
 const $=i=>R.getElementById(i);let W=where(),busy=false,halt=false,total=0;
@@ -284,7 +294,7 @@ async function run(){
       if(never||(clean&&w)){const t=never||w;if(never)rent=never;const k=t.replace(/^\d+ /,"").replace(/:.*$/,"").replace("، مش بيع","");whys[k]=(whys[k]||0)+1;line(false,nameOf(x),t);if(!TEMP.test(t))no.push(...x.aliasIds);await sleep(400);continue}
       const bl=await photos(x,np,(a,b)=>{say("بينزّل صور "+nameOf(x)+": "+a+" من "+b);bar((got.length+a/b)/want)});
       if(!bl.length){line(false,nameOf(x),"الصور ما نزلتش");continue}
-      got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+" · "+optNote(x)+(x.wasRentalCar?" · كانت إيجار":"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
+      got.push({x,blobs:bl});line(true,nameOf(x),nf(x.mileage)+" كم · "+(x.price?nf(x.price/1e4)+" مان وون":"—")+" · "+optNote(x)+(x.wasRentalCar?" · كانت إيجار":"")+(!w&&noPapers(x)?" · زيرو "+noPapers(x):"")+(w?" · ⚠ "+w:""));bar(got.length/want);await sleep(500);
     }
   }catch(e){err=e.message||String(e)}
   busy=false;$("g").hidden=false;$("g").textContent="اسحب تاني";$("x").hidden=true;remember(KEY2,no,30000);
