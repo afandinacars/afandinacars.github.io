@@ -5,12 +5,17 @@ import sys,re,os,json,hashlib
 src,repo=sys.argv[1],sys.argv[2]
 # optional 3rd argument: a folder of car JSON files exported from the staff dashboard's database
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
-# Mercedes, BMW, Genesis, Ford, and the petrol Grandeur ship to Saudi only
+# Mercedes, BMW, Genesis, Ford, the petrol Grandeur, and the 2022-2023 petrol/hybrid Santa Fe ship to Saudi only
 SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
 SA_ONLY_MODEL=re.compile(r'grandeur|그랜저|جراندير|جرانديور|غراندير',re.I)
+SA_ONLY_SANTAFE=re.compile(r'santa\s*-?\s*fe|싼타페|سانتا ?في|سنتافي|سانتافيه',re.I)
 def _sa_only(c):
     if SA_ONLY.search(str(c.get('brand',''))): return True
-    return bool(SA_ONLY_MODEL.search(str(c.get('model','')))) and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين')
+    if SA_ONLY_MODEL.search(str(c.get('model',''))) and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين'): return True
+    # Santa Fe of model years 2022 and 2023, petrol or hybrid, ships to Saudi only as well
+    try: y=int(float(c.get('year') or 0))
+    except (TypeError,ValueError): y=0
+    return bool(SA_ONLY_SANTAFE.search(str(c.get('model','')))) and 2022<=y<=2023 and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين','hybrid','hev','هايبرد')
 _TXT=('brand','model','trim','body','fuel','trans','drive','color','interior','inspection','branch','status','currency','note','video','addedAt')
 _NUMS=('year','km','cc','hp','seats','krw','price')
 def _staff_cars():
