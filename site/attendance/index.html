@@ -3,34 +3,802 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex">
+<meta name="theme-color" content="#002838">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حضور أفندينا">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="icon" href="/assets/favicon-64.png">
 <title>حضور أفندينا موتورز</title>
-<meta name="theme-color" content="#14202B">
-<meta property="og:title" content="حضور أفندينا موتورز">
-<meta property="og:image" content="thumb.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314202B'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E3963A' stroke-width='2.5'/%3E%3Cpath d='M16 10v6l4 3' stroke='%23E3963A' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="styles.css">
-<script src="https://accounts.google.com/gsi/client" async></script>
-<script src="config.js"></script>
-<script src="app.js" defer></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Layout: a single punch-card column for employees; a tabbed control desk for the manager. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --sunk:#E3E8ED; --line:#CDD5DD;
+  --ink:#14202B; --muted:#5B6976; --accent:#C9781A; --accent-ink:#FFFFFF; --accent-soft:#F6E6D1;
+  --ok:#1E7A55; --ok-soft:#DCEFE6; --warn:#A8620B; --warn-soft:#FBEBD3;
+  --bad:#B4332E; --bad-soft:#F7DEDC; --info:#2D5F9A; --info-soft:#DDE7F4; --quiet-soft:#E6E9ED;
+  --f-display:"Readex Pro","IBM Plex Sans Arabic",Tahoma,sans-serif;
+  --f-body:"IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E151B; --surface:#16212A; --sunk:#1D2A35; --line:#2B3B48;
+  --ink:#E6ECF1; --muted:#93A3B1; --accent:#E3963A; --accent-ink:#1A1206; --accent-soft:#3A2A15;
+  --ok:#5CC596; --ok-soft:#173326; --warn:#F0AE55; --warn-soft:#3A2A12;
+  --bad:#F07C75; --bad-soft:#3B1C1B; --info:#86B2E8; --info-soft:#1A2B40; --quiet-soft:#222E38;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E151B; --surface:#16212A; --sunk:#1D2A35; --line:#2B3B48;
+  --ink:#E6ECF1; --muted:#93A3B1; --accent:#E3963A; --accent-ink:#1A1206; --accent-soft:#3A2A15;
+  --ok:#5CC596; --ok-soft:#173326; --warn:#F0AE55; --warn-soft:#3A2A12;
+  --bad:#F07C75; --bad-soft:#3B1C1B; --info:#86B2E8; --info-soft:#1A2B40; --quiet-soft:#222E38;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.3}
+h1{font-size:20px} h2{font-size:17px} h3{font-size:15px}
+.num,.mono{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--f-mono)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:15px}
+.brand small{display:block;color:var(--muted);font-size:12px;letter-spacing:.02em}
+.seg{display:inline-flex;background:var(--sunk);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs button{border:0;background:none;font:inherit;color:var(--muted);padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.badge{background:var(--accent);color:var(--accent-ink);font-size:11px;border-radius:999px;padding:0 7px;line-height:18px;font-weight:600}
+button.btn{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500}
+button.btn:hover{background:var(--sunk)}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.btn.primary:hover{filter:brightness(.95)}
+button.btn.danger{color:var(--bad);border-color:var(--bad-soft)}
+button.btn.sm{padding:5px 10px;font-size:13px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:64px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-ok{background:var(--ok-soft);color:var(--ok)} .c-late{background:var(--warn-soft);color:var(--warn)}
+.c-abs{background:var(--bad-soft);color:var(--bad)} .c-leave{background:var(--info-soft);color:var(--info)}
+.c-off,.c-wait,.c-future{background:var(--quiet-soft);color:var(--muted)} .c-open{background:var(--accent-soft);color:var(--accent)}
+.c-noout{background:var(--warn-soft);color:var(--warn)}
+.note{background:var(--sunk);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--muted)}
+.msg{font-size:13px;min-height:1.2em}
+.msg.err{color:var(--bad)} .msg.good{color:var(--ok)}
+
+/* punch card */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card-head{background:var(--ink);color:var(--bg);padding:16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.clock{font-family:var(--f-mono);font-size:44px;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums;direction:ltr}
+.card-head .d{font-size:13px;opacity:.8}
+.slots{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px dashed var(--line)}
+.slot{padding:14px 18px;display:flex;flex-direction:column;gap:2px}
+.slot+.slot{border-inline-start:1px dashed var(--line)}
+.slot .lbl{font-size:12px;color:var(--muted);letter-spacing:.03em}
+.stamp{font-family:var(--f-mono);font-size:24px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.stamp.empty{color:var(--line)}
+.card-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.bigbtn{font:inherit;font-family:var(--f-display);font-size:18px;font-weight:700;width:100%;padding:16px;border-radius:12px;border:0;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.bigbtn.out{background:var(--ink);color:var(--bg)}
+.bigbtn:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--sunk);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:var(--f-display);font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+
+/* lists / tables */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--sunk);letter-spacing:.02em}
+tr:last-child td{border-bottom:0}
+td.name{font-weight:600}
+.list{display:flex;flex-direction:column}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.item:last-child{border-bottom:0}
+.item .main{min-width:0;display:flex;flex-direction:column}
+.empty-state{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px;font-size:14px}
+.counts{display:flex;gap:8px;flex-wrap:wrap}
+.branchbox{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days label{display:flex;align-items:center;gap:4px;font-size:13px;background:var(--sunk);padding:4px 8px;border-radius:6px;cursor:pointer}
+.days input{width:auto}
+@media (max-width:520px){.clock{font-size:36px}.stamp{font-size:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body{margin:0}
+[hidden]{display:none!important}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.who .em{direction:ltr;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.signin{align-items:center;text-align:center;padding:32px 18px}
+.signin #gbtn{min-height:44px;display:flex;justify-content:center}
+.gpsline{font-size:12px;color:var(--muted);text-align:center}
+.coords{direction:ltr;text-align:right}
+.skel{display:flex;flex-direction:column;gap:14px}
+.sk{background:linear-gradient(90deg,var(--sunk) 0%,var(--line) 50%,var(--sunk) 100%);background-size:200% 100%;animation:sk 1.2s ease-in-out infinite;border-radius:12px}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* brand: same palette as afandinacars.com */
+:root{--bg:#F3F5F7;--surface:#FFFFFF;--sunk:#E9EEF2;--line:#DAE1E6;--ink:#0B1E28;--muted:#586873;--accent:#D2241F;--accent-ink:#FFFFFF;--accent-soft:#FBE4E3;--navy:#002838;--navy-ink:#EAF1F4;--gold:#C99A3B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#061820;--surface:#0D2430;--sunk:#13303E;--line:#21414F;--ink:#EAF1F4;--muted:#93A9B5;--accent:#EF4B44;--accent-ink:#FFFFFF;--accent-soft:#3D1918;--navy:#00202E;--navy-ink:#EAF1F4;--gold:#F0C56A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#061820;--surface:#0D2430;--sunk:#13303E;--line:#21414F;--ink:#EAF1F4;--muted:#93A9B5;--accent:#EF4B44;--accent-ink:#FFFFFF;--accent-soft:#3D1918;--navy:#00202E;--navy-ink:#EAF1F4;--gold:#F0C56A;color-scheme:dark}
+.mark{background:transparent;width:42px;height:42px;border-radius:10px;overflow:hidden}
+.mark img{width:42px;height:42px;object-fit:contain;display:block}
+.mark{color:var(--accent);font-family:var(--f-display);font-weight:700;font-size:22px;display:grid;place-items:center}
+.c-open{background:var(--info-soft);color:var(--info)}
+.card{border-radius:18px}
+.card-head{background:var(--navy);color:var(--navy-ink);border-bottom:3px solid var(--accent)}
+.status{display:flex;align-items:center;gap:10px;padding:12px 18px;font-weight:600;font-size:15px;line-height:1.4}
+.status .dot{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.st-ok{background:var(--ok-soft);color:var(--ok)}.st-wait{background:var(--sunk);color:var(--muted)}.st-late{background:var(--bad-soft);color:var(--bad)}.st-done{background:var(--info-soft);color:var(--info)}.st-off{background:var(--quiet-soft);color:var(--muted)}
+.punch{padding:20px 18px;display:flex;flex-direction:column;gap:12px;align-items:stretch;border-bottom:1px dashed var(--line)}
+.bigbtn{min-height:78px;font-size:22px;border-radius:16px;box-shadow:0 8px 20px -10px var(--accent);transition:transform .08s ease}
+.bigbtn:active{transform:scale(.98)}
+.bigbtn.out{background:var(--ink);color:var(--bg);box-shadow:none}
+.dist{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:600;padding:7px 14px;border-radius:999px;align-self:center;text-align:center}
+.d-ok{background:var(--ok-soft);color:var(--ok)}.d-bad{background:var(--bad-soft);color:var(--bad)}.d-wait{background:var(--sunk);color:var(--muted)}
+.punch .msg{text-align:center}
+.install{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;border-color:var(--gold)}
+.install .txt{display:flex;flex-direction:column;gap:2px;min-width:200px;flex:1}
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.bcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);cursor:pointer;text-align:start;font:inherit;color:inherit;display:flex;flex-direction:column;gap:6px}
+.bcard[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.bcard .big{font-family:var(--f-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.bcard .big small{font-size:14px;color:var(--muted);font-weight:500}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+button.namebtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;text-align:start}
+button.namebtn:hover{text-decoration-color:var(--accent)}
+dialog.sheet{border:0;border-radius:16px;padding:0;max-width:760px;width:calc(100% - 24px);background:var(--surface);color:var(--ink);max-height:88vh;overflow:auto}
+dialog.sheet::backdrop{background:rgba(0,10,15,.55)}
+.sheet-head{position:sticky;top:0;z-index:1;background:var(--surface);padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.sheet-body{padding:16px 18px 22px;display:flex;flex-direction:column;gap:14px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:6px;vertical-align:-1px}
+@media (display-mode: standalone){body{padding-top:max(20px,env(safe-area-inset-top))}}
+/* ===== visual polish ===== */
+body{background:var(--bg)}
+.wrap{gap:16px}
+header.top{background:var(--navy);color:var(--navy-ink);padding:12px 16px;border-radius:18px;box-shadow:0 10px 30px -18px rgba(0,40,56,.8);border:1px solid rgba(255,255,255,.06);position:relative;overflow:hidden}
+header.top::after{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--gold))}
+header.top h1{color:#fff;font-size:19px}
+header.top .brand small{color:var(--gold);opacity:.95;letter-spacing:.01em}
+.mark{background:#fff;border-radius:12px;padding:3px;width:46px;height:46px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mark img{width:40px;height:40px}
+header.top .seg{background:rgba(255,255,255,.08)}
+header.top .seg button{color:#B9CAD3}
+header.top .seg button[aria-pressed="true"]{background:#fff;color:#002838;box-shadow:none}
+header.top .who{color:#B9CAD3}
+header.top .who .btn{background:transparent;border-color:rgba(255,255,255,.25);color:#fff}
+header.top .who .btn:hover{background:rgba(255,255,255,.08)}
+.panel{border:1px solid transparent;border-radius:18px;box-shadow:0 1px 2px rgba(11,30,40,.04),0 10px 28px -16px rgba(11,30,40,.18)}
+.tabs{border:0;background:var(--surface);border-radius:14px;padding:5px;gap:4px;box-shadow:0 1px 2px rgba(11,30,40,.04),0 6px 18px -12px rgba(11,30,40,.15)}
+.tabs button{border:0;border-radius:10px;padding:9px 14px;font-weight:500}
+.tabs button:hover{background:var(--sunk);color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border:0}
+.tabs button[aria-selected="true"] .badge{background:var(--gold);color:#1b1405}
+button.btn{border-radius:10px}
+button.btn.primary{box-shadow:0 6px 14px -8px var(--accent)}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{font-size:22px}
+.tstats .stat:nth-child(1) b{color:var(--ok)}.tstats .stat:nth-child(2) b{color:var(--warn)}.tstats .stat:nth-child(3) b{color:var(--bad)}.tstats .stat:nth-child(4) b{color:var(--info)}.tstats .stat:nth-child(5) b{color:var(--muted)}
+.bcard{background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--line);border-radius:14px;padding:14px 16px;transition:box-shadow .15s ease,transform .15s ease}
+.bcard:hover{box-shadow:0 8px 20px -14px rgba(11,30,40,.35);transform:translateY(-1px)}
+.bc-ok{border-inline-start-color:var(--ok)}.bc-warn{border-inline-start-color:var(--warn)}.bc-bad{border-inline-start-color:var(--bad)}
+.bcard .big{font-size:30px}
+.tablewrap{border-radius:14px}
+th{background:var(--bg);font-size:12px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sunk) 45%,transparent)}
+tbody tr:hover td{background:var(--accent-soft)}
+.av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px;font-weight:700;margin-inline-end:8px;flex:none;text-decoration:none;vertical-align:middle}
+button.namebtn{display:inline-flex;align-items:center;text-decoration:none}
+button.namebtn .nm{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+button.namebtn:hover .nm{text-decoration-color:var(--accent)}
+.empty-state{border-radius:14px;padding:26px 18px}
+.empty-state::before{content:"";display:block;width:46px;height:46px;margin:0 auto 10px;border-radius:50%;background:var(--sunk) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238597A3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E") center/22px no-repeat}
+.card{box-shadow:0 14px 36px -20px rgba(0,40,56,.55);border:0}
+.card-head{background:linear-gradient(135deg,#00202E 0%,#003349 100%)}
+.clock{color:#fff}
+.slot .lbl{font-weight:600}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .panel,:root:not([data-theme="light"]) .tabs{border-color:var(--line);box-shadow:none}:root:not([data-theme="light"]) header.top{border-color:var(--line)}}
+:root[data-theme="dark"] .panel,:root[data-theme="dark"] .tabs{border-color:var(--line);box-shadow:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}:root:not([data-theme="light"]) .av{background:#1F4E63}}
+:root[data-theme="dark"] .tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}:root[data-theme="dark"] .av{background:#1F4E63}
+@media (max-width:520px){.tstats{grid-template-columns:repeat(5,1fr);gap:6px}.tstats .stat{padding:8px 4px;text-align:center}.tstats .stat b{font-size:18px}.tstats .stat span{font-size:11px}}
+@media (max-width:520px){header.top{padding:12px}header.top h1{font-size:17px}.tabs button{padding:8px 11px;font-size:14px}.bcard .big{font-size:26px}}
+
+a{color:var(--accent)}
+</style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" dir="rtl" lang="ar">
   <header class="top">
-    <div class="brand"><div class="mark">أ</div><div><h1>حضور أفندينا موتورز</h1><small id="sub">تسجيل الحضور والانصراف</small></div></div>
+    <div class="brand"><div class="mark"><img src="/assets/logo-t.webp" alt="أفندينا" onerror="this.parentNode.textContent='أ'"></div><div><h1>حضور أفندينا موتورز</h1><small id="sub">تسجيل الحضور والانصراف</small></div></div>
     <div class="row">
       <div id="modeSwitch" hidden class="seg" role="group" aria-label="العرض">
         <button id="mAdmin" aria-pressed="true">لوحة الإدارة</button>
         <button id="mMe" aria-pressed="false">بطاقتي</button>
       </div>
-      <button id="logout" class="btn sm" hidden>خروج</button>
+      <div id="who" class="who" hidden><span class="em" id="whoEmail"></span><button class="btn sm" id="signOut">خروج</button></div>
     </div>
   </header>
   <main id="view">
-    <div class="panel"><div class="empty-state">جاري التحميل…</div></div>
+    <div class="skel" aria-busy="true"><div class="sk" style="height:150px;border-radius:18px"></div><div class="sk" style="height:96px"></div><div class="sk" style="height:220px"></div></div>
   </main>
 </div>
+
+<script>
+/* ========= الإعدادات: غيّر السطرين دول بس ========= */
+const CONFIG = {
+  API_URL:   "https://script.google.com/macros/s/AKfycbz-j2xOAJ2r4-_F6hkG0kPA3_TwkZ3lWIznMuIIgzIfNgHNUBf5Oft6-763naew_4qS/exec",           // لينك الـ Web app من Apps Script (آخره /exec)
+  CLIENT_ID: "471280730083-qar76h0gar5do33nmlktu0pbsusrpgd6.apps.googleusercontent.com" // نفس الـ Client ID اللي في Code.gs
+};
+/* ================================================== */
+
+(function(){
+"use strict";
+const WD=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+const LEAVE_TYPES={annual:"سنوية",casual:"عارضة",sick:"مرضية",unpaid:"بدون مرتب",permission:"إذن"};
+const STATUS={ok:"حاضر",late:"متأخر",abs:"غياب",leave:"إجازة",off:"عطلة",wait:"لسه",open:"داخل الشغل",noout:"بدون انصراف",future:"—"};
+const TZS={"Africa/Cairo":"توقيت القاهرة","Asia/Riyadh":"توقيت الرياض"};
+const TOKEN_KEY="afandina_att_token";
+const DEVICE_KEY="afandina_device";
+function deviceId(){try{let d=localStorage.getItem(DEVICE_KEY);if(!d){const r=crypto.randomUUID?crypto.randomUUID():[0,0,0].map(()=>Math.random().toString(36).slice(2)).join("");d=(r+Date.now().toString(36)).replace(/[^\w-]/g,"");localStorage.setItem(DEVICE_KEY,d);}return d;}catch(_){return "";}}
+const S={token:null,email:null,admin:false,viewer:false,mode:"me",skew:0,started:false,
+  config:{branches:[]},
+  me:{emp:null,days:{},leaves:[]},
+  ad:{emps:[],att:[],leaves:[],tab:"today",at:null},
+  stage:null};
+const $=id=>document.getElementById(id);
+
+/* ---------- helpers ---------- */
+function h(tag,attrs,...kids){const e=document.createElement(tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;
+    else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v);}
+  for(const k of kids.flat()){if(k==null||k===false)continue;e.append(k instanceof Node?k:document.createTextNode(String(k)));}
+  return e;}
+function nowIn(tz,d){d=d||new Date(Date.now()+S.skew);const p={};
+  for(const x of new Intl.DateTimeFormat("en-CA",{timeZone:tz||"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(d))p[x.type]=x.value;
+  return{date:`${p.year}-${p.month}-${p.day}`,min:(+p.hour)*60+(+p.minute),h:p.hour,m:p.minute,s:p.second};}
+function wday(date){return new Date(date+"T12:00:00Z").getUTCDay();}
+function addDays(date,n){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function datesBetween(a,b){const out=[];if(!a||!b||b<a)return out;let d=a,g=0;while(d<=b&&g<400){out.push(d);d=addDays(d,1);g++;}return out;}
+function monthEnd(ym){const[y,m]=ym.split("-").map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);}
+function hm(s){if(!s)return 0;const[a,b]=String(s).split(":").map(Number);return(a||0)*60+(b||0);}
+function fmtT(min){if(min==null)return"—";min=min%1440;const H=Math.floor(min/60),M=min%60;const h12=((H+11)%12)+1;return`${h12}:${String(M).padStart(2,"0")} ${H<12?"ص":"م"}`;}
+function fmtDur(m){m=Math.round(m||0);if(!m)return"0";const H=Math.floor(m/60),M=m%60;return H?(M?`${H}س ${M}د`:`${H}س`):`${M}د`;}
+/* سياسة الخصم بالأيام. m = دقايق التأخير عن بداية الدوام (ساعتين = الساعة 11 لو الدوام 9) */
+const ABS_DED=2;
+function dedFor(m){return m>=120?1:m>60?0.5:m>30?0.25:0;}
+function fmtDed(d){d=Math.round((d||0)*100)/100;if(!d)return"0";if(d===0.25)return"ربع يوم";if(d===0.5)return"نص يوم";if(d===1)return"يوم";if(d===2)return"يومين";return d+" يوم";}
+function fmtDate(date,opt){return new Intl.DateTimeFormat("ar-EG-u-nu-latn",Object.assign({timeZone:"UTC",weekday:"long",day:"numeric",month:"long"},opt||{})).format(new Date(date+"T12:00:00Z"));}
+function chip(st,extra){return h("span",{class:"chip c-"+st},extra||STATUS[st]||st);}
+function branches(){return S.config.branches||[];}
+function branchOf(id){return branches().find(b=>b.id===id)||null;}
+function errText(e){return(e&&e.message)||"حصلت مشكلة ومتسجلش. جرّب تاني.";}
+/* أول يوم تشغيل رسمي: أي يوم قبله مش بيتحسب فيه حضور ولا غياب ولا خصم */
+const START_DATE="2026-12-24";
+function joinDate(e){const j=e&&e.createdAt?nowIn("Africa/Cairo",new Date(e.createdAt)).date:"";return j>START_DATE?j:START_DATE;}
+/* فرع الأونلاين: تسجيل من أي مكان من غير GPS (نفس الـ id في Code.gs) */
+function isOnline(b){return !!b&&b.id==="b-online";}
+function hasLoc(b){return isOnline(b)||b&&b.lat!=null&&b.lng!=null&&b.lat!==""&&b.lng!=="";}
+
+/* ---------- day evaluation (same rules as before) ---------- */
+function evalDay(date,day,branch,leaveSet,now){
+  const wd=wday(date),off=!!(branch&&Array.isArray(branch.off)&&branch.off.includes(wd));
+  const r={date,status:"future",late:0,ded:0,early:0,ot:0,worked:0,off,inMin:null,outMin:null,workday:!off};
+  const st=branch?hm(branch.start):hm("09:00"),en=branch?hm(branch.end):hm("17:00"),g=branch?(+branch.grace||0):0;
+  if(date<START_DATE)return r;
+  if(day&&day.inMin!=null){
+    r.inMin=day.inMin;r.outMin=day.outMin??null;
+    if(!off&&day.inMin>st+g)r.late=day.inMin-st;
+    if(!off)r.ded=dedFor(day.inMin-st);
+    if(day.outMin!=null){r.worked=Math.max(0,day.outMin-day.inMin);
+      if(off)r.ot=r.worked;else{r.ot=Math.max(0,day.outMin-en);r.early=Math.max(0,en-day.outMin);}}
+    if(r.late)r.status="late";else if(day.outMin==null)r.status=date===now.date?"open":"noout";else r.status="ok";
+    r.noOut=day.outMin==null&&date<now.date;
+  }else if(leaveSet.has(date))r.status="leave";
+  else if(off)r.status="off";
+  else if(date<now.date){r.status="abs";r.ded=ABS_DED;}
+  else if(date===now.date)r.status=now.min>st+g?"abs":"wait";
+  return r;}
+function approvedLeaveSet(leaves){const s=new Set();for(const l of leaves){if(l.status==="approved"&&l.type!=="permission")datesBetween(l.from,l.to).forEach(d=>s.add(d));}return s;}
+function summarize(rows,now){const t={ded:0,workdays:0,present:0,abs:0,leave:0,lateN:0,lateMin:0,early:0,ot:0,worked:0,noout:0};
+  for(const r of rows){if(r.date>now.date)continue;if(r.workday)t.workdays++;if(r.inMin!=null)t.present++;
+    if(r.status==="abs"&&r.date<now.date)t.abs++;if(r.status==="leave"&&r.workday)t.leave++;
+    if(r.late){t.lateN++;t.lateMin+=r.late;}t.ded+=r.ded||0;t.early+=r.early;t.ot+=r.ot;t.worked+=r.worked;if(r.noOut)t.noout++;}
+  return t;}
+
+/* ---------- API ---------- */
+async function api(action,payload){
+  let res;
+  try{res=await fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({action,token:S.token},payload||{}))});}
+  catch(_){throw new Error("مفيش اتصال بالنت أو السيرفر. جرّب تاني.");}
+  let j;try{j=await res.json();}catch(_){throw new Error("السيرفر رد رد غير مفهوم. اتأكد من لينك الـ API.");}
+  if(!j.ok){const e=new Error(j.error||"حصلت مشكلة.");e.code=j.code;if(j.code==="auth"){clearToken();showSignIn(j.error);}throw e;}
+  return j.data;}
+
+/* ---------- Google sign-in ---------- */
+function jwtPayload(t){try{const b=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");const s=atob(b+"===".slice((b.length+3)%4));return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))));}catch(_){return null;}}
+function saveToken(t){try{localStorage.setItem(TOKEN_KEY,t);}catch(_){}}
+function clearToken(){S.token=null;try{localStorage.removeItem(TOKEN_KEY);}catch(_){}}
+function tokenInfo(t){if(!t)return null;
+  if(t.startsWith("s1.")){const p=jwtPayload(t);return p&&{email:p.e,exp:p.x};}
+  const p=jwtPayload(t);return p&&{email:p.email,exp:p.exp};}
+function loadToken(){let t=null;try{t=localStorage.getItem(TOKEN_KEY);}catch(_){}
+  const p=tokenInfo(t);if(!p||!p.exp||p.exp*1000-Date.now()<120000)return null;return t;}
+const APP_LINK="https://afandinacars.com/attendance/";
+/* متصفحات جوه التطبيقات (فيسبوك/انستجرام/تيك توك) جوجل بتمنع الدخول منها */
+const IN_APP=/FBAN|FBAV|FB_IAB|Instagram|Messenger|musical_ly|BytedanceWebview|TikTok|Snapchat|; wv\)/i.test(navigator.userAgent);
+/* بنستنى زرار جوجل لحد 45 ثانية، وبنعيد تحميله لوحدنا كل 10 ثواني لو النت بطيء */
+function waitForGoogle(){return new Promise((res,rej)=>{let n=0;(function chk(){
+  if(window.google&&google.accounts&&google.accounts.id)return res();
+  if(++n>450)return rej();
+  if(n%100===1){const x=document.createElement("script");x.src="https://accounts.google.com/gsi/client";x.async=true;document.head.append(x);}
+  setTimeout(chk,100);})();});}
+function signInHelp(m,t){
+  const cp=h("button",{class:"btn",type:"button",text:"نسخ اللينك"});
+  cp.onclick=async()=>{try{await navigator.clipboard.writeText(APP_LINK);cp.textContent="اتنسخ ✓";}catch(_){cp.textContent=APP_LINK;}};
+  const re=h("button",{class:"btn primary",type:"button",text:"جرّب تاني"});re.onclick=()=>location.reload();
+  m.className="msg err";m.replaceChildren(h("p",{text:t}),h("div",{class:"row",style:"justify-content:center"},re,cp));}
+let gInit=false;
+function showSignIn(msg){
+  S.started=false;$("who").hidden=true;$("modeSwitch").hidden=true;
+  const m=h("div",{class:"msg err",text:msg||""});
+  $("view").replaceChildren(h("div",{class:"panel signin"},
+    h("h2",{text:"سجّل دخول بحساب Gmail"}),
+    h("p",{class:"muted",text:"ادخل بنفس الإيميل اللي هتسجّل بيه حضورك كل يوم."}),
+    h("div",{id:"gbtn"}),m));
+  if(CONFIG.CLIENT_ID.startsWith("PUT_")){m.textContent="لسه الإعدادات متحطتش في الملف (CLIENT_ID و API_URL).";return;}
+  if(location.hostname!=="afandinacars.com"){m.replaceChildren(h("p",{text:"دي نسخة معاينة والدخول مش بيشتغل منها. افتح اللينك الأصلي:"}),h("a",{href:APP_LINK,target:"_blank",rel:"noopener",dir:"ltr",text:APP_LINK}));return;}
+  if(IN_APP){signInHelp(m,"انت فاتح اللينك من جوه تطبيق، وجوجل مش بتسمح بالدخول من هنا. انسخ اللينك وافتحه في Chrome أو Safari.");return;}
+  const w=h("p",{class:"muted small",text:"بنحمّل زرار الدخول…"});$("gbtn").replaceChildren(w);
+  waitForGoogle().then(()=>{
+    if(!gInit){google.accounts.id.initialize({client_id:CONFIG.CLIENT_ID,callback:r=>{S.token=r.credential;saveToken(r.credential);start();},auto_select:true,cancel_on_tap_outside:false});gInit=true;}
+    const box=$("gbtn");if(box)google.accounts.id.renderButton(box,{theme:"outline",size:"large",shape:"pill",text:"signin_with",locale:"ar"});
+    google.accounts.id.prompt();
+  }).catch(()=>{w.remove();signInHelp(m,"زرار جوجل ما حمّلش. افتح اللينك من Chrome أو Safari، واقفل مانع الإعلانات أو الـ VPN لو شغال، أو بدّل بين الواي فاي وباقة الموبايل.");});
+}
+$("signOut").onclick=()=>{clearToken();clearCache();S.started=false;try{google.accounts.id.disableAutoSelect();}catch(_){}showSignIn();};
+
+/* ---------- app install (PWA) ---------- */
+try{if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(_){}
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;renderInstall();});
+window.addEventListener("appinstalled",()=>{deferredPrompt=null;renderInstall();});
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(_){return false;}};
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function renderInstall(){
+  const box=$("installBox");if(!box)return;
+  let dismissed=false;try{dismissed=localStorage.getItem("afandina_install_x")==="1";}catch(_){}
+  if(isStandalone()||dismissed){box.replaceChildren();return;}
+  const later=h("button",{class:"btn sm",text:"مش دلوقتي",onclick:()=>{try{localStorage.setItem("afandina_install_x","1");}catch(_){}box.replaceChildren();}});
+  let action;
+  if(deferredPrompt)action=h("button",{class:"btn primary sm",text:"نزّل التطبيق",onclick:async()=>{deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(_){}deferredPrompt=null;renderInstall();}});
+  else if(isIOS)action=h("span",{class:"small",text:"من Safari: اضغط زرار المشاركة ⬆️ ← \"إضافة إلى الشاشة الرئيسية\""});
+  else action=h("span",{class:"small",text:"من قايمة المتصفح ⋮ ← \"تثبيت التطبيق\" أو \"إضافة إلى الشاشة الرئيسية\""});
+  box.replaceChildren(h("div",{class:"panel install"},
+    h("div",{class:"txt"},h("b",{text:"📲 نزّل التطبيق على موبايلك"}),h("span",{class:"small muted",text:"يفتح بضغطة من الشاشة الرئيسية. نزّله قبل أول تسجيل واستخدمه هو بس، عشان موبايلك يفضل متعرّف عليه."})),
+    h("div",{class:"row"},action,later)));}
+
+/* ---------- live distance from branch ---------- */
+let watchId=null;
+function haversine(a,b,c,d){const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,q=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));}
+function fmtDist(m){return m>=1000?(m/1000).toFixed(1)+" كم":Math.round(m)+" م";}
+function startWatch(){if(watchId!==null||!navigator.geolocation)return;
+  try{watchId=navigator.geolocation.watchPosition(p=>{S.pos=p.coords;S.posAt=Date.now();S.posErr=null;updDist();},e=>{S.posErr=e.code;updDist();},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}catch(_){}}
+function stopWatch(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId);}catch(_){}watchId=null;}}
+function distInfo(br){
+  if(isOnline(br))return{cls:"d-ok",t:"🏠 شغل أونلاين: سجّل من أي مكان من غير GPS"};
+  if(!navigator.geolocation)return{cls:"d-bad",t:"⚠ المتصفح ده مش بيدعم تحديد الموقع"};
+  if(S.posErr===1)return{cls:"d-bad",t:"⚠ الموقع مقفول: اسمح للصفحة بالموقع وافتح الـ GPS"};
+  if(!S.pos)return{cls:"d-wait",t:"📍 بنحدد موقعك…"};
+  const acc=S.pos.accuracy,d=haversine(S.pos.latitude,S.pos.longitude,+br.lat,+br.lng);
+  if(acc>150)return{cls:"d-wait",t:`📍 الـ GPS لسه بيظبط (دقة ${Math.round(acc)} م)`};
+  return d<=(+br.radius||150)+Math.min(acc,50)?{cls:"d-ok",t:`✓ انت جوه الفرع (${fmtDist(d)})`}:{cls:"d-bad",t:`✗ انت بعيد عن الفرع ${fmtDist(d)}`};}
+function updDist(){const el=$("dist"),br=myBranch();if(!el||!br||!hasLoc(br))return;const i=distInfo(br);el.className="dist "+i.cls;el.textContent=i.t;}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")stopWatch();});
+
+/* ---------- boot ---------- */
+function notice(title,body){$("view").replaceChildren(h("div",{class:"panel"},h("h2",{text:title}),h("p",{class:"muted",text:body})));}
+function applyMe(d){
+  S.email=d.email;S.admin=!!d.admin;S.viewer=!!d.viewer;$("mAdmin").textContent=S.viewer?"الداشبورد (اطلاع فقط)":"لوحة الإدارة";S.config.branches=d.branches||[];
+  if(d.serverNow)S.skew=new Date(d.serverNow).getTime()-Date.now();
+  S._me=d;S.me.emp=d.employee;S.me.days={};(d.days||[]).forEach(x=>S.me.days[x.date]=x);S.me.leaves=d.leaves||[];}
+async function refreshMe(){applyMe(await api("me"));saveCache();}
+function applyAdmin(d){S._ad=d;S.config.branches=d.branches;S.ad.emps=d.employees;S.ad.att=(d.attendance||[]).filter(a=>a.date>=START_DATE);S.ad.leaves=d.leaves;S.ad.at=new Date(d._at||Date.now());}
+async function loadAdmin(){const d=await api("admin");d._at=Date.now();applyAdmin(d);saveCache();}
+/* last data seen on this device: shown instantly on open, then refreshed in the background */
+const CACHE_KEY="afandina_cache_v1";
+function saveCache(){try{if(S.email&&S._me)localStorage.setItem(CACHE_KEY,JSON.stringify({email:S.email,at:Date.now(),me:S._me,admin:S.admin?S._ad||null:null}));}catch(_){}}
+function loadCache(email){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||"null");return c&&email&&c.email===email&&Date.now()-c.at<14*864e5?c:null;}catch(_){return null;}}
+function clearCache(){try{localStorage.removeItem(CACHE_KEY);}catch(_){}}
+function skeleton(){$("view").replaceChildren(h("div",{class:"skel","aria-busy":"true","aria-label":"جاري التحميل"},
+  h("div",{class:"sk",style:"height:150px;border-radius:18px"}),h("div",{class:"sk",style:"height:96px"}),h("div",{class:"sk",style:"height:220px"})));}
+let timers=false;
+function showApp(){
+  if(!S.started){S.mode=S.admin?"admin":"me";S.stage=null;S.started=true;}
+  $("whoEmail").textContent=S.email;$("who").hidden=false;$("modeSwitch").hidden=!S.admin;
+  render();
+  if(!timers){timers=true;
+    setInterval(tick,1000);
+    setInterval(async()=>{if(!S.started||document.visibilityState!=="visible")return;
+      if(S.admin&&S.mode==="admin"&&["today","staff","leaves"].includes(S.ad.tab)){try{await loadAdmin();renderTab(false);renderTabs();}catch(_){}}},60000);
+    document.addEventListener("visibilitychange",async()=>{if(document.visibilityState==="visible"&&S.started&&S.mode==="me"){try{await refreshMe();S.stage=null;render();}catch(_){}}});
+  }}
+function rerender(){if(!S.started)return showApp();
+  if(S.mode==="admin"&&S.admin&&S.stage==="admin"){renderTabs();renderTab(false);}else{if(S.mode==="me")S.stage=null;render();}}
+async function start(){
+  if(!S.token){showSignIn();return;}
+  const p=tokenInfo(S.token),c=loadCache(p&&String(p.email||"").toLowerCase());
+  if(c){applyMe(c.me);if(c.admin)applyAdmin(c.admin);showApp();}else skeleton();
+  try{
+    let d=null;
+    try{d=await api("boot");}catch(e){if(e.code!=="bad")throw e;}
+    if(d){applyMe(d.me);if(d.admin){d.admin._at=Date.now();applyAdmin(d.admin);}if(d.session){S.token=d.session;saveToken(d.session);}}
+    else{await refreshMe();if(S.admin)await loadAdmin();}
+    saveCache();rerender();
+  }catch(e){if(e.code==="auth")return;if(!S.started)notice("مش قادرين نفتح السيستم",errText(e));}
+}
+$("mAdmin").onclick=()=>{S.mode="admin";S.stage=null;render();};
+$("mMe").onclick=()=>{S.mode="me";S.stage=null;render();};
+function tick(){const c=$("clock");if(c){const n=nowIn(c.dataset.tz);c.textContent=`${n.h}:${n.m}:${n.s}`;}}
+function render(){
+  if(!S.started)return;
+  $("mAdmin").setAttribute("aria-pressed",S.mode==="admin");$("mMe").setAttribute("aria-pressed",S.mode==="me");
+  if(S.mode==="admin"&&S.admin){stopWatch();renderAdmin();}else renderEmployee();}
+
+/* ---------- employee ---------- */
+function empStage(){const e=S.me.emp;if(!e)return"register";if(e.status==="pending")return"pending";if(e.status!=="active")return"inactive";return"active";}
+function renderEmployee(){const stage=empStage();if(stage!==S.stage){S.stage=stage;buildEmployee(stage);}if(stage==="active")fillEmployee();}
+function buildEmployee(stage){
+  const v=$("view");
+  if(stage==="register"){
+    const bs=branches();const msg=h("div",{class:"msg"});
+    const f=h("form",{class:"panel"},
+      h("h2",{text:"تسجيل موظف جديد"}),
+      h("p",{class:"muted small",text:"اكتب بياناتك مرة واحدة. المدير هيوافق عليك، وبعدها تقدر تسجّل حضورك وانصرافك من هنا كل يوم."}),
+      h("div",{class:"grid2"},
+        h("label",{class:"f"},"الاسم بالكامل",h("input",{id:"rName",required:true,maxlength:"60",autocomplete:"name"})),
+        h("label",{class:"f"},"رقم الموبايل",h("input",{id:"rPhone",inputmode:"tel",maxlength:"20",dir:"ltr"})),
+        h("label",{class:"f"},"الفرع",h("select",{id:"rBranch"},bs.map(b=>h("option",{value:b.id},b.name))))),
+      h("div",{class:"row"},h("button",{class:"btn primary",type:"submit",text:"إرسال للمدير"})),msg);
+    f.addEventListener("submit",async ev=>{ev.preventDefault();const name=$("rName").value.trim();
+      if(name.length<3){msg.className="msg err";msg.textContent="اكتب اسمك بالكامل.";return;}
+      const btn=f.querySelector("button");btn.disabled=true;
+      try{S.me.emp=await api("register",{name,phone:$("rPhone").value.trim(),branchId:$("rBranch").value});render();}
+      catch(e){msg.className="msg err";msg.textContent=errText(e);btn.disabled=false;}});
+    v.replaceChildren(f);return;}
+  if(stage==="pending"){const b=h("button",{class:"btn",text:"تحديث"});
+    b.onclick=async()=>{b.disabled=true;try{await refreshMe();S.stage=null;render();}catch(_){b.disabled=false;}};
+    v.replaceChildren(h("div",{class:"wrap",style:"gap:18px"},h("div",{id:"installBox"}),h("div",{class:"panel"},h("h2",{text:"طلبك وصل للمدير"}),h("p",{class:"muted",text:`أهلاً ${S.me.emp.name}. أول ما المدير يوافق، اضغط تحديث وزرار الحضور هيظهر.`}),h("div",{class:"row"},b))));renderInstall();return;}
+  if(stage==="inactive"){v.replaceChildren(h("div",{class:"panel"},h("h2",{text:"حسابك موقوف"}),h("p",{class:"muted",text:"المدير وقف تسجيلك في السيستم. لو ده غلط كلّمه."})));return;}
+  const leaveMsg=h("div",{class:"msg"});
+  const lf=h("form",{class:"panel"},
+    h("h2",{text:"طلب إجازة أو إذن"}),
+    h("div",{class:"grid2"},
+      h("label",{class:"f"},"النوع",h("select",{id:"lType"},Object.entries(LEAVE_TYPES).map(([k,t])=>h("option",{value:k},t)))),
+      h("label",{class:"f"},"من يوم",h("input",{id:"lFrom",type:"date",required:true})),
+      h("label",{class:"f"},"إلى يوم",h("input",{id:"lTo",type:"date",required:true}))),
+    h("label",{class:"f"},"السبب (اختياري)",h("textarea",{id:"lReason",maxlength:"300"})),
+    h("div",{class:"row"},h("button",{class:"btn primary",type:"submit",text:"إرسال الطلب"})),leaveMsg);
+  const today=myNow().date;lf.querySelector("#lFrom").value=today;lf.querySelector("#lTo").value=today;
+  lf.addEventListener("submit",async ev=>{ev.preventDefault();const from=$("lFrom").value,to=$("lTo").value;
+    if(!from||!to||to<from){leaveMsg.className="msg err";leaveMsg.textContent="تاريخ النهاية لازم يكون بعد تاريخ البداية أو نفس اليوم.";return;}
+    const btn=lf.querySelector("button");btn.disabled=true;
+    try{const l=await api("leave",{type:$("lType").value,from,to,reason:$("lReason").value.trim()});S.me.leaves.push(l);
+      leaveMsg.className="msg good";leaveMsg.textContent="اتبعت للمدير.";$("lReason").value="";fillEmployee();}
+    catch(e){leaveMsg.className="msg err";leaveMsg.textContent=errText(e);}btn.disabled=false;});
+  v.replaceChildren(h("div",{class:"wrap",style:"gap:18px"},
+    h("div",{id:"punchCard"}),
+    h("div",{id:"installBox"}),
+    h("div",{class:"panel"},h("div",{class:"spread"},h("h2",{text:"الشهر ده"}),h("span",{class:"muted small",id:"monthName"})),h("div",{class:"stats",id:"myStats"})),
+    h("div",{class:"panel"},h("h2",{text:"آخر الأيام"}),h("div",{class:"list",id:"myDays"})),
+    lf,
+    h("div",{class:"panel"},h("h2",{text:"طلباتي"}),h("div",{class:"list",id:"myLeaves"}))));
+  renderInstall();
+}
+function myBranch(){return branchOf(S.me.emp&&S.me.emp.branchId);}
+function myNow(){const b=myBranch();return nowIn(b?b.tz:"Africa/Cairo");}
+function getPos(){return new Promise((res,rej)=>{
+  if(!navigator.geolocation)return rej(new Error("الموبايل أو المتصفح ده مش بيدعم تحديد الموقع."));
+  navigator.geolocation.getCurrentPosition(p=>res(p.coords),e=>rej(new Error(e.code===1?"لازم تسمح للصفحة تستخدم موقعك (Location) من إعدادات المتصفح، وتفتح الـ GPS.":"معرفناش نحدد موقعك. افتح الـ GPS واستنى ثواني وجرّب تاني.")),{enableHighAccuracy:true,timeout:20000,maximumAge:0});});}
+let confirmOut=false,busy=false,punchMsg=null;
+function statusOf(ev,day,br,now){
+  if(!br||!hasLoc(br))return{cls:"st-off",t:"موقع الفرع لسه متحددش. كلّم المدير يحدده."};
+  if(day&&day.outMin!=null)return{cls:"st-done",t:`خلّصت يومك ✓ ${fmtT(day.inMin)} ← ${fmtT(day.outMin)}`};
+  if(day)return ev.late?{cls:"st-late",t:`داخل الشغل من ${fmtT(day.inMin)} · متأخر ${fmtDur(ev.late)}`}:{cls:"st-ok",t:`داخل الشغل من ${fmtT(day.inMin)}`};
+  if(ev.status==="leave")return{cls:"st-done",t:"انت في إجازة النهارده 🌴"};
+  if(ev.off)return{cls:"st-off",t:"النهارده إجازة الفرع. لو سجّلت هيتحسب إضافي."};
+  const st=hm(br.start);
+  return now.min>st+(+br.grace||0)?{cls:"st-late",t:`لسه مسجّلتش حضور · الدوام بدأ ${fmtT(st)}`}:{cls:"st-wait",t:`لسه مسجّلتش حضور · الدوام بيبدأ ${fmtT(st)}`};}
+function fillEmployee(){
+  const br=myBranch(),now=myNow(),me=S.me;
+  const day=me.days[now.date]||Object.values(me.days).find(d=>d.outMin==null&&d.date===addDays(now.date,-1)&&now.min<6*60)||null;
+  const head=h("div",{class:"card-head"},
+    h("div",null,h("div",{class:"d",text:fmtDate(now.date)}),h("div",{class:"clock",id:"clock","data-tz":br?br.tz:"Africa/Cairo",text:`${now.h}:${now.m}:${now.s}`})),
+    h("div",{style:"text-align:left"},h("div",{style:"font-weight:600",text:me.emp.name}),h("div",{class:"d",text:br?`فرع ${br.name} · ${fmtT(hm(br.start))} – ${fmtT(hm(br.end))}`:"لم يحدد الفرع"})));
+  const slot=(lbl,min)=>h("div",{class:"slot"},h("span",{class:"lbl",text:lbl}),h("span",{class:"stamp"+(min==null?" empty":""),text:min==null?"--:--":fmtT(min)}));
+  const ev=evalDay(now.date,day&&day.date===now.date?day:null,br,approvedLeaveSet(me.leaves),now);
+  const st=statusOf(ev,day,br,now);
+  const punch=h("div",{class:"punch"});const msg=h("div",{class:punchMsg?punchMsg.cls:"msg",text:punchMsg?punchMsg.t:""});
+  const doPunch=async(action,b)=>{
+    if(busy)return;busy=true;b.disabled=true;b.textContent=isOnline(br)?"بنسجّل…":"بنحدد موقعك…";punchMsg=null;msg.textContent="";
+    try{let c={};if(!isOnline(br)){const fresh=S.pos&&Date.now()-(S.posAt||0)<15000&&S.pos.accuracy<=150;c=fresh?S.pos:await getPos();if(!fresh){S.pos=c;S.posAt=Date.now();}}b.textContent="بنسجّل…";
+      const rec=await api(action,{lat:c.latitude,lng:c.longitude,acc:c.accuracy,device:deviceId()});
+      me.days[rec.date]=rec;punchMsg={cls:"msg good",t:`${action==="checkin"?"اتسجّل حضورك":"اتسجّل انصرافك"} الساعة ${fmtT(action==="checkin"?rec.inMin:rec.outMin)} ✓`};}
+    catch(e){punchMsg={cls:"msg err",t:errText(e)};}
+    busy=false;fillEmployee();};
+  const canPunch=br&&hasLoc(br)&&!(day&&day.outMin!=null);
+  if(canPunch){
+    const i=distInfo(br);punch.append(h("div",{id:"dist",class:"dist "+i.cls,text:i.t}));
+    if(!day){const b=h("button",{class:"bigbtn",text:"تسجيل حضور"});b.onclick=()=>doPunch("checkin",b);punch.append(b);}
+    else{const b=h("button",{class:"bigbtn out",text:confirmOut?"اضغط تاني لتأكيد الانصراف":"تسجيل انصراف"});
+      b.onclick=()=>{if(!confirmOut){confirmOut=true;fillEmployee();setTimeout(()=>{if(confirmOut){confirmOut=false;if(S.stage==="active")fillEmployee();}},5000);return;}confirmOut=false;doPunch("checkout",b);};
+      punch.append(b);
+      if(ev.ded)punch.append(h("div",{class:"row",style:"justify-content:center"},chip("abs",`خصم ${fmtDed(ev.ded)}`)));}
+    if(isOnline(br))stopWatch();else startWatch();
+  }else{
+    stopWatch();
+    if(day&&day.outMin!=null)punch.append(h("div",{class:"row",style:"justify-content:center"},h("span",{class:"small muted",text:`اشتغلت ${fmtDur(ev.worked)}`}),ev.ot?chip("ok",`إضافي ${fmtDur(ev.ot)}`):null,ev.early?chip("late",`انصراف بدري ${fmtDur(ev.early)}`):null,ev.ded?chip("abs",`خصم ${fmtDed(ev.ded)}`):null));
+  }
+  punch.append(msg);
+  $("punchCard").replaceChildren(h("div",{class:"card"},head,h("div",{class:"status "+st.cls},h("span",{class:"dot"}),h("span",{text:st.t})),punch,h("div",{class:"slots",style:"border-bottom:0"},slot("الحضور",day?day.inMin:null),slot("الانصراف",day?day.outMin:null))));
+  const ym=now.date.slice(0,7),ls=approvedLeaveSet(me.leaves);
+  const jd=joinDate(me.emp),from=jd>ym+"-01"?jd:ym+"-01";
+  const rows=datesBetween(from,now.date).map(d=>evalDay(d,me.days[d],br,ls,now));
+  const t=summarize(rows,now);
+  $("monthName").textContent=fmtDate(ym+"-01",{weekday:undefined,day:undefined,month:"long",year:"numeric"});
+  $("myStats").replaceChildren(...[["أيام حضور",t.present],["غياب",t.abs],["مرات تأخير",t.lateN],["إجمالي التأخير",fmtDur(t.lateMin)],["إضافي",fmtDur(t.ot)],["إجازات",t.leave],["إجمالي الخصم",fmtDed(t.ded)]].map(([a,b])=>h("div",{class:"stat"},h("b",{text:String(b)}),h("span",{text:a}))));
+  const list=rows.slice().reverse().slice(0,14);
+  $("myDays").replaceChildren(...(list.length?list.map(r=>h("div",{class:"item"},h("div",{class:"main"},h("span",{text:fmtDate(r.date)}),h("span",{class:"small muted num",text:r.inMin!=null?`${fmtT(r.inMin)} ← ${fmtT(r.outMin)}`:" "})),h("div",{class:"row"},r.ded?chip("abs",`خصم ${fmtDed(r.ded)}`):null,chip(r.status)))):[h("div",{class:"empty-state",text:"أيامك هتظهر هنا أول ما تسجّل."})]));
+  const lv=me.leaves.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+  $("myLeaves").replaceChildren(...(lv.length?lv.map(l=>{const st=l.status||"pending";return h("div",{class:"item"},h("div",{class:"main"},h("span",{text:`${LEAVE_TYPES[l.type]||l.type} · ${l.from===l.to?fmtDate(l.from):fmtDate(l.from,{weekday:undefined})+" – "+fmtDate(l.to,{weekday:undefined})}`}),l.reason?h("span",{class:"small muted",text:l.reason}):null),
+    chip(st==="approved"?"ok":st==="rejected"?"abs":"wait",st==="approved"?"اتوافق":st==="rejected"?"اترفض":"مستني الرد"));}):[h("div",{class:"empty-state",text:"مفيش طلبات لسه."})]));
+}
+
+/* ---------- admin ---------- */
+const TABS=[["today","النهارده"],["staff","الموظفين"],["leaves","الإجازات"],["report","التقرير الشهري"],["settings","الفروع والمواعيد"]];
+const pendingEmps=()=>S.ad.emps.filter(e=>e.status==="pending");
+const activeEmps=()=>S.ad.emps.filter(e=>e.status==="active");
+function renderAdmin(){
+  if(S.stage!=="admin"){S.stage="admin";
+    $("view").replaceChildren(h("div",{class:"wrap",style:"gap:14px"},h("nav",{class:"tabs",role:"tablist",id:"tabs"}),h("div",{id:"tabBody"})));
+    if(S.viewer&&S.ad.tab==="settings")S.ad.tab="today";
+    if(!S.viewer&&(!branches().length||branches().some(b=>!hasLoc(b))))S.ad.tab=S.ad.tab==="today"&&!branches().some(hasLoc)?"settings":S.ad.tab;
+    renderTab(true);}
+  renderTabs();}
+function renderTabs(){
+  const pend=pendingEmps().length,lp=S.ad.leaves.filter(l=>l.status==="pending").length,noLoc=branches().filter(b=>!hasLoc(b)).length;
+  $("tabs").replaceChildren(...TABS.filter(([k])=>!(S.viewer&&k==="settings")).map(([k,t])=>h("button",{role:"tab","aria-selected":String(S.ad.tab===k),onclick:()=>{S.ad.tab=k;renderTabs();renderTab(true);}},t,
+    k==="staff"&&pend?h("span",{class:"badge",text:String(pend)}):null,k==="leaves"&&lp?h("span",{class:"badge",text:String(lp)}):null,k==="settings"&&noLoc?h("span",{class:"badge",text:"!"}):null)));}
+function renderTab(fresh){
+  const t=S.ad.tab,box=$("tabBody");if(!box)return;
+  if(t==="today")box.replaceChildren(tabToday());
+  else if(t==="staff")box.replaceChildren(tabStaff());
+  else if(t==="leaves")box.replaceChildren(tabLeaves());
+  else if(fresh&&t==="report")box.replaceChildren(tabReport());
+  else if(fresh&&t==="settings")box.replaceChildren(tabSettings());}
+async function reloadAdmin(btn){if(btn)btn.disabled=true;try{await loadAdmin();renderTabs();renderTab(false);}catch(e){alert(errText(e));}if(btn)btn.disabled=false;}
+let todayFilter="";
+function branchSelect(id,val,withAll,onchange){return h("select",{id,onchange},withAll?h("option",{value:""},"كل الفروع"):null,branches().map(b=>{const o=h("option",{value:b.id},b.name);if(b.id===val)o.selected=true;return o;}));}
+function empLeaves(email,list){return(list||S.ad.leaves).filter(l=>l.email===email);}
+function todayRows(){
+  return activeEmps().map(e=>{const br=branchOf(e.branchId);const now=nowIn(br?br.tz:"Africa/Cairo");
+    const day=S.ad.att.find(a=>a.email===e.email&&a.date===now.date)||null;
+    return{e,br,flags:day&&day.flags||"",ev:evalDay(now.date,day,br,approvedLeaveSet(empLeaves(e.email)),now)};});}
+function countRows(rows){const c={n:rows.length,in:0,late:0,abs:0,leave:0,wait:0,off:0};rows.forEach(r=>{const s=r.ev.status;if(r.ev.inMin!=null)c.in++;if(s==="late")c.late++;if(s==="abs")c.abs++;if(s==="leave")c.leave++;if(s==="wait")c.wait++;if(s==="off")c.off++;});return c;}
+function nameBtn(e){return h("button",{class:"namebtn",type:"button",onclick:()=>empDetail(e.email)},h("span",{class:"av","aria-hidden":"true",text:(String(e.name||"?").trim()[0]||"?")}),h("span",{class:"nm",text:e.name}));}
+function tabToday(){
+  const all=todayRows();
+  const rows=all.filter(r=>!todayFilter||r.e.branchId===todayFilter);
+  const cnt=countRows(rows);
+  const order={abs:0,late:1,wait:2,open:3,noout:3,ok:4,leave:5,off:6};
+  rows.sort((a,b)=>(order[a.ev.status]??9)-(order[b.ev.status]??9));
+  const rb=h("button",{class:"btn sm",text:"تحديث"});rb.onclick=()=>reloadAdmin(rb);
+  const cn=nowIn("Africa/Cairo");
+  const nameOf=em=>(S.ad.emps.find(e=>e.email===em)||{name:em}).name;
+  const alerts=S.ad.att.filter(a=>a.flags).sort((a,b)=>b.date.localeCompare(a.date));
+  const alertBox=alerts.length?h("div",{class:"panel",style:"border-color:var(--warn)"},h("h2",{text:`⚠ تسجيلات مشبوهة (آخر 3 أيام): ${alerts.length}`}),
+    h("p",{class:"small muted",text:"ممكن تكون برنامج تزييف موقع. راجع المسافة والدقة في الشيت، واتكلم مع الموظف لو اتكررت."}),
+    h("div",{class:"list"},alerts.map(a=>h("div",{class:"item"},h("div",{class:"main"},h("b",{text:nameOf(a.email)}),h("span",{class:"small muted",text:fmtDate(a.date)})),h("span",{class:"small",text:a.flags}))))):null;
+  const pct=(x,n)=>n?(100*x/n)+"%":"0";
+  const cards=h("div",{class:"bcards"},branches().map(b=>{const rs=all.filter(r=>r.e.branchId===b.id),c=countRows(rs),on=todayFilter===b.id;
+    const tone=!c.n?"":c.abs?"bc-bad":c.late?"bc-warn":c.in?"bc-ok":"";
+    return h("button",{class:"bcard "+tone,type:"button","aria-pressed":String(on),title:on?"اضغط تاني لعرض كل الفروع":"اضغط لعرض موظفين الفرع ده بس",onclick:()=>{todayFilter=on?"":b.id;renderTab(false);}},
+      h("div",{class:"spread"},h("b",{text:b.name}),hasLoc(b)?null:h("span",{class:"chip c-abs",text:"الموقع مش متحدد"})),
+      h("div",{class:"big"},`${c.in}`,h("small",{text:` / ${c.n} حضروا`})),
+      h("div",{class:"bar"},h("i",{style:`width:${pct(c.in-c.late,c.n)};background:var(--ok)`}),h("i",{style:`width:${pct(c.late,c.n)};background:var(--warn)`}),h("i",{style:`width:${pct(c.abs,c.n)};background:var(--bad)`})),
+      h("span",{class:"small muted",text:c.n?`متأخر ${c.late} · غايب ${c.abs} · لسه ${c.wait}${c.leave?` · إجازة ${c.leave}`:""}`:"مفيش موظفين متفعّلين"}));}));
+  return h("div",{class:"wrap",style:"gap:14px;max-width:none"},alertBox,h("div",{class:"panel"},
+    h("div",{class:"spread"},h("div",null,h("h2",{text:fmtDate(cn.date)}),h("span",{class:"small muted",text:S.ad.at?`آخر تحديث ${fmtT(nowIn("Africa/Cairo",S.ad.at).min)} · بيتحدّث كل دقيقة`:""})),h("div",{class:"row"},todayFilter?h("button",{class:"btn sm",text:"كل الفروع",onclick:()=>{todayFilter="";renderTab(false);}}):null,rb)),
+    cards,
+    h("div",{class:"stats tstats"},[["حضروا",cnt.in],["متأخرين",cnt.late],["غايبين",cnt.abs],["إجازة",cnt.leave],["لسه",cnt.wait]].map(([a,b])=>h("div",{class:"stat"},h("b",{text:String(b)}),h("span",{text:a})))),
+    rows.length?h("div",{class:"tablewrap"},h("table",null,h("thead",null,h("tr",null,["الموظف","الفرع","الحضور","الانصراف","الحالة"].map(x=>h("th",{text:x})))),
+      h("tbody",null,rows.map(r=>h("tr",null,h("td",{class:"name"},nameBtn(r.e)),h("td",{text:r.br?r.br.name:"—"}),h("td",{class:"mono",text:fmtT(r.ev.inMin)}),h("td",{class:"mono",text:fmtT(r.ev.outMin)}),
+        h("td",null,h("div",{class:"row"},chip(r.ev.status,r.ev.status==="late"?`متأخر ${fmtDur(r.ev.late)}`:null),r.ev.ded?chip("abs",`خصم ${fmtDed(r.ev.ded)}`):null,r.flags?h("span",{class:"chip c-noout",title:r.flags},"⚠ مشبوه"):null)))))))
+      :h("div",{class:"empty-state",text:all.length?"مفيش موظفين متفعّلين في الفرع ده.":"لسه مفيش موظفين متفعّلين. ابعت لينك الصفحة للموظفين، كل واحد يدخل بالـ Gmail بتاعه ويسجّل بياناته، وبعدها وافق عليهم من تبويب الموظفين."})));}
+
+/* ---------- employee detail (sheet) ---------- */
+const repCache={};
+async function repData(ym){const c=repCache[ym];if(c&&Date.now()-c.at<60000)return c.d;const d=await api("report",{ym});d.attendance=(d.attendance||[]).filter(a=>a.date>=START_DATE);repCache[ym]={at:Date.now(),d};return d;}
+function empMonth(e,d,ym){
+  const br=(d.branches||branches()).find(b=>b.id===e.branchId)||null,now=nowIn(br?br.tz:"Africa/Cairo");
+  const jd=joinDate(e),start=jd>ym+"-01"?jd:ym+"-01",end=monthEnd(ym),last=end<now.date?end:now.date;
+  const days={};d.attendance.filter(a=>a.email===e.email).forEach(a=>days[a.date]=a);
+  const ls=approvedLeaveSet(d.leaves.filter(l=>l.email===e.email));
+  const rows=datesBetween(start,last).map(x=>Object.assign(evalDay(x,days[x],br,ls,now),{flags:days[x]&&days[x].flags||""}));
+  const t=summarize(rows,now);t.flagged=rows.filter(r=>r.flags).length;
+  return{br,now,rows,t};}
+function empDetail(email){
+  const e=S.ad.emps.find(x=>x.email===email);if(!e)return;
+  const dlg=h("dialog",{class:"sheet"});document.body.append(dlg);
+  const body=h("div",{class:"sheet-body"});
+  const month=h("input",{type:"month",value:nowIn("Africa/Cairo").date.slice(0,7),style:"width:auto"});
+  const br=branchOf(e.branchId);
+  dlg.append(h("div",{class:"sheet-head"},h("div",null,h("h2",{text:e.name}),h("div",{class:"small muted",text:[br?`فرع ${br.name}`:"",e.phone,e.hasDevice?"📱 موبايل مربوط":"📱 لسه مش مربوط"].filter(Boolean).join(" · ")})),
+    h("div",{class:"row"},month,h("button",{class:"btn sm",type:"button",text:"قفل",autofocus:true,onclick:()=>dlg.close()}))),body);
+  dlg.addEventListener("close",()=>dlg.remove());
+  dlg.addEventListener("click",ev=>{if(ev.target===dlg)dlg.close();});
+  const load=async()=>{body.replaceChildren(h("div",{class:"empty-state",text:"بنجمع البيانات…"}));
+    try{const d=await repData(month.value);const m=empMonth(e,d,month.value);
+      if(!m.rows.length){body.replaceChildren(h("div",{class:"empty-state",text:"مفيش أيام في الشهر ده لسه."}));return;}
+      body.replaceChildren(
+        h("div",{class:"stats"},[["أيام حضور",m.t.present],["غياب",m.t.abs],["مرات تأخير",m.t.lateN],["إجمالي التأخير",fmtDur(m.t.lateMin)],["إجمالي الخصم",fmtDed(m.t.ded)],["إضافي",fmtDur(m.t.ot)],["إجازات",m.t.leave],["تسجيلات مشبوهة",m.t.flagged]].map(([a,b])=>h("div",{class:"stat"},h("b",{text:String(b)}),h("span",{text:a})))),
+        h("div",{class:"tablewrap"},h("table",null,h("thead",null,h("tr",null,["اليوم","الحضور","الانصراف","الحالة"].map(x=>h("th",{text:x})))),
+          h("tbody",null,m.rows.slice().reverse().map(r=>h("tr",null,h("td",{text:fmtDate(r.date)}),h("td",{class:"mono",text:fmtT(r.inMin)}),h("td",{class:"mono",text:fmtT(r.outMin)}),
+            h("td",null,h("div",{class:"row"},chip(r.status,r.status==="late"?`متأخر ${fmtDur(r.late)}`:null),r.ded?chip("abs",`خصم ${fmtDed(r.ded)}`):null,r.ot?chip("ok",`إضافي ${fmtDur(r.ot)}`):null,r.early?chip("late",`بدري ${fmtDur(r.early)}`):null,r.flags?h("span",{class:"chip c-noout",title:r.flags},"⚠ مشبوه"):null))))))));}
+    catch(err){body.replaceChildren(h("div",{class:"empty-state",text:errText(err)}));}};
+  month.onchange=load;dlg.showModal();load();}
+
+function tabStaff(){
+  const pend=pendingEmps(),all=S.ad.emps.filter(e=>e.status!=="pending");
+  const rb=h("button",{class:"btn sm",text:"تحديث"});rb.onclick=()=>reloadAdmin(rb);
+  const pendBox=h("div",{class:"panel"},h("div",{class:"spread"},h("h2",{text:"طلبات انضمام"}),rb),
+    pend.length?h("div",{class:"list"},pend.map(e=>{const sel=branchSelect("pb-"+e.email,e.branchId,false);sel.style.width="auto";
+      const b=h("button",{class:"btn primary sm",text:"موافقة"});
+      b.onclick=async()=>{b.disabled=true;try{const u=await api("empUpdate",{email:e.email,status:"active",branchId:sel.value});Object.assign(e,u);renderTabs();renderTab(false);}catch(err){b.disabled=false;alert(errText(err));}};
+      return h("div",{class:"item"},h("div",{class:"main"},h("span",{style:"font-weight:600",text:e.name}),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),S.viewer?h("div",{class:"row"},h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}),chip("wait","مستني موافقة المدير")):h("div",{class:"row"},sel,b));}))
+    :h("div",{class:"empty-state",text:"مفيش طلبات جديدة. أي موظف يدخل اللينك ويسجّل بياناته هيظهر هنا."}));
+  const listBox=h("div",{class:"panel"},h("h2",{text:`الموظفين (${all.length})`}),
+    all.length?h("div",{class:"list"},all.map(e=>{const act=e.status==="active";
+      const sel=branchSelect("sb-"+e.email,e.branchId,false,async ev=>{const v=ev.target.value;try{Object.assign(e,await api("empUpdate",{email:e.email,branchId:v}));}catch(err){alert(errText(err));ev.target.value=e.branchId;}});sel.style.width="auto";
+      const tg=h("button",{class:"btn sm"+(act?" danger":""),text:act?"إيقاف":"تفعيل"});
+      tg.onclick=async()=>{tg.disabled=true;try{Object.assign(e,await api("empUpdate",{email:e.email,status:act?"inactive":"active"}));renderTab(false);}catch(err){tg.disabled=false;alert(errText(err));}};
+      let dev;if(S.viewer)dev=h("span",{class:"chip "+(e.hasDevice?"c-ok":"c-wait")},e.hasDevice?"📱 مربوط":"📱 لسه مش مربوط");
+      else if(e.hasDevice){dev=h("button",{class:"btn sm",title:"لو الموظف غيّر موبايله أو مسح بيانات المتصفح",text:"📱 فك ربط الموبايل"});
+        dev.onclick=async()=>{if(!confirm(`تفك ربط موبايل ${e.name}؟ أول تسجيل جاي هيربط الحساب بالموبايل اللي هيسجّل منه.`))return;dev.disabled=true;try{Object.assign(e,await api("empUpdate",{email:e.email,resetDevice:true}));renderTab(false);}catch(err){dev.disabled=false;alert(errText(err));}};}
+      else dev=h("span",{class:"chip c-wait",title:"هيتربط تلقائي بأول موبايل يسجّل منه"},"📱 لسه مش مربوط");
+      return h("div",{class:"item"},h("div",{class:"main"},nameBtn(e),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),h("div",{class:"row"},act?null:chip("off","موقوف"),dev,S.viewer?h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}):[sel,tg]));}))
+    :h("div",{class:"empty-state",text:"لسه مفيش حد اتوافق عليه."}));
+  return h("div",{class:"wrap",style:"gap:14px"},pendBox,listBox);}
+function tabLeaves(){
+  const nameOf=em=>(S.ad.emps.find(e=>e.email===em)||{name:em}).name;
+  const L=S.ad.leaves.slice().sort((a,b)=>((a.status==="pending")===(b.status==="pending")?(b.createdAt||"").localeCompare(a.createdAt||""):(a.status==="pending"?-1:1)));
+  const rb=h("button",{class:"btn sm",text:"تحديث"});rb.onclick=()=>reloadAdmin(rb);
+  return h("div",{class:"panel"},h("div",{class:"spread"},h("h2",{text:"طلبات الإجازات والأذونات"}),rb),
+    L.length?h("div",{class:"list"},L.map(l=>{const n=datesBetween(l.from,l.to).length;
+      const decide=async(st,btns)=>{btns.forEach(b=>b.disabled=true);try{Object.assign(l,await api("leaveDecide",{id:l.id,status:st}));renderTab(false);renderTabs();}catch(err){btns.forEach(b=>b.disabled=false);alert(errText(err));}};
+      let act;if(l.status==="pending"&&S.viewer)act=chip("wait","مستني رد المدير");
+      else if(l.status==="pending"){const a=h("button",{class:"btn primary sm",text:"موافقة"}),r=h("button",{class:"btn sm danger",text:"رفض"});a.onclick=()=>decide("approved",[a,r]);r.onclick=()=>decide("rejected",[a,r]);act=h("div",{class:"row"},a,r);}
+      else act=chip(l.status==="approved"?"ok":"abs",l.status==="approved"?"اتوافق":"اترفض");
+      return h("div",{class:"item"},h("div",{class:"main"},h("span",null,h("b",{text:nameOf(l.email)})," · ",LEAVE_TYPES[l.type]||l.type," · ",h("span",{class:"num",text:`${n} ${n===1?"يوم":"أيام"}`})),
+        h("span",{class:"small muted",text:l.from===l.to?fmtDate(l.from):`${fmtDate(l.from)} – ${fmtDate(l.to)}`}),l.reason?h("span",{class:"small",text:l.reason}):null),act);}))
+    :h("div",{class:"empty-state",text:"مفيش طلبات إجازة."}));}
+let lastReport=null;
+function tabReport(){
+  const cn=nowIn("Africa/Cairo");const out=h("div",{id:"repOut"},h("div",{class:"empty-state",text:"اختار الشهر واضغط \"اعمل التقرير\"."}));
+  const m=h("input",{id:"repMonth",type:"month",value:cn.date.slice(0,7)});
+  const sel=branchSelect("repBranch","",true);
+  const go=h("button",{class:"btn primary",text:"اعمل التقرير"});
+  go.onclick=async()=>{go.disabled=true;out.replaceChildren(h("div",{class:"empty-state",text:"بنجمع البيانات…"}));try{await buildReport(m.value,sel.value,out);}catch(e){out.replaceChildren(h("div",{class:"empty-state",text:errText(e)}));}go.disabled=false;};
+  return h("div",{class:"panel"},h("h2",{text:"التقرير الشهري للمرتبات"}),
+    h("div",{class:"grid2"},h("label",{class:"f"},"الشهر",m),h("label",{class:"f"},"الفرع",sel),h("div",{class:"f",style:"justify-content:flex-end"},go)),out);}
+function dailyChart(dates,series){
+  const W=720,H=210,pl=30,pr=6,pt=10,pb=26,n=dates.length,iw=W-pl-pr,ih=H-pt-pb;
+  const max=Math.max(1,...series.flatMap(s=>s.vals));const step=max<=4?1:Math.ceil(max/4);const top=Math.ceil(max/step)*step;
+  const ns="http://www.w3.org/2000/svg",el=(t,a,txt)=>{const x=document.createElementNS(ns,t);for(const k in a)x.setAttribute(k,a[k]);if(txt!=null)x.textContent=txt;return x;};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"التأخير والغياب يوم بيوم"});
+  for(let v=0;v<=top;v+=step){const y=pt+ih-ih*v/top;svg.append(el("line",{x1:pl,x2:W-pr,y1:y,y2:y,style:"stroke:var(--line);stroke-width:1"}));svg.append(el("text",{x:pl-6,y:y+4,"text-anchor":"end",style:"fill:var(--muted);font-size:11px"},String(v)));}
+  const gw=iw/n,bw=Math.max(2,Math.min(14,gw*0.36));
+  dates.forEach((d,i)=>{const cx=pl+gw*i+gw/2;
+    series.forEach((s,k)=>{const v=s.vals[i];if(!v)return;const bh=ih*v/top,x=cx+(k-series.length/2)*bw;const r=el("rect",{x,y:pt+ih-bh,width:bw-1,height:bh,rx:2,style:`fill:${s.color}`});r.append(el("title",{},`${fmtDate(d)}: ${s.name} ${v}`));svg.append(r);});
+    const day=+d.slice(8);if(n<=16||day===1||day%Math.ceil(n/15)===0)svg.append(el("text",{x:cx,y:H-8,"text-anchor":"middle",style:"fill:var(--muted);font-size:11px"},String(day)));});
+  return h("div",{class:"panel chart"},h("div",{class:"spread"},h("h3",{text:"التأخير والغياب يوم بيوم"}),h("div",{class:"legend"},series.map(s=>h("span",null,h("i",{style:`background:${s.color}`}),s.name)))),svg);}
+async function buildReport(ym,bf,out){
+  if(!ym)return;const d=await repData(ym);
+  const bOf=id=>d.branches.find(b=>b.id===id)||null;
+  const emps=d.employees.filter(e=>e.status!=="pending"&&(!bf||e.branchId===bf));
+  const rows=emps.map(e=>{const br=bOf(e.branchId),now=nowIn(br?br.tz:"Africa/Cairo");
+    const jd=joinDate(e),start=jd>ym+"-01"?jd:ym+"-01",end=monthEnd(ym),last=end<now.date?end:now.date;
+    const days={};d.attendance.filter(a=>a.email===e.email).forEach(a=>days[a.date]=a);
+    const ls=approvedLeaveSet(d.leaves.filter(l=>l.email===e.email));
+    const ev=datesBetween(start,last).map(x=>evalDay(x,days[x],br,ls,now));
+    const t=summarize(ev,now);
+    t.flagged=Object.values(days).filter(a=>a.flags).length;
+    return{e,name:e.name,branch:br?br.name:"—",t,ev};}).sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  if(ym+"-01">nowIn("Africa/Cairo").date){out.replaceChildren(h("div",{class:"empty-state",text:"الشهر ده لسه مجاش."}));return;}
+  lastReport={ym,rows};
+  if(!rows.length){out.replaceChildren(h("div",{class:"empty-state",text:"مفيش موظفين في الفرع ده."}));return;}
+  const lastDay=(()=>{const e=monthEnd(ym),t=nowIn("Africa/Cairo").date;return e<t?e:t;})();
+  const dates=datesBetween(ym+"-01",lastDay),lateV=dates.map(()=>0),absV=dates.map(()=>0);
+  rows.forEach(r=>r.ev.forEach(x=>{const i=dates.indexOf(x.date);if(i<0)return;if(x.late)lateV[i]++;if(x.status==="abs")absV[i]++;}));
+  const chart=dailyChart(dates,[{name:"متأخرين",color:"var(--warn)",vals:lateV},{name:"غايبين",color:"var(--bad)",vals:absV}]);
+  const cols=[["الموظف",r=>r.name,"name"],["الفرع",r=>r.branch],["أيام العمل",r=>r.t.workdays],["حضور",r=>r.t.present],["غياب",r=>r.t.abs],["إجازات",r=>r.t.leave],["مرات التأخير",r=>r.t.lateN],["التأخير",r=>fmtDur(r.t.lateMin)],["خصم (يوم)",r=>r.t.ded],["انصراف بدري",r=>fmtDur(r.t.early)],["إضافي",r=>fmtDur(r.t.ot)],["ساعات العمل",r=>fmtDur(r.t.worked)],["بدون انصراف",r=>r.t.noout],["تسجيلات مشبوهة",r=>r.t.flagged]];
+  out.replaceChildren(h("div",{class:"wrap",style:"gap:10px"},
+    h("div",{class:"spread"},h("span",{class:"small muted",text:`شهر ${fmtDate(ym+"-01",{weekday:undefined,day:undefined,month:"long",year:"numeric"})}`}),h("button",{class:"btn sm",text:"تنزيل Excel (CSV)",onclick:exportCsv})),
+    h("div",{class:"tablewrap"},h("table",null,h("thead",null,h("tr",null,cols.map(c=>h("th",{text:c[0]})))),h("tbody",null,rows.map(r=>h("tr",null,cols.map(c=>c[2]==="name"?h("td",{class:"name"},nameBtn(r.e)):h("td",{text:String(c[1](r))}))))))),
+    chart,
+    h("p",{class:"small muted",text:"التأخير بيتحسب من ميعاد بداية الدوام لو الموظف جه بعد فترة السماح. أي شغل في يوم الإجازة الأسبوعية بيتحسب إضافي. الخصم: تأخير أكتر من نص ساعة ربع يوم، أكتر من ساعة نص يوم، ساعتين أو أكتر (الساعة 11 في مصر، 2 الضهر في الرياض) يوم كامل. الغياب من غير إجازة متوافق عليها يومين عن كل يوم."})));}
+function exportCsv(){
+  if(!lastReport)return;
+  const head=["الموظف","الفرع","أيام العمل","حضور","غياب","إجازات","مرات التأخير","دقائق التأخير","إجمالي الخصم (يوم)","دقائق الانصراف البدري","دقائق الإضافي","ساعات العمل","أيام بدون انصراف","تسجيلات مشبوهة"];
+  const esc=v=>{const s=String(v);return/[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
+  const lines=[head].concat(lastReport.rows.map(r=>[r.name,r.branch,r.t.workdays,r.t.present,r.t.abs,r.t.leave,r.t.lateN,r.t.lateMin,r.t.ded,r.t.early,r.t.ot,(r.t.worked/60).toFixed(2),r.t.noout,r.t.flagged]));
+  const blob=new Blob(["﻿"+lines.map(l=>l.map(esc).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const a=h("a",{href:URL.createObjectURL(blob),download:`attendance-${lastReport.ym}.csv`});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
+function tabSettings(){
+  let list=branches().map(b=>Object.assign({},b,{off:(b.off||[]).slice(),lat:b.lat??"",lng:b.lng??""}));
+  const msg=h("div",{class:"msg"});const box=h("div",{class:"wrap",style:"gap:12px;max-width:none;width:100%"});
+  function draw(){box.replaceChildren(...list.map((b,i)=>{
+    const locMsg=h("span",{class:"small muted"});
+    const here=h("button",{class:"btn sm",type:"button",text:"📍 استخدم موقعي الحالي"});
+    here.onclick=async()=>{here.disabled=true;locMsg.textContent="بنحدد موقعك…";
+      try{const c=await getPos();b.lat=+c.latitude.toFixed(6);b.lng=+c.longitude.toFixed(6);draw();msg.className="msg";msg.textContent=`اتحدد موقع ${b.name||"الفرع"} (دقة ${Math.round(c.accuracy)} متر). متنساش تضغط حفظ.`;}
+      catch(e){locMsg.textContent=errText(e);here.disabled=false;}};
+    return h("div",{class:"branchbox"},
+      h("div",{class:"grid2"},
+        h("label",{class:"f"},"اسم الفرع",h("input",{value:b.name||"",oninput:e=>b.name=e.target.value})),
+        h("label",{class:"f"},"بداية الدوام",h("input",{type:"time",value:b.start||"09:00",oninput:e=>b.start=e.target.value})),
+        h("label",{class:"f"},"نهاية الدوام",h("input",{type:"time",value:b.end||"18:00",oninput:e=>b.end=e.target.value})),
+        h("label",{class:"f"},"فترة السماح (دقيقة)",h("input",{type:"number",min:"0",max:"120",value:String(b.grace??15),oninput:e=>b.grace=Math.max(0,+e.target.value||0)})),
+        h("label",{class:"f"},"التوقيت",h("select",{onchange:e=>b.tz=e.target.value},Object.entries(TZS).map(([k,t])=>{const o=h("option",{value:k},t);if((b.tz||"Africa/Cairo")===k)o.selected=true;return o;})))),
+      h("div",{class:"f"},"أيام الإجازة الأسبوعية",h("div",{class:"days"},WD.map((d,wd)=>h("label",null,h("input",{type:"checkbox",checked:b.off.includes(wd),onchange:e=>{if(e.target.checked){if(!b.off.includes(wd))b.off.push(wd);}else b.off=b.off.filter(x=>x!==wd);}}),d)))),
+      isOnline(b)?h("div",{class:"small muted",text:"🏠 الفرع ده للي شغالين من البيت: التسجيل من أي مكان من غير GPS، والحساب لسه مربوط بموبايل واحد."}):h("div",{class:"f"},"مكان الفرع (للـ GPS)",
+        h("div",{class:"grid2"},
+          h("label",{class:"f"},"خط العرض (Latitude)",h("input",{class:"coords",inputmode:"decimal",value:String(b.lat),placeholder:"مثال: 30.04442",oninput:e=>b.lat=e.target.value.trim()})),
+          h("label",{class:"f"},"خط الطول (Longitude)",h("input",{class:"coords",inputmode:"decimal",value:String(b.lng),placeholder:"مثال: 31.23571",oninput:e=>b.lng=e.target.value.trim()})),
+          h("label",{class:"f"},"المسافة المسموحة (متر)",h("input",{type:"number",min:"30",max:"1000",value:String(b.radius||150),oninput:e=>b.radius=+e.target.value||150}))),
+        h("div",{class:"row"},here,hasLoc(b)?h("a",{href:`https://www.google.com/maps?q=${b.lat},${b.lng}`,target:"_blank",rel:"noopener",class:"small",text:"اتأكد من المكان على الخريطة"}):h("span",{class:"chip c-abs",text:"الموقع مش متحدد"}),locMsg)),
+      isOnline(b)?null:h("div",null,h("button",{class:"btn sm danger",type:"button",text:"حذف الفرع",onclick:()=>{if(confirm(`تحذف فرع ${b.name}؟`)){list.splice(i,1);draw();}}})));}),
+    list.length?"":h("div",{class:"empty-state",text:"ضيف أول فرع عشان الموظفين يقدروا يختاروه."}));}
+  draw();
+  const save=h("button",{class:"btn primary",text:"حفظ"});
+  save.onclick=async()=>{if(list.some(b=>!String(b.name||"").trim())){msg.className="msg err";msg.textContent="كل فرع لازم يكون له اسم.";return;}
+    if(list.some(b=>hm(b.end)<=hm(b.start))){msg.className="msg err";msg.textContent="نهاية الدوام لازم تكون بعد بدايته.";return;}
+    save.disabled=true;try{S.config.branches=await api("saveBranches",{branches:list.map(b=>({id:b.id,name:String(b.name).trim(),start:b.start||"09:00",end:b.end||"18:00",grace:+b.grace||0,off:b.off.slice().sort(),tz:b.tz||"Africa/Cairo",lat:b.lat,lng:b.lng,radius:+b.radius||150}))});
+      list=branches().map(b=>Object.assign({},b,{off:(b.off||[]).slice(),lat:b.lat??"",lng:b.lng??""}));draw();renderTabs();msg.className="msg good";msg.textContent="اتحفظ.";}
+    catch(e){msg.className="msg err";msg.textContent=errText(e);}save.disabled=false;};
+  return h("div",{class:"panel"},h("h2",{text:"الفروع ومواعيد الدوام"}),
+    h("p",{class:"small muted",text:"المواعيد دي هي اللي بيتحسب عليها التأخير والإضافي. لتحديد مكان الفرع: اقف جوه الفرع بالموبايل واضغط \"استخدم موقعي الحالي\" وبعدين حفظ."}),box,
+    h("div",{class:"row"},h("button",{class:"btn",type:"button",text:"+ إضافة فرع",onclick:()=>{list.push({id:"",name:"",start:"09:00",end:"17:00",grace:15,off:[5],tz:"Africa/Cairo",lat:"",lng:"",radius:150});draw();}}),save),msg);}
+
+/* ---------- go ---------- */
+S.token=loadToken();
+if(S.token)start();else showSignIn();
+})();
+</script>
 </body>
 </html>

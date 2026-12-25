@@ -1,0 +1,18 @@
+{
+  "id": "/attendance/",
+  "name": "حضور أفندينا موتورز",
+  "short_name": "حضور أفندينا",
+  "description": "تسجيل الحضور والانصراف لموظفي أفندينا موتورز",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/attendance/?source=app",
+  "scope": "/attendance/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#002838",
+  "theme_color": "#002838",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

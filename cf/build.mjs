@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const W = "https://afandina-photos.mahmoudkotb199.workers.dev";
-const BATCH = 16, LANES = 6, ROUNDS = 8, BUDGET_MS = 11 * 60 * 1000;
+const BATCH = 8, LANES = 3, ROUNDS = 8, BUDGET_MS = 11 * 60 * 1000;
 const t0 = Date.now();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
