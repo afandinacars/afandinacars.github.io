@@ -1802,7 +1802,7 @@ function autoPlay(track,n,getI,id){clearInterval(_apT);const cn=navigator.connec
   _apT=setInterval(()=>{if(!track.isConnected||!$("detail").open){clearInterval(_apT);return}
     if(document.hidden||$("viewer").open)return;const r=track.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;
     const i=(getI()+1)%n,s=track.children[i],im=s&&s.querySelector("img.fg");if(im&&!im.complete){warm(i);return}
-    goSlide(track,i,i>0);warm((i+1)%n)},1000)}
+    goSlide(track,i,i>0);warm((i+1)%n)},2000)}
 function goSlide(track,i,smooth){const s=track.children[i];if(!s)return;
   const x=s.offsetLeft-track.offsetLeft;track.scrollTo({left:x,behavior:smooth&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto"})}
 function navBtns(track,count,getI){if(count<2)return[];
