@@ -607,14 +607,14 @@ function lock(){{if(h.naturalWidth&&!h.style.aspectRatio)h.style.aspectRatio=h.n
 function mark(k){{g.forEach(function(x,j){{x.classList.toggle("on",j===k)}})}}
 function stop(){{clearInterval(t);t=0;if(h)h.style.opacity=""}}
 g.forEach(function(i,k){{i.addEventListener("click",function(){{if(!h)return;stop();lock();h.style.aspectRatio="";n=k;mark(k);h.src=i.dataset.full;h.scrollIntoView({{behavior:"smooth",block:"center"}})}})}});
-/* the main photo turns through the car's photos every second: it stops at the first touch, waits while it is off screen,
+/* the main photo turns through the car's photos every 2 seconds: it stops at the first touch, waits while it is off screen,
    and never starts for a visitor who asked for less motion or for data saving */
 if(!h||g.length<2||(cn&&cn.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 ["pointerdown","touchstart"].forEach(function(k){{h.addEventListener(k,stop,{{passive:true,once:true}})}});
 h.style.transition="opacity .3s";mark(0);
 t=setInterval(function(){{if(document.hidden||!h.complete||!h.naturalWidth)return;var r=h.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;
 var k=(n+1)%g.length,u=innerWidth<=900?(g[k].currentSrc||g[k].src):g[k].dataset.full,p=new Image();
-p.onload=function(){{if(!t)return;lock();h.style.opacity=".15";setTimeout(function(){{if(!t)return;n=k;mark(k);h.src=u;h.style.opacity=""}},300)}};p.src=u}},1000)}})();
+p.onload=function(){{if(!t)return;lock();h.style.opacity=".15";setTimeout(function(){{if(!t)return;n=k;mark(k);h.src=u;h.style.opacity=""}},300)}};p.src=u}},2000)}})();
 (function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
 try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{method:"POST",mode:"cors",keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script>
 </body></html>"""

@@ -575,7 +575,7 @@ GRID_NEW = ('const my=++_rg,first=_boot&&location.hash.length<2?6:list.length;_b
             'grid.replaceChildren(...(list.length?list.slice(0,first).map(card):')
 
 
-# A car's photos turn by themselves every second once its window is open. They stop for good (for that car) at the
+# A car's photos turn by themselves every 2 seconds once its window is open. They stop for good (for that car) at the
 # first touch, click, wheel or key on the photos; they wait while the photos are off screen, the tab is hidden or the
 # full-screen viewer is open; and never start for a visitor who asked for less motion or for data saving.
 # Each next photo is fetched one step ahead, and the turn waits for it to arrive.
@@ -590,7 +590,7 @@ AUTO_FN = ('let _apT=0,_apOff="";\n'
            '  _apT=setInterval(()=>{if(!track.isConnected||!$("detail").open){clearInterval(_apT);return}\n'
            '    if(document.hidden||$("viewer").open)return;const r=track.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;\n'
            '    const i=(getI()+1)%n,s=track.children[i],im=s&&s.querySelector("img.fg");if(im&&!im.complete){warm(i);return}\n'
-           '    goSlide(track,i,i>0);warm((i+1)%n)},1000)}\n')
+           '    goSlide(track,i,i>0);warm((i+1)%n)},2000)}\n')
 THUMB_OLD = 'if(b&&b.scrollIntoView)b.scrollIntoView({block:"nearest",inline:"nearest"})'
 THUMB_NEW = 'if(b&&thumbs.scrollTo)thumbs.scrollTo({left:b.offsetLeft-thumbs.offsetLeft-(thumbs.clientWidth-b.offsetWidth)/2,behavior:"smooth"})'
 
