@@ -686,7 +686,10 @@ function tabStaff(){
     pend.length?h("div",{class:"list"},pend.map(e=>{const sel=branchSelect("pb-"+e.email,e.branchId,false);sel.style.width="auto";
       const b=h("button",{class:"btn primary sm",text:"موافقة"});
       b.onclick=async()=>{b.disabled=true;try{const u=await api("empUpdate",{email:e.email,status:"active",branchId:sel.value});Object.assign(e,u);renderTabs();renderTab(false);}catch(err){b.disabled=false;alert(errText(err));}};
-      return h("div",{class:"item"},h("div",{class:"main"},h("span",{style:"font-weight:600",text:e.name}),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),S.viewer?h("div",{class:"row"},h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}),chip("wait","مستني موافقة المدير")):h("div",{class:"row"},sel,b));}))
+      const x=h("button",{class:"btn sm danger",text:"حذف الطلب"});
+      x.onclick=async()=>{if(!confirm(`تحذف طلب ${e.name} (${e.email})؟`))return;x.disabled=b.disabled=true;
+        try{await api("reqDelete",{email:e.email});S.ad.emps=S.ad.emps.filter(v=>v.email!==e.email);renderTabs();renderTab(false);}catch(err){x.disabled=b.disabled=false;alert(errText(err));}};
+      return h("div",{class:"item"},h("div",{class:"main"},h("span",{style:"font-weight:600",text:e.name}),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),S.viewer?h("div",{class:"row"},h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}),chip("wait","مستني موافقة المدير")):h("div",{class:"row"},sel,b,x));}))
     :h("div",{class:"empty-state",text:"مفيش طلبات جديدة. أي موظف يدخل اللينك ويسجّل بياناته هيظهر هنا."}));
   const listBox=h("div",{class:"panel"},h("h2",{text:`الموظفين (${all.length})`}),
     all.length?h("div",{class:"list"},all.map(e=>{const act=e.status==="active";
