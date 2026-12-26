@@ -303,9 +303,14 @@ const START_DATE="2026-12-24";
 function joinDate(e){const j=e&&e.createdAt?nowIn("Africa/Cairo",new Date(e.createdAt)).date:"";return j>START_DATE?j:START_DATE;}
 /* فرع الأونلاين: تسجيل من أي مكان من غير GPS (نفس الـ id في Code.gs) */
 function isOnline(b){return !!b&&b.id==="b-online";}
+/* استثناء: أيام معينة الموظف يسجّل فيها من البيت (تبويب HomeDays في الشيت) */
+function homeToday(b){return !!b&&(S.me.home||[]).includes(wday(nowIn(b.tz).date));}
+function noGps(b){return isOnline(b)||homeToday(b);}
 function hasLoc(b){return isOnline(b)||b&&b.lat!=null&&b.lng!=null&&b.lat!==""&&b.lng!=="";}
 
 /* ---------- day evaluation (same rules as before) ---------- */
+function homeChip(email){const x=(S.ad.home||[]).find(v=>v.email===email);if(!x||!x.days.length)return null;
+  return h("span",{class:"chip c-ok",title:"بيسجّل من البيت في الأيام دي"},"🏠 "+x.days.map(d=>["الأحد","الاتنين","التلات","الأربع","الخميس","الجمعة","السبت"][d]).join("، ")+" من البيت");}
 function evalDay(date,day,branch,leaveSet,now){
   const wd=wday(date),off=!!(branch&&Array.isArray(branch.off)&&branch.off.includes(wd));
   const r={date,status:"future",late:0,ded:0,early:0,ot:0,worked:0,off,inMin:null,outMin:null,workday:!off};
@@ -411,6 +416,7 @@ function startWatch(){if(watchId!==null||!navigator.geolocation)return;
   try{watchId=navigator.geolocation.watchPosition(p=>{S.pos=p.coords;S.posAt=Date.now();S.posErr=null;updDist();},e=>{S.posErr=e.code;updDist();},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}catch(_){}}
 function stopWatch(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId);}catch(_){}watchId=null;}}
 function distInfo(br){
+  if(!isOnline(br)&&homeToday(br))return{cls:"d-ok",t:"🏠 النهارده تقدر تسجّل من البيت من غير GPS"};
   if(isOnline(br))return{cls:"d-ok",t:"🏠 شغل أونلاين: سجّل من أي مكان من غير GPS"};
   if(!navigator.geolocation)return{cls:"d-bad",t:"⚠ المتصفح ده مش بيدعم تحديد الموقع"};
   if(S.posErr===1)return{cls:"d-bad",t:"⚠ الموقع مقفول: اسمح للصفحة بالموقع وافتح الـ GPS"};
@@ -426,9 +432,9 @@ function notice(title,body){$("view").replaceChildren(h("div",{class:"panel"},h(
 function applyMe(d){
   S.email=d.email;S.admin=!!d.admin;S.viewer=!!d.viewer;$("mAdmin").textContent=S.viewer?"الداشبورد (اطلاع فقط)":"لوحة الإدارة";S.config.branches=d.branches||[];
   if(d.serverNow)S.skew=new Date(d.serverNow).getTime()-Date.now();
-  S._me=d;S.me.emp=d.employee;S.me.days={};(d.days||[]).forEach(x=>S.me.days[x.date]=x);S.me.leaves=d.leaves||[];}
+  S._me=d;S.me.emp=d.employee;S.me.home=d.homeDays||[];S.me.days={};(d.days||[]).forEach(x=>S.me.days[x.date]=x);S.me.leaves=d.leaves||[];}
 async function refreshMe(){applyMe(await api("me"));saveCache();}
-function applyAdmin(d){S._ad=d;S.config.branches=d.branches;S.ad.emps=d.employees;S.ad.att=(d.attendance||[]).filter(a=>a.date>=START_DATE);S.ad.leaves=d.leaves;S.ad.at=new Date(d._at||Date.now());}
+function applyAdmin(d){S._ad=d;S.ad.home=d.home||[];S.config.branches=d.branches;S.ad.emps=d.employees;S.ad.att=(d.attendance||[]).filter(a=>a.date>=START_DATE);S.ad.leaves=d.leaves;S.ad.at=new Date(d._at||Date.now());}
 async function loadAdmin(){const d=await api("admin");d._at=Date.now();applyAdmin(d);saveCache();}
 /* last data seen on this device: shown instantly on open, then refreshed in the background */
 const CACHE_KEY="afandina_cache_v1";
@@ -545,8 +551,8 @@ function fillEmployee(){
   const st=statusOf(ev,day,br,now);
   const punch=h("div",{class:"punch"});const msg=h("div",{class:punchMsg?punchMsg.cls:"msg",text:punchMsg?punchMsg.t:""});
   const doPunch=async(action,b)=>{
-    if(busy)return;busy=true;b.disabled=true;b.textContent=isOnline(br)?"بنسجّل…":"بنحدد موقعك…";punchMsg=null;msg.textContent="";
-    try{let c={};if(!isOnline(br)){const fresh=S.pos&&Date.now()-(S.posAt||0)<15000&&S.pos.accuracy<=150;c=fresh?S.pos:await getPos();if(!fresh){S.pos=c;S.posAt=Date.now();}}b.textContent="بنسجّل…";
+    if(busy)return;busy=true;b.disabled=true;b.textContent=noGps(br)?"بنسجّل…":"بنحدد موقعك…";punchMsg=null;msg.textContent="";
+    try{let c={};if(!noGps(br)){const fresh=S.pos&&Date.now()-(S.posAt||0)<15000&&S.pos.accuracy<=150;c=fresh?S.pos:await getPos();if(!fresh){S.pos=c;S.posAt=Date.now();}}b.textContent="بنسجّل…";
       const rec=await api(action,{lat:c.latitude,lng:c.longitude,acc:c.accuracy,device:deviceId()});
       me.days[rec.date]=rec;punchMsg={cls:"msg good",t:`${action==="checkin"?"اتسجّل حضورك":"اتسجّل انصرافك"} الساعة ${fmtT(action==="checkin"?rec.inMin:rec.outMin)} ✓`};}
     catch(e){punchMsg={cls:"msg err",t:errText(e)};}
@@ -559,7 +565,7 @@ function fillEmployee(){
       b.onclick=()=>{if(!confirmOut){confirmOut=true;fillEmployee();setTimeout(()=>{if(confirmOut){confirmOut=false;if(S.stage==="active")fillEmployee();}},5000);return;}confirmOut=false;doPunch("checkout",b);};
       punch.append(b);
       if(ev.ded)punch.append(h("div",{class:"row",style:"justify-content:center"},chip("abs",`خصم ${fmtDed(ev.ded)}`)));}
-    if(isOnline(br))stopWatch();else startWatch();
+    if(noGps(br))stopWatch();else startWatch();
   }else{
     stopWatch();
     if(day&&day.outMin!=null)punch.append(h("div",{class:"row",style:"justify-content:center"},h("span",{class:"small muted",text:`اشتغلت ${fmtDur(ev.worked)}`}),ev.ot?chip("ok",`إضافي ${fmtDur(ev.ot)}`):null,ev.early?chip("late",`انصراف بدري ${fmtDur(ev.early)}`):null,ev.ded?chip("abs",`خصم ${fmtDed(ev.ded)}`):null));
@@ -691,7 +697,7 @@ function tabStaff(){
       else if(e.hasDevice){dev=h("button",{class:"btn sm",title:"لو الموظف غيّر موبايله أو مسح بيانات المتصفح",text:"📱 فك ربط الموبايل"});
         dev.onclick=async()=>{if(!confirm(`تفك ربط موبايل ${e.name}؟ أول تسجيل جاي هيربط الحساب بالموبايل اللي هيسجّل منه.`))return;dev.disabled=true;try{Object.assign(e,await api("empUpdate",{email:e.email,resetDevice:true}));renderTab(false);}catch(err){dev.disabled=false;alert(errText(err));}};}
       else dev=h("span",{class:"chip c-wait",title:"هيتربط تلقائي بأول موبايل يسجّل منه"},"📱 لسه مش مربوط");
-      return h("div",{class:"item"},h("div",{class:"main"},nameBtn(e),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),h("div",{class:"row"},act?null:chip("off","موقوف"),dev,S.viewer?h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}):[sel,tg]));}))
+      return h("div",{class:"item"},h("div",{class:"main"},nameBtn(e),h("span",{class:"small muted mono",dir:"ltr",style:"text-align:right",text:[e.email,e.phone].filter(Boolean).join(" · ")})),h("div",{class:"row"},act?null:chip("off","موقوف"),homeChip(e.email),dev,S.viewer?h("span",{class:"small muted",text:(branchOf(e.branchId)||{}).name||""}):[sel,tg]));}))
     :h("div",{class:"empty-state",text:"لسه مفيش حد اتوافق عليه."}));
   return h("div",{class:"wrap",style:"gap:14px"},pendBox,listBox);}
 function tabLeaves(){
