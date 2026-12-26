@@ -1,7 +1,7 @@
 """Build the public GitHub Pages copy of the Afandina showroom from the artifact HTML.
 usage: python3 build_static.py <artifact_html> <repo_dir>
 Maps /_blob/<id> -> assets/<file>; car photos -> assets/cars/<id>.jpg (must be copied separately)."""
-import sys,re,os,json,hashlib
+import sys,re,os,json,hashlib,time
 src,repo=sys.argv[1],sys.argv[2]
 # optional 3rd argument: a folder of car JSON files exported from the staff dashboard's database
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
@@ -120,6 +120,29 @@ def _public_inventory(html):
     if _bare:
         print('WARN: not published, no photos yet:',', '.join(map(str,_bare)),file=sys.stderr)
         inv['cars']=[c for c in inv['cars'] if c.get('id') not in _bare]
+    # A big batch of new cars goes up in parts. Photos are copied from the admin copy one at a time, so one run takes on
+    # at most NEW_PHOTOS_MAX photos the site does not hold yet (cars added first go first); the other new cars wait in
+    # the admin copy for the next run instead of holding the whole update back. The second build of the same run (after
+    # the photos are copied) must not take on more: the note left by the first build says so for two hours.
+    _cdir=os.path.join(repo,'assets','cars'); _note=os.path.join(_cdir,'.newbatch')
+    _staffp=globals().get('STAFF_PHOTOS') or set()
+    def _lack(c):
+        return [x for ph in (c.get('photos') or []) if isinstance(ph,dict) for x in (ph.get('id'),ph.get('t'))
+                if x and x not in _staffp and not os.path.exists(os.path.join(_cdir,str(x)+'.webp')) and not os.path.exists(os.path.join(_cdir,str(x)+'.jpg'))]
+    try: _again=os.path.exists(_note) and time.time()-os.path.getmtime(_note)<7200
+    except OSError: _again=False
+    _left=0 if _again else int(os.environ.get('NEW_PHOTOS_MAX','800')); _wait=[]; _took=0
+    for c in sorted(inv['cars'],key=lambda c:(c.get('added') or 0)):
+        n=len(_lack(c))
+        if not n: continue
+        if n<=_left or (not _again and not _took and not _wait): _left-=n; _took+=n
+        else: _wait.append(c.get('id'))
+    if _wait:
+        print('WARN: %d new cars wait for the next run (their photos are not on the site yet)'%len(_wait),file=sys.stderr)
+        _w=set(_wait); inv['cars']=[c for c in inv['cars'] if c.get('id') not in _w]
+    if _took and not _again:
+        try: open(_note,'w').write(str(_took))
+        except OSError: pass
     # every published car goes public with its photos as they are: the owner (22 Dec 2026) wants no plate check here;
     # he blurs plates himself from the admin copy when he needs to
     # a car id must never carry its Encar listing number (it would show in the public URL and WhatsApp code)
