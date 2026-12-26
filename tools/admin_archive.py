@@ -13,7 +13,7 @@ The page itself deletes the archived files from its storage the next time it is 
 
 Also writes <out dir>/publish.json: a list of batches, each a list of {"as": served path, "path": file}. Publish the
 batches in order; the page (index.html + have.json) is always the LAST batch, so a cover is never marked archived
-before its small copy is in place. Last line printed: "ARCHIVE OK ..." or "ARCHIVE STOP ..." (then publish nothing).
+before its small copy is in place. The cv/ files are listed only in a run that archives a cover. Last line printed: "ARCHIVE OK ..." or "ARCHIVE STOP ..." (then publish nothing).
 """
 import base64, io, json, os, re, shutil, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -154,7 +154,7 @@ def main():
     shutil.copyfile(have_path, hv)
 
     batches, cur, size = [], [], 0
-    if covers_ok:
+    if covers_ok and n_cov:  # the small copies only change when a cover is archived
         for f in cvfiles:
             b = os.path.getsize(f['path'])
             if cur and size + b > BATCH_BYTES:
