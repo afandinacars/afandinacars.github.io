@@ -85,6 +85,8 @@ def webp_only(repo, inv):
         if not m or m.group(1) in covers:
             continue
         i = m.group(1)
+        if i + '.webp' in names and not os.path.getsize(os.path.join(d, i + '.webp')):
+            continue  # an empty copy must never replace the original
         if i + '.webp' in names and (i + '-m.webp' in names or i + '-m.jpg' not in names):
             for f in (i + '.jpg', i + '-m.jpg'):
                 if f in names and (f == i + '.jpg' or i + '-m.webp' in names):

@@ -72,6 +72,9 @@ for fn in os.listdir(cars_dir):
         continue
     f = os.path.join(cars_dir, fn)
     w = f[:-4] + '.webp'
+    # an empty copy (a run cut off while writing) counts as no copy: it is made again
+    if os.path.exists(w) and os.path.getsize(w) == 0:
+        os.remove(w)
     if is_stub(f) or (os.path.exists(w) and os.path.getmtime(w) >= os.path.getmtime(f)):
         continue
     try:
