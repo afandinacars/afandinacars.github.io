@@ -674,6 +674,12 @@ def run(repo):
         t = filter_ui.apply(repo, t)
     except Exception as e:
         print('WARN: new filter skipped, the old one stays:', e, file=sys.stderr)
+    # price-drop badge + filter and the "tell me" buttons (tools/extras.py); skipped whole if the page's code changed
+    try:
+        import extras
+        t = extras.apply(t)
+    except Exception as e:
+        print('WARN: extras skipped:', e, file=sys.stderr)
     t = instant(t)
     if t != s:
         open(p, 'w', encoding='utf-8').write(t)
