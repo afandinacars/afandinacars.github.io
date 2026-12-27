@@ -133,7 +133,7 @@ def _public_inventory(html):
                 if x and x not in _staffp and not os.path.exists(os.path.join(_cdir,str(x)+'.webp')) and not os.path.exists(os.path.join(_cdir,str(x)+'.jpg'))]
     try: _again=os.path.exists(_note) and time.time()-os.path.getmtime(_note)<7200
     except OSError: _again=False
-    _left=0 if _again else int(os.environ.get('NEW_PHOTOS_MAX','800')); _wait=[]; _took=0
+    _left=0 if _again else int(os.environ.get('NEW_PHOTOS_MAX','2400')); _wait=[]; _took=0
     for c in sorted(inv['cars'],key=lambda c:(c.get('added') or 0)):
         n=len(_lack(c))
         if not n: continue
