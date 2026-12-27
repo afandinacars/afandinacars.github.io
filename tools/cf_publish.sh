@@ -61,6 +61,10 @@ photos=$(( $(wc -l < "$tmp") - 1 ))
 git update-index --add --cacheinfo "100644,$(git hash-object -w "$tmp"),cf/photos.txt"
 git update-index --add --cacheinfo "100644,$(git hash-object -w tools/cf/build.mjs),cf/build.mjs"
 git update-index --add --cacheinfo "100644,$(git hash-object -w tools/cf/_headers),site/_headers"
+# where the pages of sold cars send their visitors (written by tools/build_static.py)
+if rules=$(git rev-parse -q --verify "$main_sha:store/redirects"); then
+  git update-index --add --cacheinfo "100644,$rules,site/_redirects"
+fi
 
 tree=$(git write-tree)
 if [ -n "$parent" ] && [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then echo "pages: nothing new"; exit 0; fi
