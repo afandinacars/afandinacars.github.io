@@ -13,14 +13,15 @@ async function page(e,u){const k=key(u),c=await caches.open(P),hit=await c.match
  if(fresh){const old=hit.clone(),v=hit.headers.get('x-v');
   e.waitUntil((async()=>{
    if(v){const h=await fetch(k,{method:'HEAD',cache:'no-store'});
-    if(h.status===404){await c.delete(k);return tell('af-gone')}
+    if(h.status===404||h.redirected){await c.delete(k);return tell('af-gone')}
     if(h.ok&&!h.redirected&&h.headers.get('x-v')===v)return}
-   const r=await get();if(r.status===404){await c.delete(k);return tell('af-gone')}if(!r.ok||r.redirected)return;const n=await keep(k,r);
+   const r=await get();if(r.status===404||r.redirected){await c.delete(k);return tell('af-gone')}if(!r.ok)return;const n=await keep(k,r);
    if(build(n)!==build(await old.text()))return tell('af-new')})().catch(()=>{}));
   return hit}
  const r=await Promise.race([get().catch(()=>null),new Promise(s=>setTimeout(()=>s(null),8000))]);
  if(!r)return hit;
  if(r.status===404){await c.delete(k);return r}
+ if(r.redirected){await c.delete(k);return Response.redirect(r.url,302)}
  if(r.ok&&!r.redirected){e.waitUntil(keep(k,r.clone()));return r}
  return hit}
 self.addEventListener('message',e=>{if(e.data==='af-home')e.waitUntil((async()=>{const k=self.location.origin+'/';if(!(await (await caches.open(P)).match(k))){const r=await fetch(k);if(r.ok)await keep(k,r)}})().catch(()=>{}))});
