@@ -299,6 +299,14 @@ async function dailyIds(skip,seatOf,say){
   const ids=[];for(let i=0;lanes.some(l=>i<l.length);i++)for(const l of lanes)if(i<l.length)ids.push(l[i]);
   return {ids:[...new Set(ids)],seen,old};
 }
+/* the file is named after what is in it: the model and how many cars (the three biggest models when there are several),
+   then the day (the owner's own clock) and a short code so two files of one day never share a name */
+function packName(got){
+  const m={};for(const c of got){const x=c.x||{},k=[x.makeEnglish,x.modelGroupEnglish].filter(Boolean).join(" ").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"cars";m[k]=(m[k]||0)+1}
+  const e=Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const head=e.length===1?e[0][0]:e.slice(0,3).map(v=>v[0]+"-"+v[1]).join("_")+(e.length>3?"_and-"+(e.length-3)+"-more-models":"");
+  return (head+"_"+got.length+"-cars_"+day+"_"+Date.now().toString(36).slice(-4)).slice(0,150)+".afpack";
+}
 async function run(daily){
   daily=daily===true;
   const want=daily?+$("n").value:W.id?1:+$("n").value,np=+$("ph").value,clean=daily||(!W.id&&$("c").checked),skip=new Set(daily?[...load(KEY),...load(KEY2)]:!W.id&&$("s").checked?[...load(KEY),...(clean?load(KEY2):[])]:[]),got=[],did=new Set(),no=[],whys={},krow={},seatOf={},since=daily?wSince(wLoad()):"";let read=0,off=0,err="",jumped=0,rent="",out=false,twin=0,pre=0,dseen=0,dold=0,olds=0,floorId=0;
@@ -344,7 +352,7 @@ async function run(daily){
   window.__afPull.last=got;
   if(daily&&!got.length){say(err||(!read?"مفيش إعلانات جديدة من يوم "+since+" في موديلاتك ("+nf(dseen)+" إعلان اتشافوا: كلهم أقدم من اليوم ده أو اتسحبوا أو اترفضوا قبل كده).":"مفيش عربية سليمة جديدة من يوم "+since+" في موديلاتك."+tally));return}
   if(!got.length){say(err||(W.id?(rent?"العربية دي ما اتسحبتش: "+rent+". الأداة مش بتسحب الإعلانات المعروضة للإيجار.":"العربية دي ما اتسحبتش."):!read&&!pre&&jumped?"كل عربيات البحث ده ("+jumped+") اتسحبت أو اترفضت قبل كده. غيّر البحث.":"ملقيتش عربيات جديدة بالشروط دي في "+(read+pre)+" عربية اتفحصت"+(jumped?" (واتخطّى "+jumped+" من قبل كده)":"")+". وسّع البحث أو شيل علامة «السليم بس»."+tally));return}
-  const f=pack(got),name="afandina-"+new Date().toISOString().slice(0,10)+"-"+got.length+"-"+Date.now().toString(36).slice(-4)+".afpack";
+  const f=pack(got),name=packName(got);
   window.__afPull.file=f;if(!window.__afPull.dry){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
   remember(KEY,got.flatMap(c=>c.x.aliasIds),8000);
   say((err?err+" — ":"")+"خلص ✓ "+got.length+" عربية في ملف "+name+" ("+(f.size/1048576).toFixed(1)+" ميجا)"+(jumped?" · اتخطّى "+jumped+" من قبل كده":"")+". ارفعه من الداشبورد."+(got.length>=want&&W.q&&!out?(daily?" لسه فيه جديد: دوس «اسحب الجديد» تاني يكمّل.":" دوس «اسحب تاني» يكمّل على اللي بعدهم."):"")+tally);
