@@ -8,9 +8,11 @@ STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
 # Mercedes, BMW, Genesis, Ford, the petrol Grandeur, and the 2022-2023 petrol/hybrid Santa Fe ship to Saudi only
 SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
 SA_ONLY_MODEL=re.compile(r'grandeur|그랜저|جراندير|جرانديور|غراندير',re.I)
+SA_ONLY_PALISADE=re.compile(r'palisade|팰리세이드|باليسيد|بالسيد|باليساد|بليسيد',re.I)
 SA_ONLY_SANTAFE=re.compile(r'santa\s*-?\s*fe|싼타페|سانتا ?في|سنتافي|سانتافيه',re.I)
 def _sa_only(c):
     if SA_ONLY.search(str(c.get('brand',''))): return True
+    if SA_ONLY_PALISADE.search(str(c.get('model',''))): return True   # the Palisade: every year and fuel
     if SA_ONLY_MODEL.search(str(c.get('model',''))) and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين'): return True
     # Santa Fe of model years 2022 and 2023, petrol or hybrid, ships to Saudi only as well
     try: y=int(float(c.get('year') or 0))
