@@ -25,7 +25,15 @@ stage() {
 save() {  # commit what is staged, if anything, and push it
   if git diff --cached --quiet; then return 1; fi
   git commit -q -m "$1"
-  git -c push.negotiate=true push -q origin HEAD:main
+  push_main
+}
+push_main() {  # main can move under a run (a scheduled job pushing its pass): bring it in and push again
+  local i
+  for i in 1 2 3; do
+    if git -c push.negotiate=true push -q origin HEAD:main; then return 0; fi
+    git -c rebase.autoStash=true pull -q --rebase origin main || return 1
+  done
+  return 1
 }
 through_git() {  # stdin: photo file names to commit here after all
   sed 's#^#assets/cars/#' | xargs -r -d '\n' git add -f --
