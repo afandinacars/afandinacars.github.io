@@ -1068,6 +1068,7 @@ _sa_brands=sorted({k["brand"] for k in _sa_cards})
 SA_FAQ=[("هل السعر المعروض شامل الجمارك والضريبة والتوصيل؟","نعم. السعر اللي تشوفه بالريال شامل سعر السيارة في كوريا والشحن والجمارك وضريبة القيمة المضافة والتخليص والتوصيل لين الرياض."),
         ("وش الماركات اللي عندكم؟","متوفر عندنا حالياً: "+"، ".join(_ar(x) for x in _sa_brands)+"، ونقدر ندوّر لك على أي موديل ثاني في كوريا."),
         ("هل السيارات مفحوصة؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص، وأغلبها معها تقرير الفحص الكوري."),
+        ("هل توصلون خارج الرياض؟","نعم، نوصّل لكل مدن المملكة: جدة، مكة، المدينة، الدمام، الخبر، الطائف، أبها، تبوك، القصيم، حائل وغيرها. السعر المعروض شامل التوصيل للرياض، وتكلفة التوصيل لمدينتك نأكدها لك قبل الحجز."),
         ("كيف يكون الدفع؟","عرض حالياً: تدفع 50% عند التعاقد و50% الباقية عند وصول السيارة."),
         ("كيف أحجز أو أشوف السيارة؟","كلمنا واتساب على 966569634665+ أو زور معرضنا في الرياض: معارض القادسية، شارع وادي السرح، حي القادسية."),
         ("ما لقيت السيارة اللي أبيها، وش أسوي؟","اطلبها من نموذج الطلب في الموقع (الماركة والموديل والسنة والميزانية) ونبحث لك عنها في كوريا ونرسل لك الخيارات.")]
@@ -1089,14 +1090,14 @@ for path,label,B,M,yt,v,b,m in _sa_models:
     rel=[(u,t) for u,t,*_ in _sa_models if u!=path and _[0]==B][:8]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟"),("saudi/","كل السيارات في السعودية")]
     _landing(path,(f"سعر {_ar(B,M)} {_yy} في السعودية — {B} {M} للبيع في الرياض" if _pt else f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا"),
              (f"سعر {_ar(B,M)} في السعودية — {B} {M} للبيع في الرياض" if _pt else f"{_ar(B,M)} للبيع في الرياض — {B} {M}"),intro,v,
-             [("saudi/","السعودية"),(f"saudi/{b}/",_ar(B)),(path,_ar(B,M))],rel+[(f"saudi/{b}/",f"كل سيارات {_ar(B)} في السعودية")],faq=_faqm+SA_FAQ[:2]+SA_FAQ[4:5],sa=True,extra=_yeartable(v,_ar(B,M),sa=True,count=_ns,base=path),
+             [("saudi/","السعودية"),(f"saudi/{b}/",_ar(B)),(path,_ar(B,M))],rel+[(f"saudi/{b}/",f"كل سيارات {_ar(B)} في السعودية")],faq=_faqm+SA_FAQ[:2]+SA_FAQ[5:6],sa=True,extra=_yeartable(v,_ar(B,M),sa=True,count=_ns,base=path),
              alt=({"ar-EG":SITE+f"cars/{b}/{m}/","ar-SA":SITE+path,"x-default":SITE+f"cars/{b}/{m}/"} if _egalso else None))
     _yearpages(v,b,m,B,M,True)
 # a page per brand for Saudi buyers ("سيارات كيا وارد كوريا"), listing its models with their Riyadh prices
-_sa_brands=[]
+_sa_bpages=[]
 for b in sorted({x[6] for x in _sa_models}):
     ms=[x for x in _sa_models if x[6]==b]; B=ms[0][2]; cs=[k for x in ms for k in x[5]]
-    path=f"saudi/{b}/"; _sa_brands.append((path,f"سيارات {_ar(B)} وارد كوريا"))
+    path=f"saudi/{b}/"; _sa_bpages.append((path,f"سيارات {_ar(B)} وارد كوريا"))
     rows="".join(f'<tr><th><a href="{SITE}{u}" style="color:var(--acc)">{_h.escape(_ar(B,M))}</a></th><td>{_ns(len(v))}</td>'
                  f'<td>{_h.escape(next((t for l,t in _mprices(v,sa=True) if l=="السعودية"),"") or "عند التواصل")}</td></tr>' for u,_,_,M,_,v,_,_ in sorted(ms,key=lambda x:-len(x[5])))
     table=f'<h2>موديلات {_h.escape(_ar(B))} المتوفرة وأسعارها في السعودية</h2><div style="overflow-x:auto"><table class="yp"><thead><tr><th>الموديل</th><th>المتوفر</th><th>السعر شامل التوصيل للرياض</th></tr></thead><tbody>{rows}</tbody></table></div>'
@@ -1110,6 +1111,34 @@ for b in sorted({x[6] for x in _sa_models}):
     _landing(path,f"سيارات {_ar(B)} وارد كوريا للبيع في الرياض — أسعار {B} في السعودية",f"سيارات {_ar(B)} وارد كوريا للبيع في السعودية",intro,cs,
              [("saudi/","السعودية"),(path,_ar(B))],[(x[0],x[1]) for x in ms]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية"),("saudi/","كل السيارات في السعودية")],
              faq=faq,extra=table,sa=True,hub=True,alt=({"ar-EG":SITE+f"cars/{b}/","ar-SA":SITE+path,"x-default":SITE+f"cars/{b}/"} if _eg else None))
+# a page per big Saudi city: the showroom is in Riyadh and the company delivers anywhere in the Kingdom (the owner
+# confirmed this on 2026-12-28). The listed price covers delivery to Riyadh; the pages say so and do not promise a
+# price to any other city. Each city shows a different slice of the cars so the pages are not copies of each other.
+SA_CITIES=[("jeddah","جدة"),("makkah","مكة المكرمة"),("madinah","المدينة المنورة"),("dammam","الدمام"),("khobar","الخبر"),
+           ("taif","الطائف"),("abha","أبها"),("tabuk","تبوك"),("buraydah","بريدة والقصيم"),("hail","حائل")]
+_sa_city_links=[(f"saudi/{sl}/",f"سيارات وارد كوريا في {nm}") for sl,nm in SA_CITIES]
+_sa_pool=[k for k in _cards if 'sa' in k["mk"]]
+if len(_sa_pool)>=20:
+    _brows="".join(f'<tr><th><a href="{SITE}{u}" style="color:var(--acc)">{_h.escape(t.replace(" وارد كوريا",""))}</a></th><td>{_ns(len(cs_))}</td>'
+                   f'<td>{_h.escape(next((x for l,x in _mprices(cs_,sa=True) if l=="السعودية"),"") or "عند التواصل")}</td></tr>'
+                   for (u,t),cs_ in ((bt,[k for k in _sa_pool if f"saudi/{k['b']}/"==bt[0]]) for bt in _sa_bpages) if cs_)
+    for _ci,(sl,nm) in enumerate(SA_CITIES):
+        path=f"saudi/{sl}/"
+        show=_hub(_sa_pool[_ci::len(SA_CITIES)],36)
+        table=(f'<h2>الماركات المتوفرة للتوصيل إلى {_h.escape(nm)}</h2><div style="overflow-x:auto"><table class="yp"><thead><tr><th>الماركة</th><th>المتوفر</th><th>السعر شامل التوصيل للرياض</th></tr></thead><tbody>{_brows}</tbody></table></div>'
+               f'<h2>كيف توصلك السيارة في {_h.escape(nm)}؟</h2><ol style="line-height:1.9;padding-inline-start:1.2rem"><li>تختار السيارة من الموقع أو تطلب موديل معيّن ونبحث لك عنه في كوريا.</li>'
+               f'<li>نرسل لك صورها وتقرير الفحص الكوري والسعر النهائي بالريال.</li><li>تتشحن من كوريا وتتخلّص جمركياً، وكل هذا داخل السعر لين الرياض.</li>'
+               f'<li>نرتب لك توصيلها إلى {_h.escape(nm)}، أو تستلمها من معرضنا في الرياض (معارض القادسية، شارع وادي السرح).</li></ol>')
+        intro=(f"تدور سيارة وارد كوريا في {nm}؟ أفندينا موتورز معرضها في الرياض وتوصّل لكل مدن المملكة، ومنها {nm}. المتوفر الحين {_ns(len(_sa_pool))} من "
+               +"، ".join(_ar(x) for x in sorted({k['brand'] for k in _sa_pool})[:8])+" وغيرها، كل سيارة بصورها والممشى ونتيجة الفحص الكوري. "
+               f"السعر المعروض بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، وتكلفة وتفاصيل التوصيل إلى {nm} نأكدها لك على الواتساب قبل ما تحجز.")
+        faq=[(f"هل توصلون السيارات إلى {nm}؟",f"نعم. معرضنا في الرياض ونوصّل لكل مدن المملكة ومنها {nm}، وتقدر كذلك تستلم السيارة من المعرض بنفسك."),
+             (f"هل السعر المعروض شامل التوصيل إلى {nm}؟",f"السعر المعروض شامل سعر السيارة والشحن من كوريا والجمارك والضريبة والتوصيل لين الرياض. تكلفة التوصيل من الرياض إلى {nm} نأكدها لك قبل الحجز."),
+             (f"هل أقدر أشوف السيارة قبل الشراء وأنا في {nm}؟","كل سيارة معروضة بصورها والممشى ونتيجة الفحص وأغلبها معها تقرير الفحص الكوري، ونرسل لك أي تفاصيل إضافية على الواتساب. ولو السيارة موجودة في معرض الرياض تقدر تزورها.")]+SA_FAQ[4:5]
+        _landing(path,f"سيارات وارد كوريا للبيع في {nm} — توصيل لكل مدن المملكة",f"سيارات وارد كوريا للبيع في {nm}",intro,show,
+                 [("saudi/","السعودية"),(path,nm)],[x for x in _sa_city_links if x[0]!=path]+_sa_bpages[:8]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية"),("saudi/","كل السيارات في السعودية")],
+                 faq=faq,extra=table,sa=True,allcards=_sa_pool,morehref=SITE+"?mk=sa#cars")
+else: _sa_city_links=[]
 # guide page
 _ex,_seen=[],set()
 for k in _sa_cards:
@@ -1214,7 +1243,7 @@ for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار 
         intro=(f"سيارات وارد كوريا (مستوردة من كوريا الجنوبية) للبيع في السعودية: {_ns(len(cs))} متوفرة الحين من "+"، ".join(_ar(x) for x in brands)+". "
                "الأسعار بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، ومعرضنا في الرياض (معارض القادسية، شارع وادي السرح). كل سيارة بصورها ومواصفاتها والممشى ونتيجة الفحص، وتقدر تطلب أي سيارة مو موجودة ونجيبها لك.")
         _landing(path,"سيارات وارد كوريا للبيع في الرياض والسعودية — السعر شامل الجمارك والتوصيل","سيارات وارد كوريا للبيع في السعودية",intro,cs,[(path,"سيارات للبيع في السعودية")],
-                 _sa_brands+[(u,t) for u,t,*_ in _sa_models]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية: كم التكلفة؟")]+[(u,t) for u,t in _landings if not u.startswith('saudi/') or u.count('/')==2 and u!="saudi/import-cost/"],faq=SA_FAQ,sa=True,hub=True,alt=_cc)
+                 _sa_bpages+_sa_city_links+[(u,t) for u,t,*_ in _sa_models]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية: كم التكلفة؟")]+[(u,t) for u,t in _landings if not u.startswith('saudi/') or u.count('/')==2 and u!="saudi/import-cost/"],faq=SA_FAQ,sa=True,hub=True,alt=_cc)
     else:
         _landing(path,f"سيارات للبيع في {where} — مستوردة من كوريا",f"سيارات مستوردة من كوريا للبيع في {where}",intro,cs,[(path,f"سيارات للبيع في {where}")],
              [(u,t) for u,t in _landings],hub=True,alt=_cc)
