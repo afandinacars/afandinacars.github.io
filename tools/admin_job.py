@@ -20,6 +20,12 @@ The Worker (tools/cf-admin/worker.js) lets that secret read and save the page fo
       (moving day, or after a change to the dashboard's code) makes both files from a page saved out of the Claude
       artifact with tools/admin_seed.py and puts them in the store, replacing what is there.
 
+  python3 -I tools/admin_job.py recode <repo> <work> <patch.py>
+      a change to the dashboard's own code. Takes the page as it is now, runs `python3 -I <patch.py> <in> <out>` on
+      its Claude form (the patch must leave the inventory alone), and stores the result as both files. Exit 3 = the
+      owner saved while this ran: nothing was changed, run it again. Keep <patch.py> out of this repository when
+      it holds wording from the dashboard's settings screens.
+
 Never commit anything from <work>, and never print the inventory: it holds internal prices.
 """
 import gzip, hashlib, json, os, re, secrets, subprocess, sys, time, urllib.error, urllib.request
@@ -212,6 +218,40 @@ def cmd_seed(repo, src, work):
     print('seeded: build copy and dashboard page are in the store (' + (r.stderr.strip().split('\n')[-1] if r.stderr else '') + ')')
 
 
+def cmd_recode(repo, work, patch):
+    outside_git(work)
+    os.makedirs(work, exist_ok=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    nonce = ticket(repo)
+    page, etag = fetch(nonce, '/admin-job/page', 'the dashboard')
+    base, _ = fetch(nonce, '/admin-job/base', 'the build copy')
+    mp, mb = inv_of(page, 'the dashboard'), inv_of(base, 'the build copy')
+    src, out = os.path.join(work, 'admin.html'), os.path.join(work, 'admin.new.html')
+    open(src, 'w', encoding='utf-8').write(base[:mb.start(2)] + mp.group(2) + base[mb.end(2):])
+    r = subprocess.run([sys.executable, '-I', patch, src, out], capture_output=True, text=True)
+    if r.returncode or not os.path.exists(out):
+        sys.exit('STOP: the patch failed: ' + (r.stderr or r.stdout).strip()[-400:])
+    new = open(out, encoding='utf-8').read()
+    if inv_of(new, 'the patched page').group(2) != mp.group(2):
+        sys.exit('STOP: the patch changed the inventory; nothing stored')
+    seed = os.path.join(work, 'seed')
+    os.makedirs(seed, exist_ok=True)
+    r = subprocess.run([sys.executable, '-I', os.path.join(here, 'admin_seed.py'), out, seed], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit('STOP: admin_seed.py failed: ' + (r.stderr or r.stdout).strip()[-300:])
+    live = open(os.path.join(seed, 'index.html.gz'), 'rb').read()
+    st, _, data = call('PUT', '/admin-job/page', nonce, live, {'content-type': 'application/gzip', 'if-match': etag})
+    if st == 409:
+        print('CONFLICT: the owner saved while this ran. Nothing was changed; run it again.')
+        sys.exit(3)
+    if st != 200:
+        sys.exit('STOP: page not stored (HTTP %s %s)' % (st, data[:80].decode('utf-8', 'replace')))
+    st, _, data = call('PUT', '/admin-job/base', nonce, gzip.compress(new.encode('utf-8'), 6, mtime=0), {'content-type': 'application/gzip'})
+    if st != 200:
+        sys.exit('STOP: the page is stored but the build copy is not (HTTP %s): run recode again' % st)
+    print('recoded: dashboard page and build copy stored')
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == 'open':
@@ -222,5 +262,7 @@ if __name__ == '__main__':
         cmd_photos(a[1], a[2])
     elif len(a) == 4 and a[0] == 'seed':
         cmd_seed(a[1], a[2], a[3])
+    elif len(a) == 4 and a[0] == 'recode':
+        cmd_recode(a[1], a[2], a[3])
     else:
         sys.exit(__doc__)

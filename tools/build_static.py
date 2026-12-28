@@ -157,10 +157,21 @@ def _public_inventory(html):
     # formula from the price before the change. Never the Korean price itself. Only a real drop (DROP_MIN of the
     # car's price or more) that happened in the last DROP_DAYS days counts, so the badge stays worth looking at.
     DROP_MIN=.03; DROP_DAYS=21
-    def _sa_p(k):
+    # Two Saudi formulas (owner, 2026-12-29): a sedan uses the numbers in pricing.saSedan, every other body the main
+    # ones. Same rule as saP() in the dashboard page.
+    _SEDAN_KEYS=('shipKorea','shipSaudi','clearance','customsPct','vatPct','marginUsd','roundSar')
+    def _saP(c):
+        o=P.get('saSedan')
+        if c.get('body')!='sedan' or not isinstance(o,dict): return P
+        q=dict(P)
+        for k in _SEDAN_KEYS:
+            if o.get(k) not in (None,''): q[k]=o[k]
+        return q
+    def _sa_p(k,Q=None):
+        Q=Q or P
         car=k/rate
-        usd=car+_num(P.get('shipKorea'))+car*_num(P.get('customsPct'))/100+car*_num(P.get('vatPct'))/100+_num(P.get('shipSaudi'))+_num(P.get('clearance'))+_num(P.get('marginUsd'))
-        r=_num(P.get('roundSar'),1) or 1
+        usd=car+_num(Q.get('shipKorea'))+car*_num(Q.get('customsPct'))/100+car*_num(Q.get('vatPct'))/100+_num(Q.get('shipSaudi'))+_num(Q.get('clearance'))+_num(Q.get('marginUsd'))
+        r=_num(Q.get('roundSar'),1) or 1
         return _int(_r(usd*_num(P.get('sarPerUsd'),3.75)/r)*r)
     def _eg_p(k):
         car=k/rate
@@ -182,14 +193,14 @@ def _public_inventory(html):
         if mode and _sa_only(c):
             mode='sa'
             if isinstance(c.get('prices'),dict): c['prices'].pop('eg',None)
-        krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd'))
+        krw=_num(c.get('krw')); rate=_num(P.get('krwPerUsd')); Q=_saP(c)
         if mode=='both':
             # customer picks Egypt or Saudi on the page: publish both final prices, never the inputs
             c['prices']=None
             if krw and rate:
                 car=krw/rate
-                usd=car+_num(P.get('shipKorea'))+car*_num(P.get('customsPct'))/100+car*_num(P.get('vatPct'))/100+_num(P.get('shipSaudi'))+_num(P.get('clearance'))+_num(P.get('marginUsd'))
-                r=_num(P.get('roundSar'),1) or 1
+                usd=car+_num(Q.get('shipKorea'))+car*_num(Q.get('customsPct'))/100+car*_num(Q.get('vatPct'))/100+_num(Q.get('shipSaudi'))+_num(Q.get('clearance'))+_num(Q.get('marginUsd'))
+                r=_num(Q.get('roundSar'),1) or 1
                 sa={'price':_int(_r(usd*_num(P.get('sarPerUsd'),3.75)/r)*r),'currency':'SAR','note':'شامل التوصيل للرياض'}
                 usd=car+_num(E.get('shipping'))+_num(E.get('clearance'))+_num(E.get('commission'))
                 r=_num(E.get('roundTo'),1) or 1; egp=_num(E.get('egpPerUsd'))
@@ -199,17 +210,17 @@ def _public_inventory(html):
                 _o=_dropped(c,krw)
                 if _o:
                     if _eg_p(krw)==eg['price'] and _eg_p(_o)>eg['price']: c['was']=_eg_p(_o)
-                    if _sa_p(krw)==sa['price'] and _sa_p(_o)>sa['price']: c['wsa']=_sa_p(_o)
+                    if _sa_p(krw,Q)==sa['price'] and _sa_p(_o,Q)>sa['price']: c['wsa']=_sa_p(_o,Q)
             else:
                 c.pop('prices',None); c['price']=None
         elif mode and krw and rate:
             car=krw/rate
             if mode=='sa':
-                usd=car+_num(P.get('shipKorea'))+car*_num(P.get('customsPct'))/100+car*_num(P.get('vatPct'))/100+_num(P.get('shipSaudi'))+_num(P.get('clearance'))+_num(P.get('marginUsd'))
-                r=_num(P.get('roundSar'),1) or 1
+                usd=car+_num(Q.get('shipKorea'))+car*_num(Q.get('customsPct'))/100+car*_num(Q.get('vatPct'))/100+_num(Q.get('shipSaudi'))+_num(Q.get('clearance'))+_num(Q.get('marginUsd'))
+                r=_num(Q.get('roundSar'),1) or 1
                 c['price']=_int(_r(usd*_num(P.get('sarPerUsd'),3.75)/r)*r); c['currency']='SAR'; c['priceNote']='شامل التوصيل للرياض'
                 _o=_dropped(c,krw)
-                if _o and _sa_p(krw)==c['price'] and _sa_p(_o)>c['price']: c['was']=_sa_p(_o)
+                if _o and _sa_p(krw,Q)==c['price'] and _sa_p(_o,Q)>c['price']: c['was']=_sa_p(_o,Q)
             else:
                 usd=car+_num(E.get('shipping'))+_num(E.get('clearance'))+_num(E.get('commission'))
                 r=_num(E.get('roundTo'),1) or 1; egp=_num(E.get('egpPerUsd'))

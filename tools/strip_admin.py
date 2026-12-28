@@ -144,6 +144,10 @@ def _scrub_js(js):
     # labels and defaults of the pricing settings
     js = re.sub(r'const PFIELDS=\[\[.*?\]\];', 'const PFIELDS=[];', js, count=1, flags=re.S)
     js = re.sub(r'const PDEF=\{[^{}]*\};', 'const PDEF={};', js, count=1)
+    # the second Saudi formula (sedans): its field names and the rule that picks it stay in the admin copy
+    js = re.sub(r'/\* two Saudi formulas.*?\*/\n?', '', js, count=1, flags=re.S)
+    js = re.sub(r'const SA_SEDAN_KEYS=\[[^\]]*\];', 'const SA_SEDAN_KEYS=[];', js, count=1)
+    js = re.sub(r'function saP\(c,P\)\{.*?return q\}', 'function saP(c,P){return P||state.pricing}', js, count=1, flags=re.S)
     js = re.sub(r'state\.pricing\.eg=Object\.assign\(\{[^{}]*\},', 'state.pricing.eg=Object.assign({egpPerUsd:null,note:""},', js, count=1)
     # notes written for whoever maintains the admin copy
     js = re.sub(r'/\*(?:(?!\*/).)*?(?:' + SECRET[4:] + r')(?:(?!\*/).)*?\*/', '', js, flags=re.S | re.I)
