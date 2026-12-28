@@ -8,6 +8,7 @@ What changes on the way (the cars, prices and settings are not touched):
   - the page's own pictures (logo, hero) point at the public site's files;
   - car photos are read through the dashboard's own door (/admin/p/<id>), which serves them from the site's photo
     store; the "archived" marks are dropped: off Claude there is no 5,000-file limit, every photo lives in the store;
+  - plate blur uses the page's own free plate finder (Claude is not there to find the plates);
   - the page loads /admin/shim.js first: the stand-in for Claude's page tools (save, photo upload, download).
 """
 import sys, os, re, json, gzip, hashlib
@@ -56,6 +57,9 @@ def main(src, out):
     s = s.replace('/(^|\\.)afandinacars\\.com$/.test(location.hostname)', 'false').replace('/afandinacars\\.com$/.test(location.hostname)', 'false')
     s = swap(s, 'else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);',
              'else if(code==="login")toast("الدخول انتهى. افتح الداشبورد في تبويب جديد وسجّل دخول، وارجع هنا واحفظ تاني.",8000);else if(code==="shrunk")toast("الحفظ اترفض: الصفحة الجديدة أصغر من نص القديمة. ما اتغيرش حاجة.",8000);else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);', 'save message')
+    # plate blur: on Claude the page asks Claude where the plates are. Off Claude it uses its own free finder.
+    s = swap(s, 'const sp=await getSample();if(!sp){setSampleErr("unavailable");return null}',
+             'const sp=await getSample();if(!sp){const out=[];for(const b of blobs){let f=[];try{f=findPlates(await createImageBitmap(b)).map(q=>({x:q.x,y:q.y,w:q.w,h:q.h}))}catch(e){}out.push(f)}setSampleErr("");return out}', 'plate finder')
     if not s.startswith('<!doctype html><html><head>'):
         sys.exit('STOP: the dashboard changed, the page does not start as expected')
     s = s.replace('<head>', '<head>' + TAG, 1)

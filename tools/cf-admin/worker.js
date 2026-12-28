@@ -10,6 +10,9 @@
 //                               The copy it replaces is kept as page/prev, and the first copy of each day in history/.
 //   PUT /admin/photo/<id>       a new photo, written to the site's photo store as assets/cars/<id>.jpg
 //   GET /admin/p/<id>[?m=1]     a photo from the photo store (the small copy with ?m=1)
+//   POST /admin/apify           the dashboard's Encar buttons: runs one of two allowed Apify Actors, reads a run or its
+//                               results, with the owner's Apify token (a Worker secret, APIFY_TOKEN, set by the owner)
+//   GET /admin/fetch?u=         one Encar photo, passed through (ci.encar.com only)
 // The private bucket (afandina-admin) has no public address. This Worker never lists it and never deletes from it.
 import SHIM from "./shim.txt";
 const REPO = "afandinacars/afandinacars.github.io";
@@ -18,6 +21,28 @@ const MAX = 30 * 1024 * 1024, PHOTO_MAX = 12 * 1024 * 1024;
 const PAGE = "page/index.html.gz", SITE = "https://afandinacars.com";
 // a write must come from the dashboard page itself: same site, and a header a plain form or link cannot send
 const ours = req => req.headers.get("origin") === SITE && req.headers.get("x-admin") === "1";
+// Apify: only what the dashboard's own buttons use, and a ceiling on what one run may cost
+const ACTORS = new Set(["apify/cheerio-scraper", "silentflow/encar-scraper"]);
+const APIFY = "https://api.apify.com/v2/";
+async function apify(env, tool, input) {
+  if (!env.APIFY_TOKEN) return json({ out: "notoken" }, 501);
+  const auth = { authorization: "Bearer " + env.APIFY_TOKEN }, id = /^[A-Za-z0-9]{6,40}$/;
+  const wait = Math.max(0, Math.min(45, Number(input.waitSecs) || 0));
+  let r;
+  if (tool === "call-actor") {
+    if (!ACTORS.has(input.actor)) return json({ out: "actor" }, 400);
+    const cap = Math.max(0.01, Math.min(2, Number(input.callOptions && input.callOptions.maxTotalChargeUsd) || 2));
+    r = await fetch(APIFY + "acts/" + input.actor.replace("/", "~") + "/runs?waitForFinish=" + wait + "&maxTotalChargeUsd=" + cap,
+      { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(input.input || {}) });
+  } else if (tool === "get-actor-run") {
+    if (!id.test(input.runId || "")) return json({ out: "bad" }, 400);
+    r = await fetch(APIFY + "actor-runs/" + input.runId + "?waitForFinish=" + wait, { headers: auth });
+  } else if (tool === "get-dataset-items") {
+    if (!id.test(input.datasetId || "")) return json({ out: "bad" }, 400);
+    r = await fetch(APIFY + "datasets/" + input.datasetId + "/items?clean=true&offset=" + (Number(input.offset) || 0) + "&limit=" + Math.max(1, Math.min(50, Number(input.limit) || 10)), { headers: auth });
+  } else return json({ out: "tool" }, 400);
+  return new Response(r.body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
 function kind(buf) {
   const b = new Uint8Array(buf, 0, Math.min(12, buf.byteLength));
   if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
@@ -130,8 +155,21 @@ export default {
       await env.PHOTOS.put(key, buf, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { by: email } });
       return json({ out: "ok", id: m[1], size: len });
     }
+    if (path === "/admin/apify") {
+      if (req.method !== "POST") return txt("", 405);
+      if (!ours(req)) return json({ out: "notours" }, 403);
+      let q; try { q = await req.json(); } catch (e) { return json({ out: "bad" }, 400); }
+      return apify(env, String(q && q.tool || ""), (q && q.input) || {});
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return txt("", 405);
 
+    if (path === "/admin/fetch") {
+      let t; try { t = new URL(u.searchParams.get("u") || ""); } catch (e) { return txt("", 400); }
+      if (t.protocol !== "https:" || t.hostname !== "ci.encar.com") return txt("", 400);
+      const r = await fetch(t.href, { headers: { "user-agent": "Mozilla/5.0", referer: "https://fem.encar.com/" } });
+      if (!r.ok || !/^image\//.test(r.headers.get("content-type") || "")) return txt("", 502);
+      return new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "private, max-age=3600" } });
+    }
     m = path.match(/^\/admin\/p\/([0-9a-f]{32})$/);
     if (m) {
       for (const k of (u.searchParams.has("m") ? ["-m.webp", ".webp", ".jpg"] : [".webp", ".jpg"])) {

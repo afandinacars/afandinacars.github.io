@@ -36,6 +36,28 @@
     delete:async function(){return{deleted:true}}
   };
   var downloads={save:async function(o){var b=o.data instanceof Blob?o.data:new Blob([o.data]);var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=o.filename||"file";document.body.appendChild(a);a.click();a.remove()}};
+  /* the dashboard's Encar buttons speak to Apify the way Claude's connector did: same tool names, same answers */
+  async function apifyTool(tool,input){
+    var r;try{r=await fetch("/admin/apify",{method:"POST",credentials:"same-origin",redirect:"manual",headers:{"content-type":"application/json","x-admin":"1"},body:JSON.stringify({tool:tool,input:input||{}})})}
+    catch(e){throw{code:"tool_error",message:"network"}}
+    if(gone(r))throw{code:"not_granted",message:"login"};
+    if(r.status===501)throw{code:"server_not_connected",message:"Apify token is not set"};
+    var j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok)throw{code:"tool_error",message:(j&&j.error&&j.error.message)||(j&&j.out)||("HTTP "+r.status)};
+    if(tool==="get-dataset-items")return{items:Array.isArray(j)?j:[]};
+    var d=(j&&j.data)||{};
+    return{runId:d.id,status:d.status,storages:{datasets:{default:{id:d.defaultDatasetId}}}};
+  }
+  async function webFetch(input){
+    var url=input&&input.query&&input.query.url||"";
+    var r=await fetch(/^https:\/\/ci\.encar\.com\//.test(url)?"/admin/fetch?u="+encodeURIComponent(url):url,{credentials:"same-origin"});
+    if(!r.ok)throw{code:"tool_error",message:"HTTP "+r.status};
+    var buf=new Uint8Array(await r.arrayBuffer()),bin="";
+    for(var i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+    return{body:{raw:btoa(bin),fetch:{contentType:r.headers.get("content-type")||""}}};
+  }
+  var mcp={listTools:async function(){return{servers:[{server:"apify"}]}},
+    callTool:async function(server,tool,input){return{structuredContent:tool==="apify--web-fetch"?await webFetch(input):await apifyTool(tool,input)}}};
   var user={canEdit:async function(){return true},isOwner:async function(){return true}};
-  window.claude={use:async function(n){return n==="user"?user:n==="artifact"?artifact:n==="assets"?assets:n==="downloads"?downloads:null}};
+  window.claude={use:async function(n){return n==="user"?user:n==="artifact"?artifact:n==="assets"?assets:n==="downloads"?downloads:n==="mcp"?mcp:null}};
 })();
