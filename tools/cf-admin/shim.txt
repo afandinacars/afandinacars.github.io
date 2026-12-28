@@ -1,0 +1,41 @@
+/* Stand-in for Claude's page tools (window.claude) when the dashboard runs on Cloudflare.
+   save   -> PUT /admin/save        the whole page, gzipped, only if nobody saved since this tab loaded
+   photo  -> PUT /admin/photo/<id>  straight into the site's photo store
+   The Worker checks the Cloudflare Access login on every call. */
+(function(){
+  var VER=null;
+  var ready=fetch("/admin/version",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){VER=j&&j.etag||null}).catch(function(){});
+  var TAG='<meta name="robots" content="noindex,nofollow"><script src="/admin/shim.js"><\/script>';
+  function hex(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
+  function gz(text){return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).blob()}
+  function gone(r){return r.type==="opaqueredirect"||r.status===401||r.status===403}
+  async function send(url,body,headers){
+    headers["x-admin"]="1";
+    try{return await fetch(url,{method:"PUT",credentials:"same-origin",redirect:"manual",headers:headers,body:body})}
+    catch(e){throw{code:"offline"}}
+  }
+  var artifact={publish:async function(html){
+    await ready;
+    if(typeof html!=="string"||html.indexOf("<!doctype html><html><head>")!==0||html.indexOf('<script type="application/json" id="inventory">')<0)throw{code:"bad_page"};
+    var r=await send("/admin/save",await gz(html.replace("<head>","<head>"+TAG)),{"content-type":"application/gzip","if-match":VER||"none"});
+    if(gone(r))throw{code:"login"};
+    if(r.status===409){setTimeout(function(){location.reload()},3000);throw{code:"conflict"}}
+    if(!r.ok){var why="";try{why=(await r.json()).out||""}catch(e){}throw{code:why||("http_"+r.status)}}
+    VER=(await r.json()).etag;
+    setTimeout(function(){location.reload()},700);
+  }};
+  var assets={
+    upload:async function(blob){
+      var id=hex(16);
+      var r=await send("/admin/photo/"+id,blob,{"content-type":blob&&blob.type||"application/octet-stream"});
+      if(gone(r))throw{code:"login"};
+      if(!r.ok)throw{code:"http_"+r.status};
+      return{id:id,url:"/admin/p/"+id,sizeBytes:blob.size,contentType:blob.type};
+    },
+    list:async function(){return{assets:[],usage:null}},
+    delete:async function(){return{deleted:true}}
+  };
+  var downloads={save:async function(o){var b=o.data instanceof Blob?o.data:new Blob([o.data]);var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=o.filename||"file";document.body.appendChild(a);a.click();a.remove()}};
+  var user={canEdit:async function(){return true},isOwner:async function(){return true}};
+  window.claude={use:async function(n){return n==="user"?user:n==="artifact"?artifact:n==="assets"?assets:n==="downloads"?downloads:null}};
+})();

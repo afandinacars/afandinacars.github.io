@@ -6,12 +6,11 @@ the Claude artifact. The result holds the purchase prices: write it OUTSIDE any 
 Writes <out dir>/index.html.gz and prints the line to put in store/admin-seed.txt ("<name> <bytes> <sha256>").
 What changes on the way (the cars, prices and settings are not touched):
   - the page's own pictures (logo, hero) point at the public site's files;
-  - car photos point at the site's photo store (/assets/cars/<id>.jpg), and the "archived" marks are dropped:
-    off Claude there is no 5,000-file limit, every photo simply lives in the store;
-  - a small stand-in for Claude's page tools (window.claude) is put first. This copy is READ-ONLY: saving and
-    uploading answer "للعرض فقط"; a banner at the top says so and shows when the copy was taken.
+  - car photos are read through the dashboard's own door (/admin/p/<id>), which serves them from the site's photo
+    store; the "archived" marks are dropped: off Claude there is no 5,000-file limit, every photo lives in the store;
+  - the page loads /admin/shim.js first: the stand-in for Claude's page tools (save, photo upload, download).
 """
-import sys, os, re, json, gzip, hashlib, datetime
+import sys, os, re, json, gzip, hashlib
 
 KNOWN = {"f12fd7cb2e7041627339683dc8e6eb93": "assets/logo.png", "c609bd84c88433314a1323d4fdd3fff5": "assets/logo-t.webp",
          "cdb8170f55023d47599e147bc23f4ff5": "assets/hero-bmw.webp", "0e99f9110f08e3ba07e3c220ecff476e": "assets/hero-kia.webp",
@@ -22,15 +21,7 @@ KNOWN = {"f12fd7cb2e7041627339683dc8e6eb93": "assets/logo.png", "c609bd84c884333
          "4ddbc6793f865b91115a278a5691ceb7": "assets/hero-amg-800.webp", "611754baf96947db2a44dfe06a4a7a50": "assets/hero-amg.webp",
          "ca29351a49b8781e109d0012a1269ff0": "assets/logo-t.webp"}
 
-SHIM = r'''<script>/* stand-in for Claude's page tools on Cloudflare. Phase 1: read-only. */
-window.claude={use:async function(n){
-  var ro=function(){return Promise.reject({code:"readonly"})};
-  if(n==="user")return{canEdit:async function(){return true},isOwner:async function(){return true}};
-  if(n==="artifact")return{publish:ro};
-  if(n==="assets")return{upload:ro,list:async function(){return{assets:[],usage:null}},delete:async function(){return{deleted:false}}};
-  if(n==="downloads")return{save:async function(o){var b=o.data instanceof Blob?o.data:new Blob([o.data]);var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=o.filename||"file";document.body.appendChild(a);a.click();a.remove()}};
-  return null}};
-</script>'''
+TAG = '<meta name="robots" content="noindex,nofollow"><script src="/admin/shim.js"></script>'
 
 
 def swap(s, a, b, what):
@@ -57,20 +48,17 @@ def main(src, out):
     for k, v in KNOWN.items():
         s = s.replace('/_blob/' + k, '/' + v)
     s = swap(s, 'const photoUrl=p=>p&&p.id?"/_blob/"+encodeURIComponent(p.id):"";',
-             'const photoUrl=p=>p&&p.id?"/assets/cars/"+encodeURIComponent(p.id)+".jpg":"";', 'photoUrl')
+             'const photoUrl=p=>p&&p.id?"/admin/p/"+encodeURIComponent(p.id):"";', 'photoUrl')
     s = swap(s, 'const thumbUrl=p=>p&&(p.t||p.id)?"/_blob/"+encodeURIComponent(p.t||p.id):"";',
-             'const thumbUrl=p=>p&&(p.t||p.id)?"/assets/cars/"+encodeURIComponent(p.t||p.id)+".jpg":"";', 'thumbUrl')
+             'const thumbUrl=p=>p&&(p.t||p.id)?"/admin/p/"+encodeURIComponent(p.id||p.t)+"?m=1":"";', 'thumbUrl')
+    s = swap(s, 'fetch("/_blob/"+', 'fetch("/admin/p/"+', 'photo reads')
     # behave as the dashboard does on Claude, not as the public site (same host name here)
     s = s.replace('/(^|\\.)afandinacars\\.com$/.test(location.hostname)', 'false').replace('/afandinacars\\.com$/.test(location.hostname)', 'false')
     s = swap(s, 'else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);',
-             'else if(code==="readonly")toast("دي نسخة للعرض فقط دلوقتي. التعديل لسه على داشبورد كلود.",5000);else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);', 'save message')
-    stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))).strftime('%Y-%m-%d %H:%M')
-    banner = ('<div style="position:sticky;top:0;z-index:99999;background:#7A4B00;color:#fff;font:600 13px/1.5 system-ui;padding:6px 12px;text-align:center" dir="rtl">'
-              'نسخة تجريبية على كلاود فلير — للعرض فقط. آخر نسخ من داشبورد كلود: ' + stamp + ' (توقيت القاهرة) · ' + str(len(cars)) + ' عربية</div>')
+             'else if(code==="login")toast("الدخول انتهى. افتح الداشبورد في تبويب جديد وسجّل دخول، وارجع هنا واحفظ تاني.",8000);else if(code==="shrunk")toast("الحفظ اترفض: الصفحة الجديدة أصغر من نص القديمة. ما اتغيرش حاجة.",8000);else toast("الحفظ ما نجحش ("+(code||"خطأ")+"). جرب تاني.",4000);', 'save message')
     if not s.startswith('<!doctype html><html><head>'):
         sys.exit('STOP: the dashboard changed, the page does not start as expected')
-    s = s.replace('<head>', '<head><meta name="robots" content="noindex,nofollow">' + SHIM, 1)
-    s = s.replace('<body>', '<body>' + banner, 1)
+    s = s.replace('<head>', '<head>' + TAG, 1)
     os.makedirs(out, exist_ok=True)
     raw = gzip.compress(s.encode('utf-8'), 6, mtime=0)
     open(os.path.join(out, 'index.html.gz'), 'wb').write(raw)

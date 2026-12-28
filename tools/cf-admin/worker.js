@@ -5,10 +5,26 @@
 //                               repo's main branch lists that exact file (name, bytes, SHA-256) in store/admin-seed.txt.
 //                               Only someone who can push to the repo can write that line; the line is a checksum and
 //                               says nothing about what is in the file. The file itself never touches the repo.
+//   PUT /admin/save             the owner's browser saves the page (gzipped). Refused if someone else saved since that
+//                               tab loaded, or if the new page is under half the size of the one it replaces.
+//                               The copy it replaces is kept as page/prev, and the first copy of each day in history/.
+//   PUT /admin/photo/<id>       a new photo, written to the site's photo store as assets/cars/<id>.jpg
+//   GET /admin/p/<id>[?m=1]     a photo from the photo store (the small copy with ?m=1)
 // The private bucket (afandina-admin) has no public address. This Worker never lists it and never deletes from it.
+import SHIM from "./shim.txt";
 const REPO = "afandinacars/afandinacars.github.io";
 const SEED = /^index\.html\.gz$/;
-const MAX = 30 * 1024 * 1024;
+const MAX = 30 * 1024 * 1024, PHOTO_MAX = 12 * 1024 * 1024;
+const PAGE = "page/index.html.gz", SITE = "https://afandinacars.com";
+// a write must come from the dashboard page itself: same site, and a header a plain form or link cannot send
+const ours = req => req.headers.get("origin") === SITE && req.headers.get("x-admin") === "1";
+function kind(buf) {
+  const b = new Uint8Array(buf, 0, Math.min(12, buf.byteLength));
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return "";
+}
 const txt = (s, status = 200) => new Response(s, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 
@@ -84,10 +100,51 @@ export default {
     if (!path.startsWith("/admin/")) return txt("", 404);
     const email = await who(req, env);
     if (!email) return txt("الصفحة دي لصاحب المعرض فقط.", 403);
+
+    if (path === "/admin/save") {
+      if (req.method !== "PUT") return txt("", 405);
+      if (!ours(req)) return json({ out: "notours" }, 403);
+      const len = Number(req.headers.get("content-length")) || 0;
+      if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
+      const cur = await env.ADMIN.head(PAGE);
+      if (!cur) return json({ out: "nopage" }, 409);
+      if (req.headers.get("if-match") !== cur.etag) return json({ out: "conflict" }, 409);
+      if (len < cur.size / 2) return json({ out: "shrunk" }, 400);
+      const day = "history/" + new Date().toISOString().slice(0, 10) + ".html.gz";
+      if (!(await env.ADMIN.head(day))) { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put(day, o.body, { customMetadata: o.customMetadata }); }
+      { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put("page/prev.html.gz", o.body, { customMetadata: o.customMetadata }); }
+      const put = await env.ADMIN.put(PAGE, req.body, { onlyIf: { etagMatches: cur.etag }, customMetadata: { by: email, at: new Date().toISOString() } });
+      if (!put) return json({ out: "conflict" }, 409);
+      return json({ out: "ok", etag: put.etag, size: len });
+    }
+    let m = path.match(/^\/admin\/photo\/([0-9a-f]{32})$/);
+    if (m) {
+      if (req.method !== "PUT") return txt("", 405);
+      if (!ours(req)) return json({ out: "notours" }, 403);
+      const len = Number(req.headers.get("content-length")) || 0;
+      if (!len || len > PHOTO_MAX) return json({ out: "size" }, 400);
+      const buf = await req.arrayBuffer(), type = kind(buf);
+      if (buf.byteLength !== len || !type) return json({ out: "notphoto" }, 400);
+      const key = "assets/cars/" + m[1] + ".jpg";
+      if (await env.PHOTOS.head(key)) return json({ out: "have" }, 409);
+      await env.PHOTOS.put(key, buf, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { by: email } });
+      return json({ out: "ok", id: m[1], size: len });
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return txt("", 405);
 
+    m = path.match(/^\/admin\/p\/([0-9a-f]{32})$/);
+    if (m) {
+      for (const k of (u.searchParams.has("m") ? ["-m.webp", ".webp", ".jpg"] : [".webp", ".jpg"])) {
+        const o = await env.PHOTOS.get("assets/cars/" + m[1] + k);
+        if (o) return new Response(o.body, { headers: { "content-type": (o.httpMetadata && o.httpMetadata.contentType) || (k.endsWith("webp") ? "image/webp" : "image/jpeg"), "cache-control": "private, max-age=86400" } });
+      }
+      return txt("", 404);
+    }
+    if (path === "/admin/shim.js") return new Response(SHIM, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
+    if (path === "/admin/version") { const h = await env.ADMIN.head(PAGE); return json({ etag: h ? h.etag : null, size: h ? h.size : 0, at: (h && h.customMetadata && h.customMetadata.at) || "" }); }
+
     if (path === "/admin/") {
-      const o = await env.ADMIN.get("page/index.html.gz");
+      const o = await env.ADMIN.get(PAGE);
       if (!o) return txt("لسه مفيش نسخة من الداشبورد هنا.", 404);
       return new Response(o.body, { encodeBody: "manual", headers: {
         "content-type": "text/html; charset=utf-8", "content-encoding": "gzip", "cache-control": "private, no-store",
