@@ -119,7 +119,7 @@ _DETAIL = {'notes': {}, 'more': {}, 'cover': {}}
 def lazy_notes(repo, html):
     """Car descriptions only show in the car's detail view, so ship them as a separate
     cached file (assets/notes.json) that loads the first time a visitor opens a car."""
-    import json, hashlib
+    import json
     if NOTE_OLD not in html or 'function setupReveal(root){' not in html:
         return html
     m = re.search(r'(<script type="application/json" id="inventory">)(.*?)(</script>)', html, re.S)
@@ -168,7 +168,7 @@ HOVER_NEW = ('if(c.hn||(c.np||0)>(c.photos||[]).length)art.addEventListener("poi
 
 
 def lazy_photos(repo, html):
-    import json, hashlib
+    import json
     if OPEN_CAR not in html:
         print('WARN: speedup: openCar hook not found (photos stay inline)', file=sys.stderr)
         return html
@@ -479,7 +479,6 @@ def split_covers(html, repo=None):
     order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'), key=lambda i: -(cars[i].get('added') or 0))
     keep = set(order[:COV_AHEAD]) | {int(i) for i in col[2]}
     flags = ''.join('0' if i in keep else '1' for i in range(n))
-    late = ''.join(col[1][i * 32:i * 32 + 32] for i in range(n) if i not in keep)
     # type 5: like type 4, but only the ids marked "0" are here; the rest arrive with #cov
     d['c'][d['k'].index('photos')] = [5, ''.join(col[1][i * 32:i * 32 + 32] for i in range(n) if i in keep), col[2], flags]
     old = 'else for(let i=0;i<n;i++)r[i]=c[2][i]||[{id:c[1].substr(i*32,32)}];return r'
@@ -678,6 +677,7 @@ def run(repo):
     try:
         import extras
         t = extras.apply(t)
+        t = extras.a11y(t)
     except Exception as e:
         print('WARN: extras skipped:', e, file=sys.stderr)
     t = instant(t)

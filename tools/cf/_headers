@@ -1,5 +1,8 @@
 /*
   Access-Control-Allow-Origin: *
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=(), usb=()
 
 /assets/:file
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

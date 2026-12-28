@@ -511,9 +511,9 @@ def _summary(c,ar,where):
     if sib:
         t+=f" عندنا كمان {len(sib)} {ar or c.get('model')} تانية متاحة"
         kms=[o['km'] for o in sib if isinstance(o.get('km'),(int,float))]
-        if isinstance(km,(int,float)) and kms and km<min(kms): t+=f"، ودي أقل واحدة فيهم ممشى"
+        if isinstance(km,(int,float)) and kms and km<min(kms): t+="، ودي أقل واحدة فيهم ممشى"
         v,cur=_pr(c); vs=[_pr(o) for o in sib]; vs=[x for x,y in vs if x is not None and y==cur]
-        if v is not None and vs and v<min(vs): t+=f"، وأقلهم سعر"
+        if v is not None and vs and v<min(vs): t+="، وأقلهم سعر"
         t+="."
     return E(t)
 def _compare(c,ar):
@@ -676,7 +676,7 @@ main{{max-width:900px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-ri
 h1{{font-size:1.45rem;line-height:1.35;margin:.4rem 0 .6rem;text-wrap:balance}}
 .hero{{width:100%;height:auto;max-height:70vh;object-fit:cover;border-radius:14px;display:block;background:var(--line)}}
 .price{{font-size:1.15rem;font-weight:700;margin:.8rem 0}}.price div{{margin:.15rem 0}}.drop{{display:inline-block;background:#E4F5EC;color:#0B5A34;border-radius:10px;padding:.3rem .75rem;margin:-.3rem 0 .6rem;font-size:.95rem}}.al{{margin:-6px 0 16px}}.al a{{color:var(--acc);font-weight:700}}
-.btns{{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 18px}}.b{{flex:1 1 180px;text-align:center;padding:.8rem 1rem;border-radius:12px;text-decoration:none;font-weight:700;color:#fff;background:#1FA855}}.b.sa{{background:#128C4A}}.b.all{{background:var(--acc)}}
+.btns{{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 18px}}.b{{flex:1 1 180px;text-align:center;padding:.8rem 1rem;border-radius:12px;text-decoration:none;font-weight:700;color:#fff;background:#117A43}}.b.sa{{background:#0E6B3A}}.b.all{{background:var(--acc)}}
 table{{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;margin:8px 0 18px}}th,td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}}th{{width:38%;color:var(--mut);font-weight:600}}
 .gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0 18px}}.gal img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in;background:var(--line)}}.gal img.on{{outline:3px solid #d2241f;outline-offset:-3px}}
 .note{{background:var(--card);border-radius:12px;padding:14px 16px;white-space:normal}}h2{{font-size:1.15rem;margin:1.4rem 0 .4rem}}
@@ -1160,6 +1160,12 @@ _landing("saudi/import-cost/","استيراد سيارات من كوريا إل�
          "استيراد سيارات من كوريا إلى السعودية: كم التكلفة؟",
          "دليل مختصر: وش البنود اللي تدخل في سعر السيارة المستوردة من كوريا للسعودية (الشحن، الجمارك 5%، الضريبة 15%، التخليص، التوصيل للرياض)، مع أسعار حقيقية من سياراتنا المتوفرة.",
          [],[("saudi/","السعودية"),("saudi/import-cost/","تكلفة الاستيراد")],[(u,t) for u,t,*_ in _sa_models][:12]+[("saudi/","كل السيارات في السعودية")],faq=SA_FAQ,extra=_guide,sa=True)
+if _byb:
+    _bl=[(f"cars/{b}/",f"{_ar(cs[0]['brand'])} ({_n(len(cs))})") for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1]))]
+    _landing("cars/","كل ماركات العربيات المتاحة للبيع — مستوردة من كوريا لمصر والسعودية","كل الماركات المتاحة",
+             f"كل العربيات المتاحة دلوقتي عند أفندينا موتورز مرتبة بالماركة: {len(_byb)} ماركة و{_n(len(_cards))} مستوردة من كوريا الجنوبية بالصور والمواصفات. اختار الماركة وبعدها الموديل، وكلمنا على واتساب للسعر النهائي.",
+             _cards,[("cars/","كل الماركات")],_bl+[("cars/compare/","مقارنات بين الموديلات"),("saudi/","سيارات للبيع في السعودية"),("egypt/","سيارات للبيع في مصر")],hub=True)
+    _landings.append(("cars/","كل الماركات المتاحة"))
 _landings.append(("saudi/import-cost/","تكلفة استيراد سيارة من كوريا للسعودية"))
 # ---- pages by kind and by budget: what people search before they know which model they want ----
 # ("سيارات 7 ركاب", "سيارات هايبرد", "سيارات تحت 150 ألف ريال"). One page per kind and country, built only from the

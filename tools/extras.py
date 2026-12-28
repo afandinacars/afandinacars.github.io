@@ -85,3 +85,28 @@ def apply(t):
     for a, b in SWAPS:
         t = t.replace(a, b, 1)
     return t
+
+
+# Accessibility fixes for the public page (found by Lighthouse on 2026-12-29). Each one stands alone: a target that
+# is not found exactly once is skipped with a WARN and the others still apply.
+A11Y = [
+    # an aria-label on a plain <div> is ignored by screen readers unless the element has a role
+    ('<div class="route-map" aria-label=', '<div class="route-map" role="img" aria-label='),
+    # the photo button's name must contain the text shown inside it (badges, price); the photo's alt is the title
+    ('h("button",{class:"ph-link",type:"button","aria-label":"تفاصيل "+title(c),onclick:', 'h("button",{class:"ph-link",type:"button",onclick:'),
+    # green text on the grey chip was under the 4.5:1 contrast ratio; the border keeps the green
+    ('.chip.dn{border-color:#0E8A4F;color:#0E8A4F;font-weight:700}', '.chip.dn{border-color:#0E8A4F;color:var(--ink);font-weight:700}'),
+    # the car cards are <h3>: they need a section heading above them (hidden from sight, read by screen readers)
+    ('<section class="grid" id="grid"', '<h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">السيارات المعروضة</h2><section class="grid" id="grid"'),
+]
+
+
+def a11y(t):
+    for a, b in A11Y:
+        if b in t:
+            continue
+        if t.count(a) != 1:
+            print('WARN: a11y fix skipped, target found %d times: %s' % (t.count(a), a[:50]), file=sys.stderr)
+            continue
+        t = t.replace(a, b, 1)
+    return t
