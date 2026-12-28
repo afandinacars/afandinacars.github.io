@@ -65,17 +65,17 @@ async function save(env, req, by) {
 // a scheduled job's pass: see the note at the top
 async function job(req) {
   const n = req.headers.get("x-job") || "";
-  if (!/^[0-9a-f]{64}$/.test(n)) return false;
+  if (!/^[0-9a-f]{64}$/.test(n)) return "form";
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n));
   const h = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
   const sha = await mainHead("");
-  if (!sha) return false;
+  if (!sha) return "head";
   const r = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/store/admin-job.txt");
-  if (!r.ok) return false;
+  if (!r.ok) return "file" + r.status;
   const m = (await r.text()).match(new RegExp("^" + h + " (\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ)$", "m"));
-  if (!m) return false;
+  if (!m) return "line";
   const age = Date.now() - Date.parse(m[1]);
-  return age > -300000 && age < 5400000;
+  return age > -300000 && age < 5400000 ? "" : "age";
 }
 function kind(buf) {
   const b = new Uint8Array(buf, 0, Math.min(12, buf.byteLength));
@@ -156,7 +156,8 @@ export default {
     }
 
     if (path === "/admin-job/page" || path === "/admin-job/base") {
-      if (!(await job(req))) return json({ out: "nopass" }, 403);
+      const no = await job(req);
+      if (no) return json({ out: "nopass", why: no }, 403);
       const key = path.endsWith("base") ? "page/base.html.gz" : PAGE;
       if (req.method === "GET") {
         const o = await env.ADMIN.get(key);
