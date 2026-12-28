@@ -68,9 +68,10 @@ async function job(req) {
   if (!/^[0-9a-f]{64}$/.test(n)) return "form";
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n));
   const h = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
+  // main's newest commit by its id when GitHub answers; if it will not (it limits how often it is asked), the
+  // branch's own copy of the file, which GitHub's file server may serve up to five minutes late
   const sha = await mainHead("");
-  if (!sha) return "head";
-  const r = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/store/admin-job.txt");
+  const r = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + (sha || "main") + "/store/admin-job.txt");
   if (!r.ok) return "file" + r.status;
   const m = (await r.text()).match(new RegExp("^" + h + " (\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ)$", "m"));
   if (!m) return "line";

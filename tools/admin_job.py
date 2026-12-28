@@ -49,7 +49,7 @@ def git(repo, *a, check=True):
     return r
 
 
-def call(method, path, nonce, body=None, headers=None, tries=6):
+def call(method, path, nonce, body=None, headers=None, tries=14):
     """one request to the jobs' door; returns (status, headers, bytes)"""
     h = {'user-agent': UA, 'x-job': nonce}
     h.update(headers or {})
@@ -59,9 +59,10 @@ def call(method, path, nonce, body=None, headers=None, tries=6):
                 return r.status, r.headers, r.read()
         except urllib.error.HTTPError as e:
             data = e.read()
-            # 403 right after the push: the Worker has not seen the new commit yet
+            # 403 right after the push: the Worker has not seen the new commit yet (GitHub can serve the pass file
+            # up to five minutes late), so keep asking for a while
             if e.code in (403, 502, 503, 520, 522, 524) and k < tries - 1:
-                time.sleep(4 + 3 * k)
+                time.sleep(min(45, 5 + 5 * k))
                 continue
             return e.code, e.headers, data
         except (urllib.error.URLError, TimeoutError, ConnectionError):
@@ -138,7 +139,7 @@ def cmd_save(work):
     if '<' in inv_of(page, 'page.html').group(2).replace('\\u003c', ''):
         sys.exit('STOP: a "<" in the inventory must be written \\u003c; nothing saved')
     raw = gzip.compress(page.encode('utf-8'), 6, mtime=0)
-    st, h, data = call('PUT', '/admin-job/page', j['nonce'], raw, {'content-type': 'application/gzip', 'if-match': j['etag']}, tries=3)
+    st, h, data = call('PUT', '/admin-job/page', j['nonce'], raw, {'content-type': 'application/gzip', 'if-match': j['etag']})
     try:
         out = json.loads(data)
     except ValueError:
@@ -205,7 +206,7 @@ def cmd_seed(repo, src, work):
     elif st != 404:
         sys.exit('STOP: could not reach the store (HTTP %s)' % st)
     for path, body in (('/admin-job/base', base), ('/admin-job/page', live)):
-        st, _, data = call('PUT', path, nonce, body, hdr if path.endswith('page') else {'content-type': 'application/gzip'}, tries=3)
+        st, _, data = call('PUT', path, nonce, body, hdr if path.endswith('page') else {'content-type': 'application/gzip'})
         if st != 200:
             sys.exit('STOP: %s not stored (HTTP %s %s)' % (path, st, data[:80].decode('utf-8', 'replace')))
     print('seeded: build copy and dashboard page are in the store (' + (r.stderr.strip().split('\n')[-1] if r.stderr else '') + ')')
