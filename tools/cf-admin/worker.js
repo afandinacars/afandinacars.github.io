@@ -10,6 +10,11 @@
 //                               The copy it replaces is kept as page/prev, and the first copy of each day in history/.
 //   PUT /admin/photo/<id>       a new photo, written to the site's photo store as assets/cars/<id>.jpg
 //   GET /admin/p/<id>[?m=1]     a photo from the photo store (the small copy with ?m=1)
+//   GET|PUT /admin-job/page     the scheduled jobs (site update, exchange rates, Encar watch) read the page and save it
+//   GET|PUT /admin-job/base     back, and read the page as it was on Claude (the form the site build understands).
+//                               A job proves itself with a secret it just made: the SHA-256 of that secret must be
+//                               listed, with a time under 90 minutes old, in store/admin-job.txt on main's newest commit.
+//                               Only someone who can push to the repo can list it, and the line gives nothing away.
 //   POST /admin/apify           the dashboard's Encar buttons: runs one of two allowed Apify Actors, reads a run or its
 //                               results, with the owner's Apify token (a Worker secret, APIFY_TOKEN, set by the owner)
 //   GET /admin/fetch?u=         one Encar photo, passed through (ci.encar.com only)
@@ -42,6 +47,35 @@ async function apify(env, tool, input) {
     r = await fetch(APIFY + "datasets/" + input.datasetId + "/items?clean=true&offset=" + (Number(input.offset) || 0) + "&limit=" + Math.max(1, Math.min(50, Number(input.limit) || 10)), { headers: auth });
   } else return json({ out: "tool" }, 400);
   return new Response(r.body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+async function save(env, req, by) {
+  const len = Number(req.headers.get("content-length")) || 0;
+  if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
+  const cur = await env.ADMIN.head(PAGE);
+  if (!cur) return json({ out: "nopage" }, 409);
+  if (req.headers.get("if-match") !== cur.etag) return json({ out: "conflict" }, 409);
+  if (len < cur.size / 2) return json({ out: "shrunk" }, 400);
+  const day = "history/" + new Date().toISOString().slice(0, 10) + ".html.gz";
+  if (!(await env.ADMIN.head(day))) { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put(day, o.body, { customMetadata: o.customMetadata }); }
+  { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put("page/prev.html.gz", o.body, { customMetadata: o.customMetadata }); }
+  const put = await env.ADMIN.put(PAGE, req.body, { onlyIf: { etagMatches: cur.etag }, customMetadata: { by, at: new Date().toISOString() } });
+  if (!put) return json({ out: "conflict" }, 409);
+  return json({ out: "ok", etag: put.etag, size: len });
+}
+// a scheduled job's pass: see the note at the top
+async function job(req) {
+  const n = req.headers.get("x-job") || "";
+  if (!/^[0-9a-f]{64}$/.test(n)) return false;
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n));
+  const h = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
+  const sha = await mainHead("");
+  if (!sha) return false;
+  const r = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/store/admin-job.txt");
+  if (!r.ok) return false;
+  const m = (await r.text()).match(new RegExp("^" + h + " (\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ)$", "m"));
+  if (!m) return false;
+  const age = Date.now() - Date.parse(m[1]);
+  return age > -300000 && age < 5400000;
 }
 function kind(buf) {
   const b = new Uint8Array(buf, 0, Math.min(12, buf.byteLength));
@@ -121,6 +155,22 @@ export default {
       return json({ out: "ok", size: len });
     }
 
+    if (path === "/admin-job/page" || path === "/admin-job/base") {
+      if (!(await job(req))) return json({ out: "nopass" }, 403);
+      const key = path.endsWith("base") ? "page/base.html.gz" : PAGE;
+      if (req.method === "GET") {
+        const o = await env.ADMIN.get(key);
+        if (!o) return json({ out: "none" }, 404);
+        return new Response(o.body, { headers: { "content-type": "application/gzip", "cache-control": "no-store", "x-etag": o.etag, "x-saved": (o.customMetadata && o.customMetadata.at) || "" } });
+      }
+      if (req.method !== "PUT") return txt("", 405);
+      if (key === PAGE && (await env.ADMIN.head(PAGE))) return save(env, req, "job");
+      const len = Number(req.headers.get("content-length")) || 0;
+      if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
+      const put = await env.ADMIN.put(key, req.body, { customMetadata: { by: "job", at: new Date().toISOString() } });
+      return json({ out: "ok", etag: put.etag, size: len });
+    }
+
     if (path === "/admin") return Response.redirect(u.origin + "/admin/", 301);
     if (!path.startsWith("/admin/")) return txt("", 404);
     const email = await who(req, env);
@@ -129,18 +179,7 @@ export default {
     if (path === "/admin/save") {
       if (req.method !== "PUT") return txt("", 405);
       if (!ours(req)) return json({ out: "notours" }, 403);
-      const len = Number(req.headers.get("content-length")) || 0;
-      if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
-      const cur = await env.ADMIN.head(PAGE);
-      if (!cur) return json({ out: "nopage" }, 409);
-      if (req.headers.get("if-match") !== cur.etag) return json({ out: "conflict" }, 409);
-      if (len < cur.size / 2) return json({ out: "shrunk" }, 400);
-      const day = "history/" + new Date().toISOString().slice(0, 10) + ".html.gz";
-      if (!(await env.ADMIN.head(day))) { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put(day, o.body, { customMetadata: o.customMetadata }); }
-      { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put("page/prev.html.gz", o.body, { customMetadata: o.customMetadata }); }
-      const put = await env.ADMIN.put(PAGE, req.body, { onlyIf: { etagMatches: cur.etag }, customMetadata: { by: email, at: new Date().toISOString() } });
-      if (!put) return json({ out: "conflict" }, 409);
-      return json({ out: "ok", etag: put.etag, size: len });
+      return save(env, req, email);
     }
     let m = path.match(/^\/admin\/photo\/([0-9a-f]{32})$/);
     if (m) {
