@@ -8,5 +8,5 @@
   "routes": [{ "pattern": "afandinacars.com/admin*", "zone_name": "afandinacars.com" }],
   "r2_buckets": [{ "binding": "ADMIN", "bucket_name": "afandina-admin" }],
   // Cloudflare Access: the team's address and the application's audience tag. Empty = nobody gets in.
-  "vars": { "ACCESS_TEAM": "", "ACCESS_AUD": "" }
+  "vars": { "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
 }
