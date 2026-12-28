@@ -18,6 +18,10 @@
 //   POST /admin/apify           the dashboard's Encar buttons: runs one of two allowed Apify Actors, reads a run or its
 //                               results, with the owner's Apify token (a Worker secret, APIFY_TOKEN, set by the owner)
 //   GET /admin/fetch?u=         one Encar photo, passed through (ci.encar.com only)
+//   GET /admin-job/photos       (weekly cleanup, tools/admin_prune.py) what the photo store holds, 1000 a page
+//   GET|PUT /admin-job/state    the cleanup's own notes: which photos it found unused, and since when
+//   POST /admin-job/prune       deletes the photo files named in the body (at most 1000) from the photo store. The
+//                               owner asked for this on 2026-12-29: photos of cars he deleted are removed for good.
 // The private bucket (afandina-admin) has no public address. This Worker never lists it and never deletes from it.
 import SHIM from "./shim.txt";
 const REPO = "afandinacars/afandinacars.github.io";
@@ -171,6 +175,33 @@ export default {
       if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
       const put = await env.ADMIN.put(key, req.body, { customMetadata: { by: "job", at: new Date().toISOString() } });
       return json({ out: "ok", etag: put.etag, size: len });
+    }
+
+    if (path === "/admin-job/photos" || path === "/admin-job/state" || path === "/admin-job/prune") {
+      const no = await job(req);
+      if (no) return json({ out: "nopass", why: no }, 403);
+      if (path.endsWith("photos")) {
+        if (req.method !== "GET") return txt("", 405);
+        const r = await env.PHOTOS.list({ prefix: "assets/cars/", cursor: u.searchParams.get("cursor") || undefined, limit: 1000 });
+        return json({ files: r.objects.map(o => [o.key.slice(12), o.size, Math.floor(o.uploaded.getTime() / 1000)]), cursor: r.truncated ? r.cursor : null });
+      }
+      if (path.endsWith("state")) {
+        if (req.method === "GET") {
+          const o = await env.ADMIN.get("state/prune.json");
+          return o ? new Response(o.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : json({});
+        }
+        if (req.method !== "PUT") return txt("", 405);
+        const len = Number(req.headers.get("content-length")) || 0;
+        if (!len || len > 8000000) return json({ out: "size" }, 400);
+        await env.ADMIN.put("state/prune.json", req.body, { customMetadata: { at: new Date().toISOString() } });
+        return json({ out: "ok" });
+      }
+      if (req.method !== "POST") return txt("", 405);
+      let names;
+      try { names = (await req.json()).names; } catch (e) { names = null; }
+      if (!Array.isArray(names) || !names.length || names.length > 1000 || !names.every(n => typeof n === "string" && /^[0-9a-f]{32}(?:-m|-s)?\.(?:jpg|webp)$/.test(n))) return json({ out: "bad" }, 400);
+      await env.PHOTOS.delete(names.map(n => "assets/cars/" + n));
+      return json({ out: "ok", deleted: names.length });
     }
 
     if (path === "/admin") return Response.redirect(u.origin + "/admin/", 301);
