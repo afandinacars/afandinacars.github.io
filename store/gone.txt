@@ -370,3 +370,7 @@ car/cmy7y81froc2/ cars/hyundai/grandeur/
 car/cmy7y93czxhk/ cars/hyundai/grandeur/
 car/cmy7z16ciivd/ cars/kia/seltos/
 saudi/mercedes-benz/g-class/2022/ saudi/mercedes-benz/g-class/
+car/cmxtoucdsrle/ cars/kia/sportage/
+car/cmxv02xlfnmh/ cars/kia/sportage/
+car/cmxv095c07zz/ cars/kia/sportage/
+car/cmxv5lpt64p9/ cars/kia/sportage/
