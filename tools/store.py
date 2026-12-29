@@ -269,16 +269,42 @@ def upload(repo, sha):
                     sizes[n] = j['size']
                 state['down'] = 0
                 return n, last
-            if last in ('noticket', 'size', 'notphoto', 'sum', 'bad'):
+            if last in ('size', 'notphoto', 'sum', 'bad'):
+                return n, last
+            # 'noticket' is also what the door says when it could not read the list from GitHub: worth two more tries
+            if last == 'noticket' and attempt >= 2:
                 return n, last
             time.sleep(3 if last == 'nothead' else 2 * (attempt + 1))
         state['down'] += 1
         return n, last
+
+    def one_pass(names):
+        state['down'] = 0
+        with ThreadPoolExecutor(6) as ex:
+            for n, r in ex.map(send, names):
+                res[n] = r
+        return sorted(n for n in names if res[n] not in ('ok', 'have', 'nofile'))
+    # On 2026-12-29 the door refused 3,186 of 7,094 files: it asks GitHub for main's newest commit on every call,
+    # GitHub stopped answering it for a while in the middle of a long upload, twelve files in a row failed and the
+    # rest were skipped into git. A refusal like that passes by itself, so the files still out are tried again
+    # after a rest, up to three more times, before any of them is given up to git.
     res = {}
-    with ThreadPoolExecutor(6) as ex:
-        for n, r in ex.map(send, sorted(t)):
-            res[n] = r
+    left = one_pass(sorted(t))
+    for rest in (90, 180, 300):
+        if not left:
+            break
+        why = {}
+        for n in left:
+            why[res[n]] = why.get(res[n], 0) + 1
+        print(f'store: {len(left)} files not taken yet {why}; trying again in {rest} s', file=sys.stderr)
+        time.sleep(rest)
+        left = one_pass(left)
     failed = sorted(n for n, r in res.items() if r not in ('ok', 'have'))
+    if failed:
+        why = {}
+        for n in failed:
+            why[res[n]] = why.get(res[n], 0) + 1
+        print(f'store: {len(failed)} files refused for good {why}', file=sys.stderr)
     # believe the store, not the answers: ask it once more what it holds
     try:
         got = has([n for n in res if n not in failed])
