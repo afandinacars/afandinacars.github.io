@@ -22,7 +22,9 @@
 //   GET|PUT /admin-job/state    the cleanup's own notes: which photos it found unused, and since when
 //   POST /admin-job/prune       deletes the photo files named in the body (at most 1000) from the photo store. The
 //                               owner asked for this on 2026-12-29: photos of cars he deleted are removed for good.
-// The private bucket (afandina-admin) has no public address. This Worker never lists it and never deletes from it.
+//   GET /admin-job/rejected     the owner's saves that were refused because someone saved first; kept, never lost
+// The private bucket (afandina-admin) has no public address. This Worker lists only its rejected/ folder and never
+// deletes from it.
 import SHIM from "./shim.txt";
 const REPO = "afandinacars/afandinacars.github.io";
 const SEED = /^index\.html\.gz$/;
@@ -57,7 +59,12 @@ async function save(env, req, by) {
   if (len < 100000 || len > MAX) return json({ out: "size" }, 400);
   const cur = await env.ADMIN.head(PAGE);
   if (!cur) return json({ out: "nopage" }, 409);
-  if (req.headers.get("if-match") !== cur.etag) return json({ out: "conflict" }, 409);
+  if (req.headers.get("if-match") !== cur.etag) {
+    // Someone else saved first (a scheduled job, or another tab). The owner's page is refused, but never thrown
+    // away: it is kept beside the live one, so the work in it (cars just imported) can be merged back.
+    if (by !== "job") { try { await env.ADMIN.put("rejected/" + new Date().toISOString().replace(/[:.]/g, "-") + ".html.gz", req.body, { customMetadata: { by, at: new Date().toISOString(), had: req.headers.get("if-match") || "", live: cur.etag } }); } catch (e) {} }
+    return json({ out: "conflict" }, 409);
+  }
   if (len < cur.size / 2) return json({ out: "shrunk" }, 400);
   const day = "history/" + new Date().toISOString().slice(0, 10) + ".html.gz";
   if (!(await env.ADMIN.head(day))) { const o = await env.ADMIN.get(PAGE); if (o) await env.ADMIN.put(day, o.body, { customMetadata: o.customMetadata }); }
@@ -177,6 +184,18 @@ export default {
       return json({ out: "ok", etag: put.etag, size: len });
     }
 
+    if (path === "/admin-job/rejected") {
+      // the owner's saves that lost a race (see save): listed, or one fetched, so a job can merge them back
+      const no = await job(req);
+      if (no) return json({ out: "nopass", why: no }, 403);
+      if (req.method !== "GET") return txt("", 405);
+      const k = u.searchParams.get("key") || "";
+      if (!k) { const r = await env.ADMIN.list({ prefix: "rejected/", limit: 200 }); return json({ files: r.objects.map(o => [o.key, o.size]) }); }
+      if (!/^rejected\/[0-9TZ-]+\.html\.gz$/.test(k)) return json({ out: "bad" }, 400);
+      const o = await env.ADMIN.get(k);
+      if (!o) return json({ out: "none" }, 404);
+      return new Response(o.body, { headers: { "content-type": "application/gzip", "cache-control": "no-store", "x-saved": (o.customMetadata && o.customMetadata.at) || "" }, encodeBody: "manual" });
+    }
     if (path === "/admin-job/photos" || path === "/admin-job/state" || path === "/admin-job/prune") {
       const no = await job(req);
       if (no) return json({ out: "nopass", why: no }, 403);
