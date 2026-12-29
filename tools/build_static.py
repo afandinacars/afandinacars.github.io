@@ -454,6 +454,21 @@ _cards=[]
 DRIVE={"fwd":"دفع أمامي","rwd":"دفع خلفي","awd":"دفع رباعي","4wd":"دفع رباعي"}
 import urllib.parse as _up
 CUR={"EGP":"ج.م","SAR":"ر.س","USD":"$","KRW":"₩"}
+# ---- titles (search data of 2026-12-29: car pages sat at position 8-10 for "سعر <model> <year> في مصر" with no
+# clicks, and every title was longer than Google shows). A title now leads with the words people type and the
+# price; the site name is added only when there is room for it (Google shows the site name on its own line).
+def _tl(t): return t+" | أفندينا موتورز" if len(t)<=48 else t
+def _kshort(p,cur):
+    """a price short enough for a title, rounded so that a small move in the exchange rate does not change it"""
+    if cur=='SAR': return f"{round(p/1000):,} ألف ريال" if p>=10000 else f"{int(p):,} ريال"
+    if cur=='USD': return (f"{p/1000:.1f}".rstrip('0').rstrip('.')+" ألف دولار") if p>=10000 else f"{int(p):,} دولار"
+    if cur=='EGP': return (f"{p/1e6:.2f}".rstrip('0').rstrip('.')+" مليون جنيه") if p>=1e6 else f"{round(p/1000):,} ألف جنيه"
+    return f"{int(p):,} {CUR.get(cur,cur)}"
+# other names the same car is searched by (true of the model, not a claim about any one car)
+ALSO={"Grandeur":"هيونداي جرانديور هي نفسها هيونداي أزيرا (Azera) المعروفة في الخليج.",
+      "K5":"كيا K5 هي الاسم الجديد لكيا أوبتيما (Optima).",
+      "K8":"كيا K8 هي بديلة كيا كادينزا (Cadenza / K7).",
+      "Avante":"أفانتي هو الاسم الكوري لهيونداي إلنترا (Elantra)."}
 cdir=os.path.join(repo,'car')
 # pages that exist before this build, each with the page to send a visitor to if it is gone afterwards (see _write_redirects)
 _before={}
@@ -633,6 +648,17 @@ for c in _inv.get('cars',[]):
         desc2=f"{seo_t}. "+" · ".join(plines+bits)+". سيارة كورية من أفندينا موتورز، تواصل على واتساب."
     # two cars of the same model, year, colour and mileage (new ones mostly) would share a <title>
     _tt=seo_t+_kmt
+    _n1=_arn or _en; _y1=str(c.get('year') or '')
+    _qe,_qs=pr.get('eg') or {},pr.get('sa') or {}
+    _col=f" — {c['color']}" if c.get('color') else ''
+    if isinstance(_qe.get('price'),(int,float)) and isinstance(_qs.get('price'),(int,float)):
+        _tt=" ".join(x for x in ["سعر",_n1,_y1] if x)+f": {_kshort(_qe['price'],_qe.get('currency'))} في مصر · {_kshort(_qs['price'],_qs.get('currency'))} في السعودية"
+        if len(_tt+_col)<=72: _tt+=_col
+    elif isinstance(price,(int,float)) and where!="مصر والسعودية":
+        _tt=" ".join(x for x in ["سعر",_n1,_y1,"في",where] if x)+f": {_kshort(price,cur)}"
+        for _x in (_col+_kmt,_col):
+            if len(_tt+_x)<=70: _tt+=_x; break
+    if _tt in _titles_seen and _kmt and _kmt.strip() not in _tt: _tt+=" —"+_kmt
     if _tt in _titles_seen: _tt+=f" — كود {cid[-4:]}"
     _titles_seen.add(_tt)
     specs=[("الماركة",c.get('brand')),("الموديل",c.get('model')),("الفئة",c.get('trim')),("سنة الصنع",c.get('year')),
@@ -670,7 +696,7 @@ for c in _inv.get('cars',[]):
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''),"item":f"{SITE}cars/{_bslug}/"},{"@type":"ListItem","position":3,"name":seo_t,"item":url}]}]}
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{E(_tt)} | أفندينا موتورز</title><meta name="description" content="{E(desc2[:300])}">
+<title>{E(_tl(_tt))}</title><meta name="description" content="{E(desc2[:300])}">
 <link rel="canonical" href="{E(url)}"><meta name="theme-color" content="#002838">
 <meta property="og:type" content="product"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="ar_EG">
 <meta property="og:title" content="{E(seo_t)} — أفندينا موتورز"><meta property="og:description" content="{E(desc)}">
@@ -804,7 +830,7 @@ def _landing(path,title,h1,intro,cards,crumbs,related,canonical=None,faq=None,ex
     _alert=('<a class="cta al" href="'+E("https://wa.me/"+("966569634665" if sa else "201113298457")+"?text="+_up.quote(f"مرحباً أفندينا موتورز، بلغوني أول ما تنزل عربية جديدة من: {_what}\n{url}"))+'">🔔 '+("بلّغني أول ما تنزل سيارة جديدة" if sa else "بلّغني أول ما تنزل عربية جديدة")+'</a>') if alert else ''
     more=(f'<p class="intro" style="margin:1rem 0 0">{len(cards)} من {len(_all)} '+("سيارة. اختر الموديل من الروابط تحت، أو " if sa else "عربية. اختار الموديل من الروابط تحت، أو ")+f'<a href="{E(morehref or SITE+"#cars")}" style="color:var(--acc)">'+("شوف كل السيارات بالفلاتر" if sa else "شوف كل العربيات بالفلاتر")+'</a>.</p>') if len(_all)>len(cards) else ''
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(_cut(intro))}">
+<title>{E(_tl(title))}</title><meta name="description" content="{E(_cut(intro))}">
 <link rel="canonical" href="{E(canon)}">{"".join(f'<link rel="alternate" hreflang="{_a}" href="{E(_u)}">' for _a,_u in (alt or {}).items())}<meta name="theme-color" content="#002838">
 <meta property="og:type" content="website"><meta property="og:site_name" content="أفندينا موتورز"><meta property="og:locale" content="{'ar_SA' if sa else 'ar_EG'}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(_cut(intro,200))}"><meta property="og:url" content="{E(url)}">
@@ -921,6 +947,7 @@ def _yearpages(v,b,m,B,M,sa):
         twin=None
         if sa and any('eg' in k["mk"] for k in g): twin=f"cars/{b}/{m}/{y}/"
         if not sa and sum(1 for k in g if 'sa' in k["mk"])>=YEAR_MIN: twin=f"saudi/{b}/{m}/{y}/"; rel.append((twin,f"{N} {y} في السعودية"))
+        if twin and not sa: title=title.replace("في مصر والسعودية","في مصر"); h1=h1.replace("في مصر والسعودية","في مصر")
         eg,sar=(twin,path) if sa else (path,twin)
         _landing(path,title,h1,intro,g,crumbs,rel,faq=faq,sa=sa,extra=((f'<h2>أسعار {_h.escape(N)} {y} حسب الفئة</h2>'+tt) if tt else ''),
                  alt=({"ar-EG":SITE+eg,"ar-SA":SITE+sar,"x-default":SITE+eg} if twin else None))
@@ -1059,14 +1086,15 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         yrs=sorted({k["year"] for k in v if k["year"]})
         yt=(f" {yrs[0]}" if len(yrs)==1 else (f" {yrs[0]}–{yrs[-1]}" if yrs else ""))
         _sa2=(w2=="السعودية"); _pt=_mprices(v,sa=_sa2); _both=(w2=="مصر والسعودية")
+        _wt="مصر" if ('sa' in mk2 and 'eg' in mk2) else w2
         intro2=((f"سعر {_ar(B,M)}{yt} في {w2}: {_ptext(_pt,_both)}. " if _pt else "")
                 +f"{_ar(B,M)} ({B} {M}) مستوردة من كوريا الجنوبية للبيع في {w2}: {_nav(len(v))} عند أفندينا موتورز بالصور والمواصفات والممشى ونتيجة الفحص. "
-                +("السعر شامل التوصيل للرياض. " if _sa2 else "")+_stats(v,sa=_sa2,prices=not _pt)+" كلمنا على واتساب للسعر النهائي.")
+                +("السعر شامل التوصيل للرياض. " if _sa2 else "")+_stats(v,sa=_sa2,prices=not _pt)+" كلمنا على واتساب للسعر النهائي."+(" "+ALSO[M] if M in ALSO else ""))
         _yy=" و".join(str(y) for y in yrs[::-1][:2])
         _faq2=[(f"كام سعر {_ar(B,M)} {y} في {w2}؟",f"سعر {_ar(B,M)} {y} عند أفندينا موتورز {_ptext(pr,_both)}"+("، شامل التوصيل للرياض" if _sa2 else "")+f". المتاح دلوقتي {_n(len(g))} مستوردة من كوريا، والسعر النهائي بيتأكد على واتساب.") for y,g,pr in _yearrows(v,_sa2)[:3] if pr]
         _cw=" و".join(x for x in [("مستعملة" if any((k.get("km") or 0)>0 for k in v) else ""),("زيرو" if any(k.get("km")==0 for k in v) else "")] if x)
-        _landing(f"cars/{b}/{m}/",(f"سعر {_ar(B,M)} {_yy} في {w2} — {B} {M} {_cw} للبيع" if _pt else f"{_ar(B,M)}{yt} {_cw} للبيع في {w2} — {B} {M}").replace("  "," "),
-                 (f"سعر {_ar(B,M)} في {w2} — {B} {M} للبيع" if _pt else f"{_ar(B,M)} للبيع — {B} {M}"),intro2,v,
+        _landing(f"cars/{b}/{m}/",(f"سعر {_ar(B,M)} {_yy} في {_wt} — {B} {M}" if _pt else f"{_ar(B,M)}{yt} {_cw} للبيع في {_wt} — {B} {M}").replace("  "," "),
+                 (f"سعر {_ar(B,M)} في {_wt} — {B} {M} {_cw} للبيع".replace("  "," ") if _pt else f"{_ar(B,M)} للبيع — {B} {M}"),intro2,v,
                  [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")]
                  +([(f"saudi/{b}/{m}/",_ar(B,M)+" للبيع في الرياض")] if 'sa' in mk2 else [])+_cmp_rel.get((b,m),[]),
                  canonical=(SITE+f"saudi/{b}/{m}/" if mk2=={'sa'} else None),faq=_faq2 or None,extra=_yeartable(v,_ar(B,M),sa=_sa2,base=f"{'saudi' if _sa2 else 'cars'}/{b}/{m}/"),
@@ -1095,11 +1123,11 @@ for path,label,B,M,yt,v,b,m in _sa_models:
     _pt=_mprices(v,sa=True); yrs=sorted({k["year"] for k in v if k["year"]}); _yy=" و".join(str(y) for y in yrs[::-1][:2])
     intro=((f"سعر {_ar(B,M)}{yt} في السعودية {_ptext(_pt,False)} شامل الشحن والجمارك والضريبة والتوصيل للرياض. " if _pt else "")
            +f"تبي {_ar(B,M)} وارد كوريا ({B} {M})؟ عندنا {_ns(len(v))} مستوردة من كوريا الجنوبية، كل وحدة بصورها ومواصفاتها والممشى ونتيجة الفحص. "
-           +("" if _pt else "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، ")+"وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب. "+_stats(v,sa=True,prices=not _pt))
+           +("" if _pt else "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، ")+"وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب. "+_stats(v,sa=True,prices=not _pt)+(" "+ALSO[M] if M in ALSO else ""))
     _faqm=[(f"كم سعر {_ar(B,M)} {y} في السعودية؟",f"سعر {_ar(B,M)} {y} عندنا {_ptext(pr,False)} شامل الجمارك والضريبة والتوصيل للرياض، ومتوفر الحين {_ns(len(g))} مستوردة من كوريا.") for y,g,pr in _yearrows(v,True)[:3] if pr]
     _egalso=any('eg' in k["mk"] for k in _byb.get(b,[]) if k["m"]==m)
     rel=[(u,t) for u,t,*_ in _sa_models if u!=path and _[0]==B][:8]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟"),("saudi/","كل السيارات في السعودية")]
-    _landing(path,(f"سعر {_ar(B,M)} {_yy} في السعودية — {B} {M} للبيع في الرياض" if _pt else f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا"),
+    _landing(path,(f"سعر {_ar(B,M)} {_yy} في السعودية — {B} {M}" if _pt else f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا"),
              (f"سعر {_ar(B,M)} في السعودية — {B} {M} للبيع في الرياض" if _pt else f"{_ar(B,M)} للبيع في الرياض — {B} {M}"),intro,v,
              [("saudi/","السعودية"),(f"saudi/{b}/",_ar(B)),(path,_ar(B,M))],rel+[(f"saudi/{b}/",f"كل سيارات {_ar(B)} في السعودية")],faq=_faqm+SA_FAQ[:2]+SA_FAQ[5:6],sa=True,extra=_yeartable(v,_ar(B,M),sa=True,count=_ns,base=path),
              alt=({"ar-EG":SITE+f"cars/{b}/{m}/","ar-SA":SITE+path,"x-default":SITE+f"cars/{b}/{m}/"} if _egalso else None))
