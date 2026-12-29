@@ -1,7 +1,12 @@
 /* Stand-in for Claude's page tools (window.claude) when the dashboard runs on Cloudflare.
    save   -> PUT /admin/save        the whole page, gzipped, only if nobody saved since this tab loaded
    photo  -> PUT /admin/photo/<id>  straight into the site's photo store
-   The Worker checks the Cloudflare Access login on every call. */
+   The Worker checks the Cloudflare Access login on every call.
+   Two things must never cost the owner his work:
+   - the login running out in the middle of a long import: the page then waits, with a note, until he has signed
+     in again in another tab, and carries on by itself;
+   - someone else saving first (a scheduled job marks sold cars, sets the day's rates): his save is then merged
+     with theirs, field by field, and saved again. Only what he changed since this tab loaded wins. */
 (function(){
   var VER=null;
   var ready=fetch("/admin/version",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){VER=j&&j.etag||null}).catch(function(){});
@@ -9,16 +14,89 @@
   function hex(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
   function gz(text){return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).blob()}
   function gone(r){return r.type==="opaqueredirect"||r.status===401||r.status===403}
+  function sleep(ms){return new Promise(function(f){setTimeout(f,ms)})}
+  function logged(){return fetch("/admin/whoami",{credentials:"same-origin",redirect:"manual",cache:"no-store"}).then(function(r){return r.ok},function(){return null})}
+  var asking=null;
+  /* true once he is signed in again; false when the login was not the problem (or an hour went by) */
+  function relogin(){
+    if(!asking)asking=(async function(){
+      if(await logged()!==false)return false;
+      var d=document.createElement("dialog");
+      d.style.cssText="max-width:420px;padding:22px;border:0;border-radius:14px;font:16px/1.7 system-ui,sans-serif;direction:rtl;text-align:right;color:#111;background:#fff;box-shadow:0 10px 50px rgba(0,0,0,.4)";
+      var p=document.createElement("p");p.style.margin="0 0 14px";
+      p.textContent="تسجيل الدخول على لوحة الإدارة انتهى. شغلك لسه موجود في الصفحة دي: ما تقفلهاش وما تعملش تحديث. دوس الزرار، سجّل الدخول في التبويب اللي هيفتح، وارجع هنا. الصفحة هتكمّل لوحدها.";
+      var a=document.createElement("a");a.href="/admin/whoami";a.target="_blank";a.rel="noopener";a.textContent="تسجيل الدخول";
+      a.style.cssText="display:inline-block;padding:10px 18px;border-radius:10px;background:#c8102e;color:#fff;font-weight:700;text-decoration:none";
+      d.appendChild(p);d.appendChild(a);d.addEventListener("cancel",function(e){e.preventDefault()});
+      (document.body||document.documentElement).appendChild(d);try{d.showModal()}catch(e){d.setAttribute("open","")}
+      try{for(var t0=Date.now();Date.now()-t0<3600000;){await sleep(3000);if(await logged()===true)return true}return false}
+      finally{try{d.close()}catch(e){}d.remove()}
+    })().finally(function(){asking=null});
+    return asking;
+  }
   async function send(url,body,headers){
     headers["x-admin"]="1";
-    try{return await fetch(url,{method:"PUT",credentials:"same-origin",redirect:"manual",headers:headers,body:body})}
-    catch(e){throw{code:"offline"}}
+    for(;;){
+      var r;
+      try{r=await fetch(url,{method:"PUT",credentials:"same-origin",redirect:"manual",headers:headers,body:body})}
+      catch(e){throw{code:"offline"}}
+      if(!gone(r)||!(await relogin()))return r;
+    }
+  }
+  /* ---- merging with a save that got in first ---- */
+  var OPEN='<script type="application/json" id="inventory">',BASE=null;
+  function inv(t){var a=t.indexOf(OPEN);if(a<0)return null;a+=OPEN.length;var b=t.indexOf("<\/script>",a);return b<0?null:{a:a,b:b,data:JSON.parse(t.slice(a,b))}}
+  function grab(){if(BASE)return;try{var e=document.getElementById("inventory");if(e)BASE=JSON.parse(e.textContent)}catch(x){}}
+  document.addEventListener("DOMContentLoaded",grab);
+  function isObj(x){return !!x&&typeof x==="object"&&!Array.isArray(x)}
+  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  /* base = what this tab loaded, mine = what it holds now, theirs = what is stored now */
+  function mergeObj(base,mine,theirs){
+    var out={},k;base=isObj(base)?base:{};
+    for(k in theirs)out[k]=theirs[k];
+    for(k in mine){
+      if(same(mine[k],base[k]))continue;
+      out[k]=isObj(mine[k])&&isObj(theirs[k])?mergeObj(base[k],mine[k],theirs[k]):mine[k];
+    }
+    for(k in base)if(!(k in mine)&&(k in out)&&same(base[k],theirs[k]))delete out[k];
+    return out;
+  }
+  function mergeCars(base,mine,theirs){
+    var bi={},mi={},ti={},out=[];
+    base.forEach(function(c){bi[c.id]=c});mine.forEach(function(c){mi[c.id]=c});theirs.forEach(function(c){ti[c.id]=c});
+    theirs.forEach(function(c){
+      var m=mi[c.id];
+      if(!m){if(!bi[c.id])out.push(c);return}          /* in base but gone here: he deleted it */
+      out.push(bi[c.id]?mergeObj(bi[c.id],m,c):m);
+    });
+    mine.forEach(function(c){if(!ti[c.id]&&(!bi[c.id]||!same(c,bi[c.id])))out.push(c)});   /* his new cars */
+    return out;
+  }
+  async function merged(html){
+    grab();
+    var mine;try{mine=inv(html)}catch(e){mine=null}
+    if(!BASE||!mine||!Array.isArray(BASE.cars)||!Array.isArray(mine.data.cars))return null;
+    for(var n=0;n<4;n++){
+      var g=await fetch("/admin/?merge="+Date.now(),{credentials:"same-origin",redirect:"manual",cache:"no-store"});
+      var et=g.ok?g.headers.get("x-etag"):null;if(!et)return null;
+      var text=await g.text(),theirs;try{theirs=inv(text)}catch(e){theirs=null}
+      if(!theirs||!Array.isArray(theirs.data.cars))return null;
+      var m=mergeObj(BASE,mine.data,theirs.data);
+      m.cars=mergeCars(BASE.cars,mine.data.cars,theirs.data.cars);
+      if(m.cars.length<Math.min(mine.data.cars.length,theirs.data.cars.length)/2)return null;
+      var out=text.slice(0,theirs.a)+JSON.stringify(m).replace(/</g,"\\u003c")+text.slice(theirs.b);
+      var r=await send("/admin/save",await gz(out),{"content-type":"application/gzip","if-match":et});
+      if(r.status!==409)return r;
+    }
+    return null;
   }
   var artifact={publish:async function(html){
     await ready;
     if(typeof html!=="string"||html.indexOf("<!doctype html><html><head>")!==0||html.indexOf('<script type="application/json" id="inventory">')<0)throw{code:"bad_page"};
     var r=await send("/admin/save",await gz(html.replace("<head>","<head>"+TAG)),{"content-type":"application/gzip","if-match":VER||"none"});
+    if(r.status===409){var m=null;try{m=await merged(html)}catch(e){m=null}if(m)r=m}
     if(gone(r))throw{code:"login"};
+    /* could not be merged: the Worker has kept this page under rejected/, so nothing in it is lost */
     if(r.status===409){setTimeout(function(){location.reload()},3000);throw{code:"conflict"}}
     if(!r.ok){var why="";try{why=(await r.json()).out||""}catch(e){}throw{code:why||("http_"+r.status)}}
     VER=(await r.json()).etag;

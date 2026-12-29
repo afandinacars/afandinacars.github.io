@@ -278,7 +278,7 @@ export default {
       return new Response(o.body, { encodeBody: "manual", headers: {
         "content-type": "text/html; charset=utf-8", "content-encoding": "gzip", "cache-control": "private, no-store",
         "x-robots-tag": "noindex, nofollow", "referrer-policy": "same-origin", "x-frame-options": "DENY",
-        "x-admin-copy": (o.customMetadata && o.customMetadata.at) || "" } });
+        "x-admin-copy": (o.customMetadata && o.customMetadata.at) || "", "x-etag": o.etag } });
     }
     if (path === "/admin/whoami") return json({ email });
     if (path === "/admin/have.json") {
