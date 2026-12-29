@@ -202,7 +202,7 @@ export default {
       if (path.endsWith("photos")) {
         if (req.method !== "GET") return txt("", 405);
         const r = await env.PHOTOS.list({ prefix: "assets/cars/", cursor: u.searchParams.get("cursor") || undefined, limit: 1000 });
-        return json({ files: r.objects.map(o => [o.key.slice(12), o.size, Math.floor(o.uploaded.getTime() / 1000)]), cursor: r.truncated ? r.cursor : null });
+        return json({ files: r.objects.map(o => [o.key.slice(12), o.size, Math.floor(o.uploaded.getTime() / 1000), o.etag]), cursor: r.truncated ? r.cursor : null });
       }
       if (path.endsWith("state")) {
         if (req.method === "GET") {
