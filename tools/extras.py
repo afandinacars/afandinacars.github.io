@@ -131,7 +131,7 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             'border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 30px -10px rgba(0,0,0,.55);color:#fff;font-size:.95rem}'
             'body:has(dialog[open]) .hnav{display:none}.hnav a{color:inherit;text-decoration:none}'
             '.hn-logo{flex:none;display:block;line-height:0;background:#fff;border-radius:999px;padding:3px 12px}.hn-logo img{height:44px;width:auto;display:block}'
-            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
+            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .7rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
             '.hn-links>a:hover,.hnav summary:hover,.hnav details[open]>summary{background:rgba(255,255,255,.12)}.hnav summary{list-style:none}.hnav summary::-webkit-details-marker{display:none}'
             '.hn-dd{position:relative}.hn-dd summary::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);margin-inline-start:.55em}'
             '.hn-pop{position:absolute;top:calc(100% + 12px);inset-inline-start:0;min-width:210px;display:grid;gap:2px;padding:8px;border-radius:16px;background:rgba(0,24,36,.97);border:1px solid rgba(255,255,255,.2);box-shadow:0 16px 40px -12px rgba(0,0,0,.6)}'
@@ -141,7 +141,7 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '.hn-m{display:none;flex:none;position:relative}.hn-m summary{width:46px;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.35)}'
             '.hn-m summary span,.hn-m summary span::before,.hn-m summary span::after{display:block;width:18px;height:2px;border-radius:2px;background:#fff;content:"";position:relative}.hn-m summary span::before{position:absolute;top:-6px}.hn-m summary span::after{position:absolute;top:6px}'
             '.hn-m .hn-pop{inset-inline-start:auto;inset-inline-end:-10px;min-width:min(280px,calc(100vw - 24px))}'
-            '@media (max-width:1020px){.hn-links,.hn-en{display:none}.hn-m{display:block}.hn-cta{margin-inline-start:auto}}'
+            '@media (max-width:1100px){.hn-links,.hn-en{display:none}.hn-m{display:block}.hn-cta{margin-inline-start:auto}}'
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
@@ -155,7 +155,7 @@ HEAD_JS = ('<script>document.addEventListener("click",function(e){var a=e.target
            'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){d.removeAttribute("open")})})</script>')
 
 
-def header_ui(t, sold=False):
+def header_ui(t, sold=False, parts=False):
     """swap the hero's logo box and buttons for the fixed header; all or nothing"""
     if HEAD_MARK in t:
         return t
@@ -175,10 +175,10 @@ def header_ui(t, sold=False):
     nav = ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
            '<a class="hn-logo" href="#top" aria-label="أفندينا موتورز — لأعلى الصفحة"><img src="assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
            '<div class="hn-links"><a href="#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
-           '<a href="#request">اطلب عربية</a><a href="#track" id="heroTrack"' + hid + '>تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع</a></div>'
+           '<a href="#request">اطلب عربية</a>' + ('<a href="parts/">قطع غيار</a>' if parts else '') + '<a href="#track" id="heroTrack"' + hid + '>تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع</a></div>'
            '<a class="hn-en" href="en/" lang="en">English</a><a class="hn-cta" href="#request">اطلب عربيتك</a>'
            '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
-           + '<a href="#request">اطلب عربية مش معروضة</a><a href="#track" class="hn-tr">تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع والتواصل</a><a href="en/" lang="en">English</a></div></details></nav>')
+           + '<a href="#request">اطلب عربية مش معروضة</a>' + ('<a href="parts/">قطع غيار</a>' if parts else '') + '<a href="#track" class="hn-tr">تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع والتواصل</a><a href="en/" lang="en">English</a></div></details></nav>')
     css = HEAD_CSS.replace('</style>', '.hnav:has(#heroTrack[hidden]) .hn-tr{display:none}</style>')
     # outside the hero: the hero clips what is inside it, and a fixed bar must stay on screen down the whole page
     k = t.find('<header class="hero"')
