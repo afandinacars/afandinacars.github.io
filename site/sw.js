@@ -1,7 +1,7 @@
 const C='afc-photos-v1',P='afc-pages-v1',MAX=432e5;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
-const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
+const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt|en|sold)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
 const build=t=>(t.match(/<meta name="af-build" content="(\w+)"/)||[])[1]||'';
 async function keep(k,r){const t=await r.text();const c=await caches.open(P);
  await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now()),'x-v':r.headers.get('x-v')||''}}));
