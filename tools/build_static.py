@@ -517,6 +517,7 @@ _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)
 # brand names as Encar spells them -> the name people search for (the URL slug stays the same)
 BRAND_FIX={"KGM":"KG Mobility SsangYong","KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
 import more as _more
+import carpage as _cp
 # a sold car gets a page only if its photos are already on the site (one sold before it was ever published has none)
 _SOLD=[c for c in SOLD if c.get('id') and (c.get('photos') or [{}])[0].get('id') and any(os.path.exists(os.path.join(repo,'assets','cars',str(c['photos'][0]['id'])+e)) for e in ('.webp','.jpg'))]
 for _c in _inv.get('cars',[])+_SOLD:
@@ -797,7 +798,7 @@ for c in _inv.get('cars',[])+_SOLD:
       ("اللون الخارجي",c.get('color')),("لون الفرش",c.get('interior')),("الفحص",c.get('inspection')),("مكان العربية",BR.get(c.get('branch') or ''))]
     rows="".join(f"<tr><th>{E(k)}</th><td>{E(v)}</td></tr>" for k,v in specs if v not in (None,""))
     phs=[x for x in (c.get('photos') or []) if x.get('id')]
-    gal="".join(f'<img src="{SITE}assets/cars/{E(x.get("t") or _lighter(x["id"]))}.jpg" data-full="{SITE}assets/cars/{E(x["id"])}.jpg" alt="{E(seo_t)} — صورة {i+1}" loading="lazy" width="480" height="360">' for i,x in enumerate(phs))
+    _slides=[(f"{SITE}assets/cars/{_lighter(x['id'])}.jpg",f"{SITE}assets/cars/{x['id']}.jpg",_small(x)) for x in phs]
     # phones take the 900px copy where one is worth having (a 1600px photo is three times the bytes for a screen that
     # cannot show the difference); elsewhere the photo itself
     _mid=(SITE+"assets/cars/"+_lighter(ph["id"])+".jpg") if ph and ph.get("id") else img
@@ -816,11 +817,9 @@ for c in _inv.get('cars',[])+_SOLD:
     _mp=f"cars/{_bslug}/{_mslug}/" if _mslug else f"cars/{_bslug}/"
     if _mk=={'sa'}: _mp=f"saudi/{_bslug}/{_mslug}/" if _mslug else f"saudi/{_bslug}/"
     _al=('<p class="al"><a href="'+E("https://wa.me/"+_alnum+"?text="+_up.quote(" ".join(title_line).replace("أستفسر عن","مهتم بـ")+f"\nبلغوني لو سعرها نزل.\nكود: {cid}\n{url}"))+'">🔔 بلّغني لو سعر العربية دي نزل</a></p>') if c.get('status')!='sold' else ''
-    btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">واتساب مصر</a>' if c.get('branch')!='sa-ryd' and _mk!={'sa'} else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
     if _sold:
-        # a sold car: the buttons ask for one like it, and the red one goes to the cars of the model that are still there
+        # a sold car: the button asks for one like it
         def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line).replace("أستفسر عن","عايز عربية زي")+" اللي اتباعت."+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
-        btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">عايز واحدة زيها — واتساب مصر</a>' if c.get('branch')!='sa-ryd' and _mk!={'sa'} else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">عايز واحدة زيها — واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
         _al=''; _drop=''
     # a short "related" list (same model, then same brand, then the newest) instead of every car on the site:
     # the full list made each car page ~110 KB with ~800 links and a half-second layout on phones.
@@ -846,6 +845,31 @@ for c in _inv.get('cars',[])+_SOLD:
     others=[o for o in _pool if o.get('id') not in _incmp][:12]
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
     ld1={"@context":"https://schema.org","@graph":[None,{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"أفندينا موتورز","item":SITE},{"@type":"ListItem","position":2,"name":(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''),"item":f"{SITE}cars/{_bslug}/"},{"@type":"ListItem","position":3,"name":seo_t,"item":url}]}]}
+    # one price at a time: the countries this car can be asked about, each with its own WhatsApp number
+    _walk={k:wa(n) for k,n,ok in (("eg","201113298457",c.get('branch')!='sa-ryd' and _mk!={'sa'}),("sa","966569634665",not str(c.get('branch','')).startswith('eg'))) if ok}
+    _cn={"eg":"مصر","sa":"السعودية"}; _was="آخر سعر" if _sold else "السعر"
+    _amt=lambda q:f"{int(q['price']):,} {CUR.get(q.get('currency'),q.get('currency') or '')}"
+    _prc=[(k,_amt(pr[k]),(pr[k].get('note') or '')) for k in ("eg","sa") if isinstance((pr.get(k) or {}).get('price'),(int,float))]
+    _wtx="عايز واحدة زيها" if _sold else "اسأل عنها واتساب"
+    _two=len(_prc)==2
+    _anyw=lambda k:_walk.get(k) or next(iter(_walk.values()),"https://wa.me/966569634665")
+    if _two:
+        _prh=_cp.switch()+_cp.price([(k,f"{_was} في {_cn[k]}",a,n) for k,a,n in _prc])
+        _bar=[(k,a,f"{_was} في {_cn[k]}",_anyw(k),_wtx) for k,a,n in _prc]; _oth=''
+    else:
+        if _prc: _k1,_a1,_n1x=_prc[0]
+        else:
+            _k1="sa" if (cur=='SAR' or _mk=={'sa'} or c.get('branch')=='sa-ryd') else "eg"
+            _a1=f"{int(price):,} {CUR.get(cur,cur or '')}" if isinstance(price,(int,float)) else "السعر عند التواصل"
+            _n1x=str(c.get('priceNote') or '')
+        _haspr=_a1!="السعر عند التواصل"
+        _lb=(f"{_was} في {_cn[_k1]}" if _haspr else "ابعتلنا ونرد عليك")
+        _prh=_cp.price([('',_lb,_a1,_n1x)]); _bar=[('',_a1 if _haspr else "السعر واتساب",_lb,_anyw(_k1),_wtx)]
+        _ok=next((k for k in _walk if k!=_k1),None)
+        _oth=(f'<p class="al"><a href="{E(_walk[_ok])}">واتساب {_cn[_ok]}</a></p>') if _ok and _k1 in _walk else ''
+    _kx=_cp.chips([("زيرو" if c.get('km')==0 else (f"{int(c['km']):,}" if isinstance(c.get('km'),(int,float)) else None),"الممشى" if c.get('km')==0 else "كم"),(FUEL.get(c.get('fuel') or ''),"الوقود"),
+      (f"{int(c['cc']):,}" if isinstance(c.get('cc'),(int,float)) and c['cc']>0 else None,"سي سي"),(str(DRIVE.get(c.get('drive') or '') or '').replace('دفع ',''),"الدفع"),(c.get('hp') or None,"حصان"),(c.get('seats'),"مقاعد")])
+    _hs=" · ".join("<bdi>"+E(x)+"</bdi>" for x in [c.get('trim') if ar else None,c.get('color'),(_cond+" " if _cond else "")+("— اتباعت" if _sold else "للبيع في "+where)] if x)
     page=f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(_tl(_tt))}</title><meta name="description" content="{E(desc2[:300])}">
 <link rel="canonical" href="{E(url)}"><meta name="theme-color" content="#002838">
@@ -862,49 +886,33 @@ header{{background:var(--navy);color:#EAF1F4;padding:12px max(16px,env(safe-area
 main{{max-width:900px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px}}
 .crumb{{font-size:.85rem;color:var(--mut)}}.crumb a{{color:inherit}}
 h1{{font-size:1.45rem;line-height:1.35;margin:.4rem 0 .6rem;text-wrap:balance}}
-.hero{{width:100%;height:auto;max-height:70vh;object-fit:cover;border-radius:14px;display:block;background:var(--line)}}
 .price{{font-size:1.15rem;font-weight:700;margin:.8rem 0}}.price div{{margin:.15rem 0}}.drop{{display:inline-block;background:#E4F5EC;color:#0B5A34;border-radius:10px;padding:.3rem .75rem;margin:-.3rem 0 .6rem;font-size:.95rem}}.al{{margin:-6px 0 16px}}.al a{{color:var(--acc);font-weight:700}}
 .btns{{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 18px}}.b{{flex:1 1 180px;text-align:center;padding:.8rem 1rem;border-radius:12px;text-decoration:none;font-weight:700;color:#fff;background:#117A43}}.b.sa{{background:#0E6B3A}}.b.all{{background:var(--acc)}}
 table{{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;margin:8px 0 18px}}th,td{{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}}th{{width:38%;color:var(--mut);font-weight:600}}
-.gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0 18px}}.gal img{{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in;background:var(--line)}}.gal img.on{{outline:3px solid #d2241f;outline-offset:-3px}}
 .note{{background:var(--card);border-radius:12px;padding:14px 16px;white-space:normal}}h2{{font-size:1.15rem;margin:1.4rem 0 .4rem}}
 .sum{{background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 14px}}table.cmp th{{width:auto}}table.cmp a{{color:var(--acc)}}
 ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}
-@@XCSS@@</style>{_enx}{_carpx(cid)}
+@@XCSS@@</style>{_cp.head(_two,_two)}{_enx}{_carpx(cid)}
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
-<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a>{'<a class="lng ar" href="#en" lang="en">English</a><a class="lng enb" href="#" lang="ar">العربية</a>' if _enb else ''}</header>
-<main><div class="ar"><nav class="crumb"><a href="{SITE}">المعرض</a> › <a href="{SITE}cars/{_bslug}/">{E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')}</a>{(' › <a href="'+SITE+'cars/'+_bslug+'/'+_mslug+'/">'+E(AR_MODEL.get(c.get('model') or '') or c.get('model') or '')+'</a>') if _mslug else ''}</nav>
-<h1>{E(seo_t)}</h1>{('<p class="soldb">العربية دي اتباعت'+((' يوم '+E(_sday)) if _sday else '')+'. تحت هتلاقي المتاح زيها دلوقتي، أو اطلب واحدة زيها ونجيبها لك من كوريا.</p>') if _sold else ''}</div>{_ent}{hero}
-<div class="ar"><div class="price">{'<small>آخر سعر قبل البيع</small>' if _sold and plines!=["السعر عند التواصل"] else ''}{"".join(f"<div>{E(x)}</div>" for x in plines)}</div>{_drop}{_dealh}
-<div class="btns">{btns}{('<a class="b all" href="'+E(SITE+(_mp if _bymodel.get((c.get('brand'),c.get('model'))) else '#request'))+'">'+(('شوف المتاح من '+E(_arn)) if _bymodel.get((c.get('brand'),c.get('model'))) else 'اطلب عربية زيها')+'</a>') if _sold else ('<a class="b all" href="'+E(target)+'">افتحها في المعرض (صور ومقارنة)</a>')}</div>{_al}
-{_simh if _sold else ''}
+<body><header><a href="{SITE}">أفندينا موتورز</a>{'<a class="lng ar" href="#en" lang="en">English</a><a class="lng enb" href="#" lang="ar">العربية</a>' if _enb else ''}</header>
+<main>{_cp.gallery(hero,_slides,seo_t)}
+<div class="ar"><h1>{E(" ".join(str(x) for x in [ar or _en,c.get('year')] if x))}<small>{_hs}</small></h1>{('<p class="soldb">العربية دي اتباعت'+((' يوم '+E(_sday)) if _sday else '')+'. تحت هتلاقي المتاح زيها دلوقتي، أو اطلب واحدة زيها ونجيبها لك من كوريا.</p>') if _sold else ''}
+{_kx}<div class="box">{_prh}{_drop}{_dealh}{_al}{_oth}</div>
+{_simh if _sold else ''}{_histh}
+<h2>المواصفات</h2><table>{rows}</table>
 <p class="sum">{_summary(c,ar,where).replace("السعر في مصر","آخر سعر في مصر").replace("السعر في السعودية","آخر سعر في السعودية") if _sold else _summary(c,ar,where)}</p>
-<h2>المواصفات</h2><table>{rows}</table>{_histh}
-{'<h2>الصور</h2>' if len(phs)>1 else ''}</div>{_enb if len(phs)>1 else _enb.replace('<h2>Photos</h2>','')}
-{('<div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
-<div class="ar">{('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
+{('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
 <p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل{'' if _sold else ' والسعر النهائي'}.</p>
+<div class="lk">{'' if _sold else '<a href="'+E(target)+'">افتحها في المعرض (مقارنة)</a>'}{('<a href="'+E(SITE+_mp)+'">كل '+E(_arn)+' المتاحة</a>') if _bymodel.get((c.get('brand'),c.get('model'))) else '<a href="'+SITE+'#request">اطلب عربية زيها</a>'}</div>
 {'' if _sold else _simh}
 {_compare(c,ar)}
-{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}</div>
+{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}
+<nav class="crumb"><a href="{SITE}">المعرض</a> › <a href="{SITE}cars/{_bslug}/">{E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')}</a>{(' › <a href="'+SITE+'cars/'+_bslug+'/'+_mslug+'/">'+E(AR_MODEL.get(c.get('model') or '') or c.get('model') or '')+'</a>') if _mslug and (not _sold or _bymodel.get((c.get('brand'),c.get('model')))) else ''}</nav></div>{_enb}
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
-<script>(function(){{var h=document.querySelector(".hero"),g=[].slice.call(document.querySelectorAll(".gal img")),n=0,t=0,cn=navigator.connection;
-function lock(){{if(h.naturalWidth&&!h.style.aspectRatio)h.style.aspectRatio=h.naturalWidth+"/"+h.naturalHeight;h.removeAttribute("srcset");h.removeAttribute("width");h.removeAttribute("height")}}
-function mark(k){{g.forEach(function(x,j){{x.classList.toggle("on",j===k)}})}}
-function stop(){{clearInterval(t);t=0;if(h)h.style.opacity=""}}
-g.forEach(function(i,k){{i.addEventListener("click",function(){{if(!h)return;stop();lock();h.style.aspectRatio="";n=k;mark(k);h.src=i.dataset.full;h.scrollIntoView({{behavior:"smooth",block:"center"}})}})}});
-/* the main photo turns through the car's photos every 2 seconds: it stops at the first touch, waits while it is off screen,
-   and never starts for a visitor who asked for less motion or for data saving */
-if(!h||g.length<2||(cn&&cn.saveData)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-["pointerdown","touchstart"].forEach(function(k){{h.addEventListener(k,stop,{{passive:true,once:true}})}});
-h.style.transition="opacity .3s";mark(0);
-t=setInterval(function(){{if(document.hidden||!h.complete||!h.naturalWidth)return;var r=h.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)return;
-var k=(n+1)%g.length,u=innerWidth<=900?(g[k].currentSrc||g[k].src):g[k].dataset.full,p=new Image();
-p.onload=function(){{if(!t)return;lock();h.style.opacity=".15";setTimeout(function(){{if(!t)return;n=k;mark(k);h.src=u;h.style.opacity=""}},300)}};p.src=u}},2000)}})();
-(function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
+{_cp.bar(_bar,"ar")}{_ent}@@XJS@@<script>(function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
 try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{method:"POST",mode:"cors",keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script>
 </body></html>"""
-    page=page.replace('@@XCSS@@',_more.HIST_CSS)
+    page=page.replace('@@XCSS@@',_more.HIST_CSS+_cp.CSS).replace('@@XJS@@',_cp.JS)
     os.makedirs(os.path.join(cdir,cid),exist_ok=True)
     urls.append(url); _simg[url]=[x['id'] for x in phs[:5]]
     offer={"@type":"Offer","availability":"https://schema.org/"+("SoldOut" if _sold else ("LimitedAvailability" if c.get('status')=='reserved' else "InStock")),"url":url}
@@ -1486,7 +1494,7 @@ if _soldcards:
 today=_dt.date.today().isoformat()
 # the day the pages' own layout and wording last changed for every car and list page at once: a page is at least
 # this new, even if its car was added earlier (search engines use the date to decide what to read again)
-_TPL="2026-12-30"
+_TPL="2026-12-31"
 _lastmod[SITE]=max([v for v in _lastmod.values() if v]+[today])
 open(os.path.join(repo,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+"".join(f"  <url><loc>{_h.escape(u)}</loc><lastmod>{max(_lastmod.get(u) or today,_TPL)}</lastmod>{''.join('<image:image><image:loc>'+SITE+'assets/cars/'+_i+'.webp</image:loc></image:image>' for _i in _simg.get(u,[]))}</url>\n" for u in dict.fromkeys(urls))+'</urlset>\n')
 def _write_redirects():

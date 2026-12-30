@@ -88,12 +88,11 @@ HIST_CSS = ('.hist{list-style:none;padding:12px 16px;margin:8px 0 6px;background
             '.hsrc{color:var(--mut);font-size:.88rem;margin:0 0 16px}'
             '.deal{display:inline-block;background:#E4F5EC;color:#0B5A34;border-radius:10px;padding:.35rem .8rem;margin:-.2rem 0 .7rem;font-size:.95rem}.deal b{white-space:nowrap}'
             '.soldb{background:#FFF6E0;color:#2A1E04;border:1px solid #E9C46A;border-radius:12px;padding:.7rem 1rem;margin:.2rem 0 .9rem;font-weight:700}'
-            '.price small{display:block;font-size:.8rem;font-weight:600;color:var(--mut)}'
-            '.sim{list-style:none;padding:0;margin:8px 0 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}'
+                        '.sim{list-style:none;padding:0;margin:8px 0 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}'
             '.sim a{display:flex;flex-direction:column;gap:2px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;padding-bottom:8px;font-size:.9rem}'
             '.sim img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.sim b,.sim span{padding:0 10px}.sim span{color:var(--mut);font-size:.85rem}'
-            '.lng{float:left;color:#EAF1F4!important;font-weight:600!important;border:1px solid #fff5;border-radius:999px;padding:0 .7rem;font-size:.85rem}'
-            '.enb{display:none}html.en .enb{display:block}html.en .ar{display:none}html.en .lng{float:right}html.en th,html.en td{text-align:left}html.en .gal,html.en .hero{direction:ltr}')
+            '.lng{color:#EAF1F4!important;font-weight:600!important;border:1px solid #fff5;border-radius:999px;padding:0 .7rem;font-size:.85rem}'
+            '.enb{display:none}html.en .enb{display:block}html.en .ar{display:none}html.en th,html.en td{text-align:left}')
 
 
 def deal_line(d, en=False):
@@ -164,14 +163,22 @@ def en_view(c, cid, site, sa_price, hist, today, deal, b, m):
     msg = f"Hello Afandina Motors, I'm interested in the {nm}." + (f"\nColour: {en_color(c.get('color'))}" if en_color(c.get('color')) else "") + f"\nCode: {cid}\n{url}"
     wa = "https://wa.me/" + SA_WA + "?text=" + up.quote(msg)
     title = f"{nm} price in Saudi Arabia — {sar(sa_price)}"
-    top = (f'<div class="enb" lang="en"><nav class="crumb"><a href="{site}en/">Cars in Saudi Arabia</a> › <a href="{site}en/saudi/{E(b)}/">{E(c.get("brand") or "")}</a>'
-           + (f' › <a href="{site}en/saudi/{E(b)}/{E(m)}/">{E(c.get("model") or "")}</a>' if m else '') + f'</nav><h1>{E(nm)} for sale in Saudi Arabia</h1></div>')
-    body = (f'<div class="enb" lang="en"><div class="price"><div>{E(sar(sa_price))}</div><small>Price includes shipping, customs, VAT and delivery to Riyadh</small></div>'
-            + deal_line(deal, en=True)
-            + f'<div class="btns"><a class="b sa" href="{E(wa)}">Ask on WhatsApp</a><a class="b all" href="{site}en/saudi/{E(b)}/{(E(m) + "/") if m else ""}">More {E(c.get("model") or c.get("brand") or "cars")}</a></div>'
-            + f'<h2>Specifications</h2><table>{rows}</table>' + hist_card(hist, today, en=True)
+    import carpage as cp
+    drive = {"fwd": "Front", "rwd": "Rear", "awd": "All", "4wd": "Four"}.get(str(c.get('drive') or '').lower())
+    kx = cp.chips([("New" if km == 0 else (f"{int(km):,}" if isinstance(km, (int, float)) else None), "mileage" if km == 0 else "km"), (EN_FUEL.get(str(c.get('fuel') or '').lower()), "fuel"),
+                   (f"{int(c['cc']):,}" if isinstance(c.get('cc'), (int, float)) and c['cc'] > 0 else None, "cc"), (drive, "wheel drive"), (c.get('hp') or None, "hp"), (c.get('seats'), "seats")])
+    sub = " · ".join(x for x in [str(c.get('trim') or ''), en_color(c.get('color')), "for sale in Saudi Arabia"] if x)
+    short = " ".join(str(x) for x in [c.get('year'), c.get('brand'), c.get('model')] if x)
+    # (the first part is the bar at the bottom of the screen, the second the page's text)
+    top = cp.bar([('', sar(sa_price), "delivered to Riyadh", wa, "Ask on WhatsApp")], 'enb').replace('<div ', '<div lang="en" ', 1)
+    body = (f'<div class="enb" lang="en"><h1>{E(short)}<small>{E(sub)}</small></h1>{kx}<div class="box">'
+            + cp.price([('', "Price in Saudi Arabia", sar(sa_price), "Includes shipping, customs, VAT and delivery to Riyadh")]) + deal_line(deal, en=True) + '</div>'
+            + hist_card(hist, today, en=True) + f'<h2>Specifications</h2><table>{rows}</table>'
             + '<p>Current offer: pay 50% on contract and 50% when the car arrives. We deliver to every city in the Kingdom.</p>'
-            + f'<p>Car code: <b>{E(cid)}</b> — send it to us on WhatsApp (+966 56 963 4665) and we will reply with the details.</p><h2>Photos</h2></div>')
+            + f'<p>Car code: <b>{E(cid)}</b> — send it to us on WhatsApp (+966 56 963 4665) and we will reply with the details.</p>'
+            + f'<div class="lk"><a href="{site}en/saudi/{E(b)}/{(E(m) + "/") if m else ""}">More {E(c.get("model") or c.get("brand") or "cars")}</a></div>'
+            + f'<nav class="crumb"><a href="{site}en/">Cars in Saudi Arabia</a> › <a href="{site}en/saudi/{E(b)}/">{E(c.get("brand") or "")}</a>'
+            + (f' › <a href="{site}en/saudi/{E(b)}/{E(m)}/">{E(c.get("model") or "")}</a>' if m else '') + '</nav></div>')
     return top, body, title
 
 
