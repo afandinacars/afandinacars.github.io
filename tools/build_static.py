@@ -1466,8 +1466,13 @@ for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار 
 # ---- English pages for Saudi Arabia, the ads catalogue and the page of sold cars (tools/more.py) ----
 for _d in ('en','sold','feed'):
     if os.path.isdir(os.path.join(repo,_d)): _sh.rmtree(os.path.join(repo,_d))
+def _own(q):
+    """a list page that stands for itself (some pages under cars/ only point at their Saudi twin)"""
+    try: _m=re.search(r'<link rel="canonical" href="([^"]+)"',open(os.path.join(repo,q,'index.html'),encoding='utf-8').read(4000))
+    except OSError: return False
+    return bool(_m) and _m.group(1)==SITE+q
 try:
-    for _u,_d0 in _more.en_site(repo,SITE,_cards,lambda q:os.path.exists(os.path.join(repo,q,'index.html'))): urls.append(_u); _lastmod[_u]=_d0
+    for _u,_d0 in _more.en_site(repo,SITE,_cards,_own): urls.append(_u); _lastmod[_u]=_d0
 except Exception as _e: print('WARN: English pages skipped:',_e,file=sys.stderr)
 try: print('ads catalogue lines:',_more.feeds(repo,SITE,_feed),file=sys.stderr)
 except Exception as _e: print('WARN: ads catalogue skipped:',_e,file=sys.stderr)

@@ -465,7 +465,9 @@ def fix_hreflang(repo, site):
     for u, g in merged.items():
         if u not in text:
             continue
-        keep = {lang: v for lang, v in g.items() if lang == 'x-default' or v in text}
+        keep = {lang: v for lang, v in g.items() if lang != 'x-default' and v in text}
+        # the fallback for every other language must be a page that stands for itself, the Egypt one first
+        keep['x-default'] = g['x-default'] if g.get('x-default') in text or g.get('x-default') == site else (keep.get('ar-EG') or keep.get('ar-SA') or keep.get('en') or u)
         want = "".join(f'<link rel="alternate" hreflang="{E(lang)}" href="{E(v)}">' for lang, v in sorted(keep.items()))
         s = text[u]
         head = s[:6000]
