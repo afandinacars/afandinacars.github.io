@@ -155,6 +155,27 @@ HEAD_JS = ('<script>document.addEventListener("click",function(e){var a=e.target
            'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){d.removeAttribute("open")})})</script>')
 
 
+def nav_html(hid='', sold=False, parts=False, base=''):
+    """the header's markup. On the home page its links are #sections; on another page (the parts page) `base` is
+    the site's address, so the same links lead back to the home page's sections."""
+    cars = (f'<a href="{base}#cars">كل العربيات</a><a href="{base}egypt/">عربيات مصر</a><a href="{base}saudi/">عربيات السعودية</a>'
+            + (f'<a href="{base}sold/">اتباعت قريب</a>' if sold else ''))
+    pl = f'<a href="{base}parts/">قطع غيار</a>' if parts else ''
+    # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
+    # and the second follows it through a :has() rule
+    return ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
+            f'<a class="hn-logo" href="{base}#top" aria-label="أفندينا موتورز — الرئيسية"><img src="{base}assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
+            f'<div class="hn-links"><a href="{base}#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
+            f'<a href="{base}#request">اطلب عربية</a>' + pl + f'<a href="{base}#track" id="heroTrack"' + hid + f'>تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع</a></div>'
+            f'<a class="hn-en" href="{base}en/" lang="en">English</a><a class="hn-cta" href="{base}#request">اطلب عربيتك</a>'
+            '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
+            + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a><a href="{base}en/" lang="en">English</a></div></details></nav>')
+
+
+def nav_css():
+    return HEAD_CSS.replace('</style>', '.hnav:has(#heroTrack[hidden]) .hn-tr{display:none}.hnav a[aria-current]{color:#F0C56A}</style>')
+
+
 def header_ui(t, sold=False, parts=False):
     """swap the hero's logo box and buttons for the fixed header; all or nothing"""
     if HEAD_MARK in t:
@@ -168,18 +189,8 @@ def header_ui(t, sold=False, parts=False):
         print('WARN: new header skipped, the old top bar changed', file=sys.stderr)
         return t
     hid = ' hidden=""' if 'id="heroTrack" hidden=""' in old else ''
-    cars = ('<a href="#cars">كل العربيات</a><a href="egypt/">عربيات مصر</a><a href="saudi/">عربيات السعودية</a>'
-            + ('<a href="sold/">اتباعت قريب</a>' if sold else ''))
-    # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
-    # and the second follows it through the :has() rule below
-    nav = ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
-           '<a class="hn-logo" href="#top" aria-label="أفندينا موتورز — لأعلى الصفحة"><img src="assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
-           '<div class="hn-links"><a href="#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
-           '<a href="#request">اطلب عربية</a>' + ('<a href="parts/">قطع غيار</a>' if parts else '') + '<a href="#track" id="heroTrack"' + hid + '>تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع</a></div>'
-           '<a class="hn-en" href="en/" lang="en">English</a><a class="hn-cta" href="#request">اطلب عربيتك</a>'
-           '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
-           + '<a href="#request">اطلب عربية مش معروضة</a>' + ('<a href="parts/">قطع غيار</a>' if parts else '') + '<a href="#track" class="hn-tr">تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع والتواصل</a><a href="en/" lang="en">English</a></div></details></nav>')
-    css = HEAD_CSS.replace('</style>', '.hnav:has(#heroTrack[hidden]) .hn-tr{display:none}</style>')
+    nav = nav_html(hid, sold, parts)
+    css = nav_css()
     # outside the hero: the hero clips what is inside it, and a fixed bar must stay on screen down the whole page
     k = t.find('<header class="hero"')
     if k < 0 or k > i:

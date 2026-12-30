@@ -1486,7 +1486,7 @@ try: print('ads catalogue lines:',_more.feeds(repo,SITE,_feed),file=sys.stderr)
 except Exception as _e: print('WARN: ads catalogue skipped:',_e,file=sys.stderr)
 try:
     import parts as _parts
-    _pu=_parts.write(repo,SITE); urls.append(_pu); _lastmod[_pu]="2026-12-31"
+    _pu=_parts.write(repo,SITE,bool(_soldcards)); urls.append(_pu); _lastmod[_pu]="2026-12-31"
 except Exception as _e: print('WARN: parts page skipped:',_e,file=sys.stderr)
 try: print('language links made mutual on',_more.fix_hreflang(repo,SITE),'pages',file=sys.stderr)
 except Exception as _e: print('WARN: language links not checked:',_e,file=sys.stderr)
