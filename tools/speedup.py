@@ -476,13 +476,8 @@ def split_covers(html, repo=None):
     if col[0] != 4:
         return html
     n, cars = d['n'], _unpack(d)
-    # the covers that travel with the page are those of the cars a visitor sees first: the best-value order when
-    # the page has it (tools/extras.py), the newest otherwise
-    rank = {}
-    if 'option value="deal"' in html:
-        rank = {cid: k for k, cid in enumerate(x for g in (d.get('best') or []) for x in g)}
-    order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'),
-                   key=lambda i: (rank.get(cars[i].get('id'), 10 ** 9), -(cars[i].get('added') or 0)))
+    # the covers that travel with the page are those of the cars a visitor sees first: the newest
+    order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'), key=lambda i: -(cars[i].get('added') or 0))
     keep = set(order[:COV_AHEAD]) | {int(i) for i in col[2]}
     flags = ''.join('0' if i in keep else '1' for i in range(n))
     # type 5: like type 4, but only the ids marked "0" are here; the rest arrive with #cov
