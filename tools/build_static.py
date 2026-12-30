@@ -3,6 +3,7 @@ usage: python3 build_static.py <artifact_html> <repo_dir>
 Maps /_blob/<id> -> assets/<file>; car photos -> assets/cars/<id>.jpg (must be copied separately)."""
 import sys,re,os,json,hashlib,time
 import datetime as _dt0
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))   # the other tools (python3 -I leaves the script's folder out)
 src,repo=sys.argv[1],sys.argv[2]
 # optional 3rd argument: a folder of car JSON files exported from the staff dashboard's database
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
@@ -106,6 +107,63 @@ def _norm_values(cars):
         if not c.get('drive') and re.search(r'\b(4WD|AWD|xDrive|4MATIC|HTRAC)',t,re.I): c['drive']='awd'
         if c.get('fuel')=='petrol' and re.search(r'\bHEV\b|\bhybrid\b',t,re.I) and not re.search(r'\bmild',t,re.I): c['fuel']='hybrid'
 
+HIST={}; SOLD_DAY={}; SOLD=[]; DEAL={}
+SOLD_KEEP=30   # a sold car keeps its page for this many days (owner, 2026-12-30), then the page sends visitors to the model
+def _sold_split(inv):
+    """Sold cars leave the home page's data. The ones sold in the last SOLD_KEEP days are kept aside (SOLD) for
+    their own pages. store/sold.json remembers, per car, the day it was first seen sold and the price it had that
+    day, so the page shows the last price it was offered at and not one recalculated with today's exchange rate."""
+    f=os.path.join(repo,'store','sold.json')
+    try: old=json.load(open(f,encoding='utf-8'))
+    except Exception: old={}
+    today=_dt0.date.today(); new={}
+    for c in inv.get('cars',[]):
+        if c.get('status')!='sold': continue
+        cid=str(c.get('id') or '')
+        r=old.get(cid) if isinstance(old.get(cid),dict) else None
+        if not r:
+            r={'d':SOLD_DAY.get(cid) or today.isoformat(),'price':c.get('price'),'currency':c.get('currency'),'prices':c.get('prices'),'priceNote':c.get('priceNote')}
+        new[cid]=r
+        try: age=(today-_dt0.date.fromisoformat(str(r.get('d'))[:10])).days
+        except ValueError: age=SOLD_KEEP+1
+        if 0<=age<=SOLD_KEEP:
+            c['price']=r.get('price'); c['currency']=r.get('currency')
+            if r.get('prices'): c['prices']=r['prices']
+            else: c.pop('prices',None)
+            if r.get('priceNote'): c['priceNote']=r['priceNote']
+            c['soldAt']=str(r.get('d'))[:10]; SOLD.append(c)
+    inv['cars']=[c for c in inv.get('cars',[]) if c.get('status')!='sold']
+    os.makedirs(os.path.dirname(f),exist_ok=True)
+    json.dump(new,open(f,'w',encoding='utf-8'),ensure_ascii=False,sort_keys=True,indent=0)
+def _rate_deals(inv):
+    """see tools/deal.py: each available car next to the cars like it. The home page gets one short list,
+    inv['best'] = [ids with a great price, ids with a good price], each in the order the "best value" sort shows
+    them: one model after another, so the top of the page is not thirty copies of one car. (A list of ids costs
+    3 KB; a field on each of 4,000 cars cost 16.)"""
+    try:
+        import deal
+        rows=[]
+        for c in inv.get('cars',[]):
+            if c.get('status')!='available': continue
+            q=(c.get('prices') or {}).get('sa') or {}
+            p,cur=(q.get('price'),q.get('currency')) if isinstance(q.get('price'),(int,float)) else (c.get('price'),c.get('currency'))
+            hh=HIST.get(c.get('id')) or {}
+            rows.append({'id':c.get('id'),'price':p,'km':c.get('km'),'opts':deal.options_count(c.get('note')),'rental':1 if hh.get('rental') else 0,
+                         'ok':hh.get('clean') is True and not hh.get('claims'),
+                         'group':(c.get('brand'),c.get('model'),c.get('fuel'),c.get('year'),re.sub(r'\s+',' ',str(c.get('trim') or '').strip().lower()),cur,bool(c.get('prices')))})
+        DEAL.update(deal.rate(rows))
+    except Exception as e:
+        print('WARN: price comparison skipped:',e,file=sys.stderr); return
+    byid={c.get('id'):c for c in inv.get('cars',[])}
+    q={}; best=[]
+    for cid,d in sorted(DEAL.items(),key=lambda x:(-x[1]['tier'],-x[1]['pct'],str(x[0]))):
+        q.setdefault((d['tier'],byid[cid].get('brand'),byid[cid].get('model')),[]).append(cid)
+    for tier in (2,1):
+        g=[v for k,v in sorted(q.items(),key=lambda x:-DEAL[x[1][0]]['pct']) if k[0]==tier]; i=0; row=[]
+        while any(i<len(v) for v in g):
+            row+=[v[i] for v in g if i<len(v)]; i+=1
+        best.append(row)
+    if any(best): inv['best']=best
 def _public_inventory(html):
     pat=r'(<script type="application/json" id="inventory">)(.*?)(</script>)'
     m=re.search(pat,html,re.S); inv=json.loads(m.group(2).replace('\\u003c','<'))
@@ -117,7 +175,15 @@ def _public_inventory(html):
         if c['id'] in have: continue
         c['added']=top+1+n; inv.setdefault('cars',[]).append(c)
     # drafts (e.g. cars pulled from Encar) stay in the admin copy only
-    inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft')]
+    # ...except a car the daily check found sold: it is hidden there (draft) the moment it sells, and it keeps a
+    # "sold" page here for SOLD_KEEP days, but only if it was on the site before (its cover photo is here already)
+    _cd0=os.path.join(repo,'assets','cars')
+    def _sold_shown(c):
+        e=c.get('encar') if isinstance(c.get('encar'),dict) else (c.get('kcar') if isinstance(c.get('kcar'),dict) else {})
+        ph=(c.get('photos') or [{}])[0]
+        return (c.get('status')=='sold' and bool(e.get('goneAt')) and e.get('wasPublic') is not False and isinstance(ph,dict) and bool(ph.get('id'))
+                and any(os.path.exists(os.path.join(_cd0,str(ph['id'])+x)) for x in ('.webp','.jpg')))
+    inv['cars']=[c for c in inv.get('cars',[]) if not c.get('draft') or _sold_shown(c)]
     # a car with no photo at all would show as an empty grey card: it waits in the admin copy until it has one
     _bare=[c.get('id') for c in inv['cars'] if not [p for p in (c.get('photos') or []) if isinstance(p,dict) and p.get('id')]]
     if _bare:
@@ -188,6 +254,12 @@ def _public_inventory(html):
         return old if 0<=age<=DROP_DAYS else 0
     for c in inv.get('cars',[]):
         c.pop('was',None); c.pop('wsa',None)
+        # what the car's own record says (first registration, accidents, insurance claims, rental use): kept for
+        # the car page's history card. Only these four facts leave the private record, never where it was bought.
+        _e=c.get('encar') if isinstance(c.get('encar'),dict) else (c.get('kcar') if isinstance(c.get('kcar'),dict) else None)
+        if _e:
+            HIST[c.get('id')]={'reg':str(_e.get('firstRegistration') or '')[:7],'clean':_e.get('clean'),'claims':_e.get('claims'),'rental':_e.get('wasRental')}
+            if c.get('status')=='sold' and re.fullmatch(r'\d{4}-\d\d-\d\d',str(_e.get('goneAt') or '')[:10]): SOLD_DAY[c.get('id')]=str(_e['goneAt'])[:10]
         mode='both' if c.get('auto')=='both' else ('eg' if c.get('auto')=='eg' else ('sa' if c.get('auto') else ''))
         # Mercedes, BMW and Genesis ship to Saudi only: Riyadh formula, never an Egypt price
         if mode and _sa_only(c):
@@ -240,6 +312,11 @@ def _public_inventory(html):
                 c[k]=re.sub(r'(?i)\b(?:encar|k\s?car)\b','كوريا',v)
     _norm_values(inv.get('cars',[]))  # after the prices: the market rules above read the raw values
     inv['pricing']={}
+    # anything the dashboard keeps beside the cars (customer requests, for one) stays in the dashboard: only the
+    # parts the public page reads are published
+    for _k in [k for k in inv if k not in ('cars','pricing','reviews','orders','settings')]: inv.pop(_k,None)
+    _sold_split(inv)
+    _rate_deals(inv)
     # Encar import requests are admin-only (they reveal where a car is bought)
     if isinstance(inv.get('settings'),dict):
         for _k in [k for k in inv['settings'] if re.match(r'(?i)enc',k)]: inv['settings'].pop(_k,None)
@@ -386,7 +463,7 @@ if 10<=len(_pid)<=20:
          "s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');"
          "fbq('init','"+_pid+"');fbq('track','PageView');"
          "(function(){var P=history.pushState,last='';history.pushState=function(st,t,u){var r=P.apply(this,arguments);try{var p=String(u||'');"
-         "var m=p.match(/^\\/car\\/([A-Za-z0-9-]+)\\//);if(m&&m[1]!==last){last=m[1];fbq('track','ViewContent',{content_ids:[m[1]],content_type:'product'})}"
+         "var m=p.match(/^\\/car\\/([A-Za-z0-9-]+)\\//);if(m&&m[1]!==last){last=m[1];fbq('track','ViewContent',{content_ids:[m[1]],content_type:'vehicle'})}"
          "var w=p.match(/^\\/go\\/wa\\/([A-Za-z0-9-]+)\\/(eg|sa)\\//);if(w)fbq('track','Contact',{content_name:w[1],country:w[2]})}catch(_){}return r}})();</script>"
          '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id='+_pid+'&ev=PageView&noscript=1"></noscript>')
     head=head.replace('</head>',_px+'</head>',1)
@@ -428,7 +505,10 @@ SITE="https://afandinacars.com/"
 _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',out,re.S).group(1).replace('\\u003c','<'))
 # brand names as Encar spells them -> the name people search for (the URL slug stays the same)
 BRAND_FIX={"KGM":"KG Mobility SsangYong","KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
-for _c in _inv.get('cars',[]):
+import more as _more
+# a sold car gets a page only if its photos are already on the site (one sold before it was ever published has none)
+_SOLD=[c for c in SOLD if c.get('id') and (c.get('photos') or [{}])[0].get('id') and any(os.path.exists(os.path.join(repo,'assets','cars',str(c['photos'][0]['id'])+e)) for e in ('.webp','.jpg'))]
+for _c in _inv.get('cars',[])+_SOLD:
     if _c.get('brand') in BRAND_FIX: _c['brand']=BRAND_FIX[_c['brand']]
 FUEL={"petrol":"بنزين","diesel":"ديزل","hybrid":"هايبرد","ev":"كهرباء","lpg":"غاز"}
 BR={"eg-10r":"العاشر من رمضان — مصر","eg-nasr":"مدينة نصر — مصر","sa-ryd":"الرياض — السعودية","kr":"في كوريا — جاهزة للشحن"}
@@ -437,7 +517,7 @@ AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"ك�
 AR_MODEL["Avante"]="إلنترا أفانتي"  # Avante is the Korean name of the Elantra; Egypt searches "النترا"
 # model names typed by hand in another case ("TUCSON") -> the spelling the Arabic names use ("Tucson")
 _MK={k.upper():k for k in AR_MODEL}
-for _c in _inv.get('cars',[]):
+for _c in _inv.get('cars',[])+_SOLD:
     _m=str(_c.get('model') or '')
     if _m and _m not in AR_MODEL and _m.upper() in _MK: _c['model']=_MK[_m.upper()]
 def _slug(t): return re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',str(t or '').lower())).strip('-')
@@ -472,7 +552,7 @@ ALSO={"Grandeur":"هيونداي جرانديور هي نفسها هيونداي
 cdir=os.path.join(repo,'car')
 # pages that exist before this build, each with the page to send a visitor to if it is gone afterwards (see _write_redirects)
 _before={}
-for _d in ('car','cars','saudi','egypt'):
+for _d in ('car','cars','saudi','egypt','en'):
     for _r0,_ds,_fs in os.walk(os.path.join(repo,_d)):
         if 'index.html' not in _fs: continue
         _p0=os.path.relpath(_r0,repo).replace(os.sep,'/')+'/'
@@ -607,10 +687,40 @@ def _dims(pid):
     except Exception: pass
     return ''
 _titles_seen=set(); _simg={}
+def _carpx(cid):
+    """the owner's Meta Pixel on a car page (only when a Pixel ID is saved in the dashboard): loaded two seconds after
+    the page itself so it never slows the photos down; tells Meta which car was seen and when WhatsApp is tapped"""
+    if not (10<=len(_pid)<=20): return ''
+    return ("<script>addEventListener('load',function(){setTimeout(function(){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};"
+            "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];"
+            "s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');"
+            "fbq('init','"+_pid+"');fbq('track','PageView');fbq('track','ViewContent',{content_ids:['"+cid+"'],content_type:'vehicle'});"
+            "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^=\"https://wa.me/\"]');if(a)fbq('track','Contact',{content_ids:['"+cid+"'],content_type:'vehicle'})},true)},2000)})</script>")
 # a price in a search result needs an end date; the end of next month, so pages do not change every day because of it
 _pm=_dt.date.today().month+2; _PVU=(_dt.date(_dt.date.today().year+(_pm-1)//12,(_pm-1)%12+1,1)-_dt.timedelta(days=1)).isoformat()
-for c in _inv.get('cars',[]):
-    if c.get('status')=='sold': continue
+_today=_dt.date.today(); _feed=[]; _soldcards=[]
+def _sap(o,mk):
+    """a car's Saudi price in riyals, whichever way it is kept (one of two prices, or the car's only price)"""
+    q=(o.get('prices') or {}).get('sa') or {}
+    if isinstance(q.get('price'),(int,float)): return q['price']
+    return o['price'] if 'sa' in mk and o.get('currency')=='SAR' and isinstance(o.get('price'),(int,float)) else None
+def _egp(o,mk):
+    q=(o.get('prices') or {}).get('eg') or {}
+    if isinstance(q.get('price'),(int,float)): return (q['price'],q.get('currency'))
+    return (o['price'],o.get('currency')) if 'eg' in mk and o.get('currency') in ('EGP','USD') and isinstance(o.get('price'),(int,float)) else None
+_EN={}
+for _o in _live:
+    _mk0=_markets(_o); _b0,_m0=_slug(_o.get('brand')),_slug(_o.get('model'))
+    if _b0 and _sap(_o,_mk0) is not None:
+        _EN["saudi/"]="en/"; _EN[f"saudi/{_b0}/"]=f"en/saudi/{_b0}/"
+        if _m0: _EN[f"saudi/{_b0}/{_m0}/"]=f"en/saudi/{_b0}/{_m0}/"
+def _plines(o):
+    q=o.get('prices') or {}
+    out=[f"{lbl}: {int(v['price']):,} {CUR.get(v.get('currency'),v.get('currency') or '')}" for k,lbl in (('eg','مصر'),('sa','السعودية')) for v in [q.get(k) or {}] if isinstance(v.get('price'),(int,float))]
+    if not out and isinstance(o.get('price'),(int,float)): out=[f"{int(o['price']):,} {CUR.get(o.get('currency'),o.get('currency') or '')}"]
+    return out or ["السعر عند التواصل"]
+for c in _inv.get('cars',[])+_SOLD:
+    _sold=c.get('status')=='sold'
     cid=re.sub(r'[^A-Za-z0-9-]','',c.get('id',''))
     if not cid: continue
     name=" ".join(str(x) for x in [c.get('brand'),c.get('model'),c.get('trim'),c.get('year')] if x)
@@ -629,7 +739,8 @@ for c in _inv.get('cars',[]):
     _yp=_ypath(_bslug,_mslug,c.get('year'),_markets(c)); _arn=' '.join(x for x in (AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '',AR_MODEL.get(c.get('model') or '') or c.get('model') or '') if x)
     _cond="زيرو" if c.get('km')==0 or str(c.get('inspection') or '').strip()=="زيرو" else ("مستعملة" if isinstance(c.get('km'),(int,float)) else "")
     _en=" ".join(str(x) for x in [c.get('brand'),c.get('model'),c.get('trim')] if x)
-    seo_t=" ".join(x for x in [ar or _en,str(c.get('year') or ''),_cond,"للبيع في "+where] if x)+" — "+_en+(f" {c['color']}" if c.get('color') else "")
+    seo_t=" ".join(x for x in [ar or _en,str(c.get('year') or ''),_cond,("— اتباعت" if _sold else "للبيع في "+where)] if x)+" — "+_en+(f" {c['color']}" if c.get('color') else "")
+    _sday=_more.ar_day(c.get('soldAt')) if _sold else ''
     # the mileage tells apart cars that share model, year and colour (1,143 pages had a repeated <title>)
     _kmt=f" {int(c['km']):,} كم" if isinstance(c.get('km'),(int,float)) and c['km']>0 else ''
     pr=c.get('prices') or {}
@@ -646,6 +757,12 @@ for c in _inv.get('cars',[]):
         desc2=f"{_short}: السعر {_pd}"+("".join(" · "+x for x in bits))+f". {_cond+' ' if _cond else ''}للبيع في {where} — {_en}. سيارة كورية من أفندينا موتورز، تواصل على واتساب."
     else:
         desc2=f"{seo_t}. "+" · ".join(plines+bits)+". سيارة كورية من أفندينا موتورز، تواصل على واتساب."
+    if _sold:
+        _nav=len(_bymodel.get((c.get('brand'),c.get('model')),[]))
+        desc2=(" ".join(str(x) for x in [ar or _en,c.get('year'),c.get('trim')] if x)+f" اتباعت{(' يوم '+_sday) if _sday else ''}."
+               +(" آخر سعر: "+" · ".join(plines)+"." if plines!=["السعر عند التواصل"] else "")
+               +(f" عندنا دلوقتي {_nav} {_arn} متاحة للبيع، شوفها أو اطلب واحدة زيها من كوريا." if _nav else " اطلب واحدة زيها ونجيبها لك من كوريا.")+" أفندينا موتورز.")
+        desc=f"اتباعت{(' يوم '+_sday) if _sday else ''} · "+" · ".join(bits)
     # two cars of the same model, year, colour and mileage (new ones mostly) would share a <title>
     _tt=seo_t+_kmt
     _n1=_arn or _en; _y1=str(c.get('year') or '')
@@ -658,6 +775,7 @@ for c in _inv.get('cars',[]):
         _tt=" ".join(x for x in ["سعر",_n1,_y1,"في",where] if x)+f": {_kshort(price,cur)}"
         for _x in (_col+_kmt,_col):
             if len(_tt+_x)<=70: _tt+=_x; break
+    if _sold: _tt=" ".join(x for x in [_n1,_y1] if x)+_col+" — اتباعت، شوف المتاح زيها"
     if _tt in _titles_seen and _kmt and _kmt.strip() not in _tt: _tt+=" —"+_kmt
     if _tt in _titles_seen: _tt+=f" — كود {cid[-4:]}"
     _titles_seen.add(_tt)
@@ -684,13 +802,35 @@ for c in _inv.get('cars',[]):
          if isinstance(w,(int,float)) and isinstance(q.get('price'),(int,float)) and w>q['price']]
     _drop=('<p class="drop"><b>▼ السعر نزل</b> '+E(" · ".join(_dl))+'</p>') if _dl else ''
     _alnum="966569634665" if (_mk=={'sa'} or c.get('branch')=='sa-ryd') else "201113298457"
+    _mp=f"cars/{_bslug}/{_mslug}/" if _mslug else f"cars/{_bslug}/"
+    if _mk=={'sa'}: _mp=f"saudi/{_bslug}/{_mslug}/" if _mslug else f"saudi/{_bslug}/"
     _al=('<p class="al"><a href="'+E("https://wa.me/"+_alnum+"?text="+_up.quote(" ".join(title_line).replace("أستفسر عن","مهتم بـ")+f"\nبلغوني لو سعرها نزل.\nكود: {cid}\n{url}"))+'">🔔 بلّغني لو سعر العربية دي نزل</a></p>') if c.get('status')!='sold' else ''
     btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">واتساب مصر</a>' if c.get('branch')!='sa-ryd' and _mk!={'sa'} else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
+    if _sold:
+        # a sold car: the buttons ask for one like it, and the red one goes to the cars of the model that are still there
+        def wa(num): return "https://wa.me/"+num+"?text="+_up.quote(" ".join(title_line).replace("أستفسر عن","عايز عربية زي")+" اللي اتباعت."+(f"\nاللون: {c['color']}" if c.get('color') else "")+f"\nكود: {cid}\n{url}")
+        btns=('<a class="b eg" href="'+E(wa("201113298457"))+'">عايز واحدة زيها — واتساب مصر</a>' if c.get('branch')!='sa-ryd' and _mk!={'sa'} else '')+('<a class="b sa" href="'+E(wa("966569634665"))+'">عايز واحدة زيها — واتساب السعودية</a>' if not str(c.get('branch','')).startswith('eg') else '')
+        _al=''; _drop=''
     # a short "related" list (same model, then same brand, then the newest) instead of every car on the site:
     # the full list made each car page ~110 KB with ~800 links and a half-second layout on phones.
     # Search engines still reach every car through the sitemap and the brand/model pages.
     _pool=[o for o in _inv.get('cars',[]) if o.get('status')!='sold' and not o.get('draft') and o.get('id')!=c.get('id')]
     _pool.sort(key=lambda o:(0 if (o.get('brand'),o.get('model'))==(c.get('brand'),c.get('model')) else (1 if o.get('brand')==c.get('brand') else 2),-(o.get('added') or 0)))
+    # four cars like this one, with photos: the same model nearest in year and mileage, then the same brand
+    _simc=sorted([o for o in _bymodel.get((c.get('brand'),c.get('model')),[]) if o.get('id')!=c.get('id') and (o.get('photos') or [{}])[0].get('id')],key=lambda o:(abs((o.get('year') or 0)-(c.get('year') or 0)),abs((o.get('km') or 0)-(c.get('km') or 0))))[:4]
+    if len(_simc)<4: _simc+=[o for o in _pool if o.get('brand')==c.get('brand') and o not in _simc and (o.get('photos') or [{}])[0].get('id')][:4-len(_simc)]
+    _simh="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/"><img src="{E(_small(o["photos"][0]))}" alt="" loading="lazy" width="480" height="360"><b>{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or "") or o.get("brand"),AR_MODEL.get(o.get("model") or "") or o.get("model"),o.get("year")] if x))}</b><span>{E(" · ".join(([f"{int(o['km']):,} كم"] if isinstance(o.get("km"),(int,float)) else [])+_plines(o)))}</span></a></li>' for o in _simc)
+    _simh=('<h2>'+("المتاح زيها دلوقتي" if _sold else "عربيات مشابهة متاحة")+'</h2><ul class="sim">'+_simh+'</ul>') if _simh else ''
+    _hh=HIST.get(c.get('id'))
+    _histh=_more.hist_card(_hh,_today)
+    _dd=None if _sold else DEAL.get(c.get('id'))
+    _dealh=_more.deal_line(_dd)
+    _qsa=_sap(c,_mk)
+    _ent=_enb=_enx=''
+    if _qsa is not None and 'sa' in _mk and not _sold and (f"saudi/{_bslug}/" in _EN):
+        _ent,_enb,_ett=_more.en_view(c,cid,SITE,_qsa,_hh,_today,_dd,_bslug,_mslug if f"saudi/{_bslug}/{_mslug}/" in _EN else '')
+        _enx=('<script>(function(){var d=document.documentElement,a=document.title;function s(){var e=location.hash==="#en";d.classList.toggle("en",e);d.lang=e?"en":"ar";d.dir=e?"ltr":"rtl";document.title=e?'
+              +json.dumps(_ett+" | Afandina Motors",ensure_ascii=False).replace('<','\\u003c')+':a}s();addEventListener("hashchange",s)})()</script>')
     _incmp={o.get('id') for o in sorted([o for o in _bymodel.get((c.get('brand'),c.get('model')),[]) if o.get('id')!=c.get('id')],key=lambda o:(abs((o.get('year') or 0)-(c.get('year') or 0)),abs((o.get('km') or 0)-(c.get('km') or 0))))[:8]}
     others=[o for o in _pool if o.get('id') not in _incmp][:12]
     olinks="".join(f'<li><a href="{SITE}car/{E(re.sub(r"[^A-Za-z0-9-]","",o["id"]))}/">{E(" ".join(str(x) for x in [AR_BRAND.get(o.get("brand") or ""),AR_MODEL.get(o.get("model") or ""),o.get("trim"),o.get("year"),o.get("color")] if x))}</a></li>' for o in others)
@@ -719,20 +859,23 @@ table{{width:100%;border-collapse:collapse;background:var(--card);border-radius:
 .note{{background:var(--card);border-radius:12px;padding:14px 16px;white-space:normal}}h2{{font-size:1.15rem;margin:1.4rem 0 .4rem}}
 .sum{{background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 14px}}table.cmp th{{width:auto}}table.cmp a{{color:var(--acc)}}
 ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}
-</style>
+@@XCSS@@</style>{_enx}{_carpx(cid)}
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
-<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a></header>
-<main><nav class="crumb"><a href="{SITE}">المعرض</a> › <a href="{SITE}cars/{_bslug}/">{E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')}</a>{(' › <a href="'+SITE+'cars/'+_bslug+'/'+_mslug+'/">'+E(AR_MODEL.get(c.get('model') or '') or c.get('model') or '')+'</a>') if _mslug else ''}</nav>
-<h1>{E(seo_t)}</h1>{hero}
-<div class="price">{"".join(f"<div>{E(x)}</div>" for x in plines)}</div>{_drop}
-<div class="btns">{btns}<a class="b all" href="{E(target)}">افتحها في المعرض (صور ومقارنة)</a></div>{_al}
-<p class="sum">{_summary(c,ar,where)}</p>
-<h2>المواصفات</h2><table>{rows}</table>
-{('<h2>الصور</h2><div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
-{('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
-<p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل والسعر النهائي.</p>
+<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a>{'<a class="lng ar" href="#en" lang="en">English</a><a class="lng enb" href="#" lang="ar">العربية</a>' if _enb else ''}</header>
+<main><div class="ar"><nav class="crumb"><a href="{SITE}">المعرض</a> › <a href="{SITE}cars/{_bslug}/">{E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')}</a>{(' › <a href="'+SITE+'cars/'+_bslug+'/'+_mslug+'/">'+E(AR_MODEL.get(c.get('model') or '') or c.get('model') or '')+'</a>') if _mslug else ''}</nav>
+<h1>{E(seo_t)}</h1>{('<p class="soldb">العربية دي اتباعت'+((' يوم '+E(_sday)) if _sday else '')+'. تحت هتلاقي المتاح زيها دلوقتي، أو اطلب واحدة زيها ونجيبها لك من كوريا.</p>') if _sold else ''}</div>{_ent}{hero}
+<div class="ar"><div class="price">{'<small>آخر سعر قبل البيع</small>' if _sold and plines!=["السعر عند التواصل"] else ''}{"".join(f"<div>{E(x)}</div>" for x in plines)}</div>{_drop}{_dealh}
+<div class="btns">{btns}{('<a class="b all" href="'+E(SITE+(_mp if _bymodel.get((c.get('brand'),c.get('model'))) else '#request'))+'">'+(('شوف المتاح من '+E(_arn)) if _bymodel.get((c.get('brand'),c.get('model'))) else 'اطلب عربية زيها')+'</a>') if _sold else ('<a class="b all" href="'+E(target)+'">افتحها في المعرض (صور ومقارنة)</a>')}</div>{_al}
+{_simh if _sold else ''}
+<p class="sum">{_summary(c,ar,where).replace("السعر في مصر","آخر سعر في مصر").replace("السعر في السعودية","آخر سعر في السعودية") if _sold else _summary(c,ar,where)}</p>
+<h2>المواصفات</h2><table>{rows}</table>{_histh}
+{'<h2>الصور</h2>' if len(phs)>1 else ''}</div>{_enb if len(phs)>1 else _enb.replace('<h2>Photos</h2>','')}
+{('<div class="gal">'+gal+'</div>') if len(phs)>1 else ''}
+<div class="ar">{('<h2>تفاصيل العربية</h2><div class="note">'+note+'</div>') if note else ''}
+<p>كود العربية: <b>{E(cid)}</b> — ابعته على واتساب وهنرد عليك بالتفاصيل{'' if _sold else ' والسعر النهائي'}.</p>
+{'' if _sold else _simh}
 {_compare(c,ar)}
-{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}
+{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}</div>
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
 <script>(function(){{var h=document.querySelector(".hero"),g=[].slice.call(document.querySelectorAll(".gal img")),n=0,t=0,cn=navigator.connection;
 function lock(){{if(h.naturalWidth&&!h.style.aspectRatio)h.style.aspectRatio=h.naturalWidth+"/"+h.naturalHeight;h.removeAttribute("srcset");h.removeAttribute("width");h.removeAttribute("height")}}
@@ -750,16 +893,28 @@ p.onload=function(){{if(!t)return;lock();h.style.opacity=".15";setTimeout(functi
 (function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
 try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{method:"POST",mode:"cors",keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script>
 </body></html>"""
+    page=page.replace('@@XCSS@@',_more.HIST_CSS)
     os.makedirs(os.path.join(cdir,cid),exist_ok=True)
     urls.append(url); _simg[url]=[x['id'] for x in phs[:5]]
-    offer={"@type":"Offer","availability":"https://schema.org/"+("LimitedAvailability" if c.get('status')=='reserved' else "InStock"),"url":url}
+    offer={"@type":"Offer","availability":"https://schema.org/"+("SoldOut" if _sold else ("LimitedAvailability" if c.get('status')=='reserved' else "InStock")),"url":url}
     if isinstance(price,(int,float)) and cur in ("EGP","SAR","USD"): offer.update(price=int(price),priceCurrency=cur)
     item={"@type":"Car","name":name,"brand":{"@type":"Brand","name":c.get('brand')},"model":c.get('model'),"image":img,"url":url,"offers":offer}
     if c.get('year'): item["vehicleModelDate"]=str(c['year'])
     if c.get('color'): item["color"]=c['color']
     if isinstance(c.get('km'),(int,float)): item["mileageFromOdometer"]={"@type":"QuantitativeValue","value":c['km'],"unitCode":"KMT"}
-    items.append(item); _seo_links.append((url,seo_t)); _lastmod[url]=str(c.get('addedAt') or '')[:10]
-    _cards.append({"url":url,"t":seo_t,"imgs":_small(phs[0]) if phs else "","img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
+    _lastmod[url]=str((c.get('soldAt') if _sold else c.get('addedAt')) or '')[:10]
+    if _sold: _soldcards.append({"url":url,"t":" ".join(str(x) for x in [ar or _en,c.get('year'),c.get('trim'),c.get('color')] if x),"img":_small(phs[0]) if phs else "","d":str(c.get('soldAt') or '')[:10]})
+    else: items.append(item); _seo_links.append((url,seo_t))
+    if not _sold and c.get('status')=='available' and phs and os.path.exists(os.path.join(repo,'assets','cars',phs[0]['id']+'.jpg')):
+        # one line of the ads catalogue (tools/more.py): public facts only
+        _fd=(" ".join(str(x) for x in [ar or _en,c.get('trim')] if x)+(f" موديل {c['year']}" if c.get('year') else "")+"، "
+             +("زيرو" if c.get('km')==0 else (f"ماشية {int(c['km']):,} كم" if isinstance(c.get('km'),(int,float)) else ""))
+             +(f"، {FUEL[c['fuel']]}" if FUEL.get(c.get('fuel') or '') else "")+(f"، لونها {c['color']}" if c.get('color') else "")+". مستوردة من كوريا الجنوبية ومعاها نتيجة الفحص.")
+        _feed.append({"id":cid,"title":" ".join(str(x) for x in [ar or _en,c.get('trim'),c.get('year')] if x),"desc":_fd,"url":url,"brand":c.get('brand'),"model":c.get('model'),"year":c.get('year'),"trim":str(c.get('trim') or '').strip(),
+                      "km":c.get('km'),"cover":SITE+"assets/cars/"+phs[0]['id']+".jpg","body":c.get('body'),"color":c.get('color'),"fuel":c.get('fuel'),"trans":c.get('trans'),"drive":c.get('drive'),
+                      "d":str(c.get('addedAt') or '')[:10],"pr":{k2:v2 for k2,v2 in (("sa",(_qsa,'SAR') if _qsa is not None else None),("eg",_egp(c,_mk))) if v2},
+                      "deal_label":{2:"great price",1:"good price"}.get((_dd or {}).get('tier'),'')})
+    if not _sold: _cards.append({"id":cid,"deal":(_dd or {}).get('tier') or 0,"sap":_qsa,"url":url,"t":seo_t,"imgs":_small(phs[0]) if phs else "","img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
                    "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',"color":c.get('color') or '',"fuel":c.get('fuel') or '',"trim":str(c.get('trim') or '').strip(),"drop":bool(_dl),"seats":c.get('seats'),"cc":c.get('cc'),"hp":c.get('hp'),"drive":c.get('drive') or '',"body":c.get('body') or '',
                    "pr":{k2:v2 for k2,v2 in {"sa":(lambda q:(q['price'],q.get('currency')) if isinstance(q.get('price'),(int,float)) else None)((c.get('prices') or {}).get('sa') or {}),
                                               "eg":(lambda q:(q['price'],q.get('currency')) if isinstance(q.get('price'),(int,float)) else None)((c.get('prices') or {}).get('eg') or {}),
@@ -785,7 +940,7 @@ if os.path.isdir(_ldir): _sh.rmtree(_ldir)
 for _d in ('saudi','egypt'):
     if os.path.isdir(os.path.join(repo,_d)): _sh.rmtree(os.path.join(repo,_d))
 HUB_CAP=60
-_TPLL="2026-12-27"   # the day the list pages' own layout and wording last changed
+_TPLL="2026-12-30"   # the day the list pages' own layout and wording last changed
 def _hub(cards,cap=HUB_CAP):
     """big pages (a country or a brand) show a mix of cap cars, the newest of every model first; every car is
     still listed on its own model page, which these pages link to. Cars with no model page are always kept."""
@@ -814,8 +969,13 @@ def _landing(path,title,h1,intro,cards,crumbs,related,canonical=None,faq=None,ex
     if hub: cards=_hub(cards)
     E=lambda t:_h.escape(str(t),quote=True)
     url=SITE+path; canon=canonical or url
+    # an Arabic Saudi page that has an English twin (tools/more.py) says so, and so does its Egypt twin
+    alt=dict(alt or {})
+    _sau=next((u for u in list(alt.values())+[url] if u.startswith(SITE) and u[len(SITE):] in _EN),None)
+    if _sau and canon==url:
+        alt.setdefault('ar-SA',_sau); alt['en']=SITE+_EN[_sau[len(SITE):]]; alt.setdefault('x-default',_sau)
     _pl=lambda k:(k["psa"].replace('السعودية: ','') if sa else " · ".join(k["p"]))
-    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+(_first(k["imgs"]) if _i==0 else k["imgs"])+'" alt="'+E(k["t"])+'" width="480" height="360"'+(' fetchpriority="high"' if _i==0 else ' loading="lazy"')+'>') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(_pl(k))}{(" · محجوزة" if k["reserved"] else "")}{(' · <i class="dn">▼ السعر نزل</i>' if k.get("drop") else "")}</span></a></li>''' for _i,k in enumerate(cards))
+    li="".join(f'''<li><a href="{E(k["url"])}">{('<img src="'+(_first(k["imgs"]) if _i==0 else k["imgs"])+'" alt="'+E(k["t"])+'" width="480" height="360"'+(' fetchpriority="high"' if _i==0 else ' loading="lazy"')+'>') if k["img"] else ''}<b>{E(k["t"])}</b><span>{E(_pl(k))}{(" · محجوزة" if k["reserved"] else "")}{(' · <i class="dn">▼ السعر نزل</i>' if k.get("drop") else "")}{(' · <i class="dn">'+("★ سعر ممتاز" if k.get("deal")==2 else ("سعر زين" if sa else "سعر كويس"))+'</i>') if k.get("deal") else ""}</span></a></li>''' for _i,k in enumerate(cards))
     rel="".join(f'<a href="{E(SITE+u)}">{E(t)}</a>' for u,t in related)
     cr="".join(f' › <a href="{E(SITE+u)}">{E(t)}</a>' for u,t in crumbs)
     ld={"@context":"https://schema.org","@graph":[
@@ -856,7 +1016,7 @@ table.yp{{border-collapse:collapse;width:100%;max-width:720px;background:var(--c
 .sold{{display:none;background:#FFF6E0;color:#2A1E04;border:1px solid #E9C46A;border-radius:12px;padding:.6rem .9rem;margin:.8rem 0 0;font-weight:700}}.sold:target{{display:block}}
 footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}</style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
-<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a></header>
+<body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a>{('<a href="'+E(SITE+_EN[path])+'" lang="en" style="float:left;color:#EAF1F4;font-weight:600;border:1px solid #fff5;border-radius:999px;padding:0 .7rem;font-size:.85rem">English</a>') if path in _EN and canon==url else ''}</header>
 <main><nav class="crumb"><a href="{SITE}">المعرض</a>{cr}</nav><p id="sold" class="sold">{"السيارة اللي فتحتها ما عادت معروضة. هذي السيارات المتوفرة مثلها الحين." if sa else "العربية اللي فتحتها مبقتش معروضة. دي المتاح زيها دلوقتي."}</p><h1>{E(h1)}</h1><p class="intro">{E(intro)}</p>
 <p class="offer"><span>عرض حالياً</span><b>{"50% عند التعاقد و50% عند وصول السيارة" if sa else "50% عند التعاقد و50% عند وصول العربية"}</b></p>
 {extra}{('<ul class="cards">'+li+'</ul>') if li else ''}{more}
@@ -1292,10 +1452,25 @@ for code,path,where,extra in (('sa','saudi/',"السعودية","الأسعار 
         _landing(path,f"سيارات للبيع في {where} — مستوردة من كوريا",f"سيارات مستوردة من كوريا للبيع في {where}",intro,cs,[(path,f"سيارات للبيع في {where}")],
              [(u,t) for u,t in _landings],hub=True,alt=_cc)
     _landings.append((path,f"سيارات للبيع في {where}"))
+# ---- English pages for Saudi Arabia, the ads catalogue and the page of sold cars (tools/more.py) ----
+for _d in ('en','sold','feed'):
+    if os.path.isdir(os.path.join(repo,_d)): _sh.rmtree(os.path.join(repo,_d))
+try:
+    for _u,_d0 in _more.en_site(repo,SITE,_cards,lambda q:os.path.exists(os.path.join(repo,q,'index.html'))): urls.append(_u); _lastmod[_u]=_d0
+except Exception as _e: print('WARN: English pages skipped:',_e,file=sys.stderr)
+try: print('ads catalogue lines:',_more.feeds(repo,SITE,_feed),file=sys.stderr)
+except Exception as _e: print('WARN: ads catalogue skipped:',_e,file=sys.stderr)
+try: print('language links made mutual on',_more.fix_hreflang(repo,SITE),'pages',file=sys.stderr)
+except Exception as _e: print('WARN: language links not checked:',_e,file=sys.stderr)
+_soldcards.sort(key=lambda x:x['d'],reverse=True)
+_sold7=sum(1 for x in _soldcards if x['d']>=(_dt.date.today()-_dt.timedelta(days=7)).isoformat())
+if _soldcards:
+    _more.sold_page(repo,SITE,_soldcards,_sold7,':root{--bg:#F3F5F7;--card:#fff;--fg:#0B1E28;--mut:#4F6370;--line:#DDE3E8;--acc:#D2241F;--navy:#002838;--gold:#F0C56A}@media (prefers-color-scheme:dark){:root{--bg:#0B1419;--card:#13212A;--fg:#E8EEF2;--mut:#9DB0BC;--line:#22343F;color-scheme:dark}}')
+    urls.append(SITE+'sold/'); _lastmod[SITE+'sold/']=_soldcards[0]['d']
 today=_dt.date.today().isoformat()
 # the day the pages' own layout and wording last changed for every car and list page at once: a page is at least
 # this new, even if its car was added earlier (search engines use the date to decide what to read again)
-_TPL="2026-12-25"
+_TPL="2026-12-30"
 _lastmod[SITE]=max([v for v in _lastmod.values() if v]+[today])
 open(os.path.join(repo,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+"".join(f"  <url><loc>{_h.escape(u)}</loc><lastmod>{max(_lastmod.get(u) or today,_TPL)}</lastmod>{''.join('<image:image><image:loc>'+SITE+'assets/cars/'+_i+'.webp</image:loc></image:image>' for _i in _simg.get(u,[]))}</url>\n" for u in dict.fromkeys(urls))+'</urlset>\n')
 def _write_redirects():
@@ -1335,6 +1510,12 @@ idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script><
 # home title/description with the words people search ("عربيات/سيارات كورية مستعملة وزيرو للبيع")
 idx=re.sub(r'<title>[^<]*</title>','<title>أفندينا موتورز | سيارات كورية مستعملة وزيرو للبيع في مصر والسعودية</title>',idx,count=1)
 idx=re.sub(r'(<meta name="description" content=")[^"]*"',lambda m:m.group(1)+_h.escape(f"معرض أفندينا موتورز: {len(items)} سيارة كورية مستعملة وزيرو مفحوصة للبيع في مصر (مدينة نصر والعاشر من رمضان) والسعودية (الرياض) — كيا، هيونداي، جينيسيس، مرسيدس وغيرها، بالصور والممشى ونتيجة الفحص. تواصل على واتساب.")+'"',idx,count=1)
+if _sold7:
+    _a0='<main class="wrap" id="cars">'
+    if idx.count(_a0)==1:
+        idx=idx.replace(_a0,_a0+'<a href="sold/" style="display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap;margin:0 0 12px;padding:.55rem .9rem;border-radius:12px;background:#FFF6E0;border:1px solid #E9C46A;color:#2A1E04;font-weight:700;text-decoration:none;text-align:center"><span>'
+                        +_h.escape(("عربية واحدة اتباعت" if _sold7==1 else ("عربيتين اتباعوا" if _sold7==2 else f"{_n(_sold7)} اتباعت"))+" في آخر 7 أيام")+'</span><span style="font-weight:600;text-decoration:underline">شوف اللي اتباع</span></a>',1)
+    else: print('WARN: no place for the sold-this-week line',file=sys.stderr)
 # plain links to every car page, so search engines find them without running the app
 _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t)}</a></li>' for u,t in _seo_links)
 _cat="".join(f'<li><a href="{_h.escape(u)}">{_h.escape(t)}</a></li>' for u,t in _landings)

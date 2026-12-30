@@ -100,7 +100,7 @@ def webp_only(repo, inv):
             return m.group(0)
         w = m.group(1) + (m.group(2) or '') + '.webp'
         return 'assets/cars/' + w if w in names else m.group(0)
-    for top in ('index.html', 'car', 'cars', 'saudi', 'egypt'):
+    for top in ('index.html', 'car', 'cars', 'saudi', 'egypt', 'en', 'sold'):
         p0 = os.path.join(repo, top)
         files = [p0] if os.path.isfile(p0) else [os.path.join(r, f) for r, _, fs in os.walk(p0) for f in fs if f.endswith(('.html', '.json'))]
         for p in files:

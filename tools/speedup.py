@@ -391,7 +391,7 @@ def webp_html(html, repo, main=False):
 
 
 def webp_pages(repo):
-    for top in ('car', 'cars', 'saudi', 'egypt'):
+    for top in ('car', 'cars', 'saudi', 'egypt', 'en', 'sold'):
         for root, _, files in os.walk(os.path.join(repo, top)):
             for fn in files:
                 if fn.endswith('.html'):
@@ -476,7 +476,13 @@ def split_covers(html, repo=None):
     if col[0] != 4:
         return html
     n, cars = d['n'], _unpack(d)
-    order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'), key=lambda i: -(cars[i].get('added') or 0))
+    # the covers that travel with the page are those of the cars a visitor sees first: the best-value order when
+    # the page has it (tools/extras.py), the newest otherwise
+    rank = {}
+    if 'option value="deal"' in html:
+        rank = {cid: k for k, cid in enumerate(x for g in (d.get('best') or []) for x in g)}
+    order = sorted((i for i in range(n) if cars[i].get('status') != 'sold'),
+                   key=lambda i: (rank.get(cars[i].get('id'), 10 ** 9), -(cars[i].get('added') or 0)))
     keep = set(order[:COV_AHEAD]) | {int(i) for i in col[2]}
     flags = ''.join('0' if i in keep else '1' for i in range(n))
     # type 5: like type 4, but only the ids marked "0" are here; the rest arrive with #cov
@@ -509,7 +515,7 @@ def split_covers(html, repo=None):
 SW_JS = r"""const C='afc-photos-v1',P='afc-pages-v1',MAX=432e5;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
-const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
+const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt|en|sold)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
 const build=t=>(t.match(/<meta name="af-build" content="(\w+)"/)||[])[1]||'';
 async function keep(k,r){const t=await r.text();const c=await caches.open(P);
  await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now()),'x-v':r.headers.get('x-v')||''}}));
@@ -553,10 +559,10 @@ SW_REG = ('<script id="sw-reg">if("serviceWorker"in navigator&&isSecureContext){
 
 # ---- the next page gets ready before the tap lands ----
 # Chrome/Edge/Samsung: fetched when a link is pointed at, drawn from the moment the finger goes down. Safari: fetched on touch.
-NEXT = ('<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*","/"]},{"not":{"href_matches":"/*#*"}}]},"eagerness":"moderate"}],'
-        '"prerender":[{"where":{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*"]},"eagerness":"conservative"}]}</script>'
+NEXT = ('<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*","/en/*","/sold/*","/"]},{"not":{"href_matches":"/*#*"}}]},"eagerness":"moderate"}],'
+        '"prerender":[{"where":{"href_matches":["/car/*","/cars/*","/saudi/*","/egypt/*","/en/*","/sold/*"]},"eagerness":"conservative"}]}</script>'
         '<script>if(!(HTMLScriptElement.supports&&HTMLScriptElement.supports("speculationrules")))addEventListener("touchstart",function(e){'
-        'var a=e.target.closest&&e.target.closest("a[href]");if(a&&a.origin===location.origin&&/^\\/(car|cars|saudi|egypt)\\//.test(a.pathname))fetch(a.href).catch(function(){})},{passive:true})</script>')
+        'var a=e.target.closest&&e.target.closest("a[href]");if(a&&a.origin===location.origin&&/^\\/(car|cars|saudi|egypt|en|sold)\\//.test(a.pathname))fetch(a.href).catch(function(){})},{passive:true})</script>')
 
 
 def instant(t):
@@ -660,6 +666,11 @@ def run(repo):
         print('WARN: strip_admin skipped:', e, file=sys.stderr)
     t = webp_html(t, repo, main=True)
     t = tune(t, repo)
+    try:
+        import extras as _ex
+        t = _ex.deal_ui(t)
+    except Exception as e:
+        print('WARN: best-value order skipped:', e, file=sys.stderr)
     t = compact_inventory(t)
     t = split_covers(t, repo)
     t = own_fonts(repo, t)

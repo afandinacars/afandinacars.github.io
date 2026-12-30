@@ -87,6 +87,38 @@ def apply(t):
     return t
 
 
+# "Best value" on the home page (owner, 2026-12-30). build_static.py puts the cars with a great and a good price
+# (tools/deal.py) in state.best, in best-value order; as the page starts each of them gets `dl` (2 great, 1 good)
+# and `dr` (its place in that order). The card and the open car get the badge, and the sort list gets "الأفضل قيمة" as its first entry, which makes it the order a visitor sees
+# first (the dashboard keeps "newest first"). All or nothing, like the swaps above; run before the covers are split,
+# because the covers that travel with the page must be the ones of the cars shown first.
+_DL = 'c.dl&&c.status==="available"&&h("span",{class:"badge "+(c.dl>1?"dl":"dl1")},c.dl>1?"★ سعر ممتاز":"سعر كويس"),'
+DEAL = [
+    ('.badge.nw{background:#F1CB72;color:#3A2A05;border-color:transparent}',
+     '.badge.nw{background:#F1CB72;color:#3A2A05;border-color:transparent}.badge.dl{background:#0E8A4F;color:#fff;border-color:transparent}.badge.dl1{background:#DDF3E7;color:#0B5A34;border-color:transparent}'),
+    ('h("div",{class:"badges"},statusBadge(c),', 'h("div",{class:"badges"},statusBadge(c),' + _DL),
+    (_D_NEW, _DL + _D_NEW),
+    ('<option value="new">الأحدث إضافة</option>', '<option value="deal">الأفضل قيمة</option><option value="new">الأحدث إضافة</option>'),
+    ('list.sort((a,b)=>s==="year"', 'list.sort((a,b)=>s==="deal"?((a.dr||1e9)-(b.dr||1e9))||((b.added||0)-(a.added||0)):s==="year"'),
+    ('if($("fSort").value!=="new")p.set("sort",$("fSort").value);', 'if($("fSort").value!=="deal")p.set("sort",$("fSort").value);'),
+]
+_ST = 'state.pricing=Object.assign({},PDEF,state.pricing||{});'
+DEAL.append((_ST, _ST + '{const m=new Map(state.cars.map(c=>[c.id,c]));let r=0;(state.best||[]).forEach((g,t)=>g.forEach(id=>{const c=m.get(id);if(c){c.dl=2-t;c.dr=++r}}))}'))
+DEAL_MARK = '<option value="deal">'
+
+
+def deal_ui(t):
+    if DEAL_MARK in t:
+        return t
+    miss = [a[:50] for a, b in DEAL if t.count(a) != 1]
+    if miss:
+        print('WARN: best-value order and badge skipped, targets not found once:', '; '.join(miss), file=sys.stderr)
+        return t
+    for a, b in DEAL:
+        t = t.replace(a, b, 1)
+    return t
+
+
 # Accessibility fixes for the public page (found by Lighthouse on 2026-12-29). Each one stands alone: a target that
 # is not found exactly once is skipped with a WARN and the others still apply.
 A11Y = [

@@ -9,6 +9,8 @@ ADMIN_FUNCS = ['renderCalc', 'syncModeLock', 'buildDoc', 'carAssetIds', 'photoId
                'openBlur', 'shrink', 'findPlates', 'plateRects', 'smartBlur', 'renderReport', 'canonColor',
                'cleanModel', 'openEditor', 'reviewsSettings', 'newOrderCode', 'ordersSettings', 'backupSettings',
                'carManagerSection', 'encarSettings', 'trackingSettings', 'openManager',
+               # customer requests (who is waiting for which car) are a dashboard screen
+               'requestsSettings', 'reqCars', 'reqText', 'reqFresh', 'reqPhone', 'reqPrice',
                # visitors get finished prices: the formulas and the save path stay in the admin copy
                'calcSaudi', 'calcEgypt', 'save']
 

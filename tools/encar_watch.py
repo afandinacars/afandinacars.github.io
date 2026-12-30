@@ -156,6 +156,7 @@ def main():
             c['status'] = 'sold'
             c['draft'] = True
             e['goneAt'] = today
+            e['wasPublic'] = was_public   # the site keeps a "sold" page for a while, only for a car that was on it
             e.pop('autoHidden', None)
             sold.append((title(c), was_public))
         elif st == 'reserved':
