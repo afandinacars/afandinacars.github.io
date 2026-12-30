@@ -1,4 +1,4 @@
-/* Works on two sites. Pulls cars from the listing page the user has open, in the user's own browser, into one file for the dashboard.
+﻿/* Works on two sites. Pulls cars from the listing page the user has open, in the user's own browser, into one file for the dashboard.
    Reads one car at a time, stops at the first sign the site wants it to stop. */
 (()=>{
 if(window.__afPull){window.__afPull.open();return}
