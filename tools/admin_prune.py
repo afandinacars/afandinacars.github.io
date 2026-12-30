@@ -3,7 +3,8 @@
 A car the owner deletes from his dashboard leaves its photo files behind in the Cloudflare photo store. This finds the
 files no car in the dashboard uses any more and deletes them, FOR GOOD, but never in a hurry:
 
-  * a file is "unused" when its 32-letter photo id appears nowhere in the dashboard page;
+  * a file is "unused" when its 32-letter photo id appears nowhere in the dashboard page, and not in the site's
+    record of recently sold cars either (store/sold.json: their pages stay up for 30 days);
   * an unused file is only noted the first time it is seen. It is deleted when a later run, at least 7 days after,
     still finds it unused, and the file itself is at least 7 days old (a photo is uploaded before its car is saved);
   * if more than 35% of the store looks unused, or the dashboard looks wrong, nothing is deleted.
@@ -41,6 +42,12 @@ def main():
     page, _ = J.fetch(nonce, '/admin-job/page', 'the dashboard')
     cars = json.loads(J.inv_of(page, 'the dashboard').group(2)).get('cars') or []
     used = set(re.findall(r'(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])', page))
+    # a sold car keeps a page on the site for 30 days even after the owner deletes it from the dashboard
+    # (tools/build_static.py, store/sold.json): its photos are in use until that page is gone
+    try:
+        used |= set(re.findall(r'(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])', open(os.path.join(repo, 'store', 'sold.json'), encoding='utf-8').read()))
+    except OSError:
+        pass
     if len(cars) < 50 or len(used) < 1000:
         stop('the dashboard looks wrong (%d cars, %d photo ids)' % (len(cars), len(used)))
     files, cursor = [], ''

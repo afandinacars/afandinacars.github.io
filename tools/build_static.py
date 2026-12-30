@@ -107,31 +107,41 @@ def _norm_values(cars):
         if not c.get('drive') and re.search(r'\b(4WD|AWD|xDrive|4MATIC|HTRAC)',t,re.I): c['drive']='awd'
         if c.get('fuel')=='petrol' and re.search(r'\bHEV\b|\bhybrid\b',t,re.I) and not re.search(r'\bmild',t,re.I): c['fuel']='hybrid'
 
-HIST={}; SOLD_DAY={}; SOLD=[]; DEAL={}
+HIST={}; SOLD_DAY={}; SOLD=[]; DEAL={}; ALLST={}
+SOLD_FIELDS=('brand','model','trim','year','km','body','cc','hp','fuel','trans','drive','seats','color','interior','inspection','branch','photos','addedAt','note')
 SOLD_KEEP=30   # a sold car keeps its page for this many days (owner, 2026-12-30), then the page sends visitors to the model
 def _sold_split(inv):
     """Sold cars leave the home page's data. The ones sold in the last SOLD_KEEP days are kept aside (SOLD) for
-    their own pages. store/sold.json remembers, per car, the day it was first seen sold and the price it had that
-    day, so the page shows the last price it was offered at and not one recalculated with today's exchange rate."""
+    their own pages. store/sold.json is the site's own record of them: the day a car was first seen sold, the price
+    it had that day (so the page shows the last price it was offered at, not one recalculated with today's exchange
+    rate) and the car's public details. The record is what the page is made from, so a sold car the owner deletes
+    from the dashboard keeps its "sold" page until the SOLD_KEEP days are over (he clears sold cars out often).
+    A car that is still in the dashboard is the dashboard's to decide: put back on sale or hidden, its page goes."""
     f=os.path.join(repo,'store','sold.json')
     try: old=json.load(open(f,encoding='utf-8'))
     except Exception: old={}
+    if not isinstance(old,dict): old={}
     today=_dt0.date.today(); new={}
+    def fresh(r):
+        try: return 0<=(today-_dt0.date.fromisoformat(str(r.get('d'))[:10])).days<=SOLD_KEEP
+        except ValueError: return False
     for c in inv.get('cars',[]):
         if c.get('status')!='sold': continue
         cid=str(c.get('id') or '')
-        r=old.get(cid) if isinstance(old.get(cid),dict) else None
-        if not r:
-            r={'d':SOLD_DAY.get(cid) or today.isoformat(),'price':c.get('price'),'currency':c.get('currency'),'prices':c.get('prices'),'priceNote':c.get('priceNote')}
+        r=dict(old[cid]) if isinstance(old.get(cid),dict) else {'d':SOLD_DAY.get(c.get('id')) or today.isoformat(),'price':c.get('price'),'currency':c.get('currency'),'prices':c.get('prices'),'priceNote':c.get('priceNote')}
+        if fresh(r): r['car']={k:c[k] for k in SOLD_FIELDS if c.get(k) not in (None,'')}; r['hist']=HIST.get(c.get('id'))
+        else: r.pop('car',None); r.pop('hist',None)
         new[cid]=r
-        try: age=(today-_dt0.date.fromisoformat(str(r.get('d'))[:10])).days
-        except ValueError: age=SOLD_KEEP+1
-        if 0<=age<=SOLD_KEEP:
-            c['price']=r.get('price'); c['currency']=r.get('currency')
-            if r.get('prices'): c['prices']=r['prices']
-            else: c.pop('prices',None)
-            if r.get('priceNote'): c['priceNote']=r['priceNote']
-            c['soldAt']=str(r.get('d'))[:10]; SOLD.append(c)
+    for cid,r in old.items():
+        if cid in new or cid in ALLST or not isinstance(r,dict): continue
+        if r.get('car') and fresh(r): new[cid]=r
+    for cid,r in new.items():
+        if not (isinstance(r.get('car'),dict) and fresh(r)): continue
+        c=dict(r['car'],id=cid,status='sold',price=r.get('price'),currency=r.get('currency'),soldAt=str(r['d'])[:10])
+        if r.get('prices'): c['prices']=r['prices']
+        if r.get('priceNote'): c['priceNote']=r['priceNote']
+        if isinstance(r.get('hist'),dict): HIST.setdefault(cid,r['hist'])
+        SOLD.append(c)
     inv['cars']=[c for c in inv.get('cars',[]) if c.get('status')!='sold']
     os.makedirs(os.path.dirname(f),exist_ok=True)
     json.dump(new,open(f,'w',encoding='utf-8'),ensure_ascii=False,sort_keys=True,indent=0)
@@ -168,6 +178,7 @@ def _public_inventory(html):
     pat=r'(<script type="application/json" id="inventory">)(.*?)(</script>)'
     m=re.search(pat,html,re.S); inv=json.loads(m.group(2).replace('\\u003c','<'))
     P=inv.get('pricing') or {}; E=P.get('eg') or {}
+    ALLST.update({str(c.get('id') or ''):c.get('status') for c in inv.get('cars',[])})   # every car in the dashboard, hidden ones too
     # cars added from the staff dashboard join the showroom (newest after the admin's own)
     have={c.get('id') for c in inv.get('cars',[])}
     top=max([c.get('added') or 0 for c in inv.get('cars',[])]+[0])
