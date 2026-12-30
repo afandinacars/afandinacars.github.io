@@ -118,6 +118,77 @@ def deal_ui(t):
     return t
 
 
+# The home page's header (owner chose this design on 2026-12-31): one dark glass "pill" fixed at the top of the
+# screen with the logo, the page's sections, the country pages, English and a gold "request a car" button. On a
+# phone the links fold into a menu. It replaces the logo box and three buttons that sat in the hero, and the bar
+# that used to slide in after the hero (kept in the page, hidden, because the page's script still talks to it).
+# No JavaScript is needed to use it (<details> menus); a few lines close a menu after a tap.
+HEAD_MARK = 'id="hnav"'
+HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-padding-top:calc(88px + env(safe-area-inset-top,0px))}'
+            'header.hero#top{padding-top:calc(92px + env(safe-area-inset-top,0px))}@media (max-width:760px){header.hero#top{padding-top:calc(82px + env(safe-area-inset-top,0px))}}'
+            '.hnav{position:fixed;z-index:45;top:calc(10px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px),calc(50% - 590px));right:max(12px,env(safe-area-inset-right,0px),calc(50% - 590px));'
+            'display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;background:rgba(0,24,36,.82);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);'
+            'border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 30px -10px rgba(0,0,0,.55);color:#fff;font-size:.95rem}'
+            'body:has(dialog[open]) .hnav{display:none}.hnav a{color:inherit;text-decoration:none}'
+            '.hn-logo{flex:none;display:block;line-height:0;background:#fff;border-radius:999px;padding:3px 12px}.hn-logo img{height:44px;width:auto;display:block}'
+            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
+            '.hn-links>a:hover,.hnav summary:hover,.hnav details[open]>summary{background:rgba(255,255,255,.12)}.hnav summary{list-style:none}.hnav summary::-webkit-details-marker{display:none}'
+            '.hn-dd{position:relative}.hn-dd summary::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);margin-inline-start:.55em}'
+            '.hn-pop{position:absolute;top:calc(100% + 12px);inset-inline-start:0;min-width:210px;display:grid;gap:2px;padding:8px;border-radius:16px;background:rgba(0,24,36,.97);border:1px solid rgba(255,255,255,.2);box-shadow:0 16px 40px -12px rgba(0,0,0,.6)}'
+            '.hn-pop a{display:flex;align-items:center;min-height:44px;padding:0 .9rem;border-radius:10px;font-weight:600;white-space:nowrap}.hn-pop a:hover{background:rgba(255,255,255,.12)}'
+            '.hn-en{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 .85rem;border:1px solid rgba(255,255,255,.4);border-radius:999px;font-size:.85rem;font-weight:600}'
+            '.hn-cta{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 1.15rem;border-radius:999px;background:#F0C56A;color:#2A1E04!important;font-weight:700;white-space:nowrap}'
+            '.hn-m{display:none;flex:none;position:relative}.hn-m summary{width:46px;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.35)}'
+            '.hn-m summary span,.hn-m summary span::before,.hn-m summary span::after{display:block;width:18px;height:2px;border-radius:2px;background:#fff;content:"";position:relative}.hn-m summary span::before{position:absolute;top:-6px}.hn-m summary span::after{position:absolute;top:6px}'
+            '.hn-m .hn-pop{inset-inline-start:auto;inset-inline-end:-10px;min-width:min(280px,calc(100vw - 24px))}'
+            '@media (max-width:1020px){.hn-links,.hn-en{display:none}.hn-m{display:block}.hn-cta{margin-inline-start:auto}}'
+            '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
+# a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
+# short; the jump is made, and made again once the page has settled if it missed
+HEAD_JS = ('<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(\'#hnav a[href^="#"]\');if(!a)return;'
+           'var h=a.getAttribute("href"),el=document.getElementById(h.slice(1));if(!el||!el.getClientRects().length)return;e.preventDefault();'
+           'var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
+           'function off(){return Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop||0))>24}'
+           'el.scrollIntoView({behavior:"smooth",block:"start"});var n=0,t=setInterval(function(){if(++n>4||!off()){if(off())el.scrollIntoView({behavior:"instant",block:"start"});if(n>4||!off())clearInterval(t)}},450)});'
+           'document.addEventListener("click",function(e){[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){'
+           'if(!d.contains(e.target)||e.target.closest("a"))d.removeAttribute("open")})});'
+           'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){d.removeAttribute("open")})})</script>')
+
+
+def header_ui(t, sold=False):
+    """swap the hero's logo box and buttons for the fixed header; all or nothing"""
+    if HEAD_MARK in t:
+        return t
+    i, j = t.find('<div class="topbar">'), t.find('<div class="hero-grid">')
+    if i < 0 or j < i or j - i > 6000 or t.count('<div class="topbar">') != 1 or '</head>' not in t:
+        print('WARN: new header skipped, the old top bar was not found', file=sys.stderr)
+        return t
+    old = t[i:j]
+    if 'id="heroTrack"' not in old or old.count('<div') != 2:
+        print('WARN: new header skipped, the old top bar changed', file=sys.stderr)
+        return t
+    hid = ' hidden=""' if 'id="heroTrack" hidden=""' in old else ''
+    cars = ('<a href="#cars">كل العربيات</a><a href="egypt/">عربيات مصر</a><a href="saudi/">عربيات السعودية</a>'
+            + ('<a href="sold/">اتباعت قريب</a>' if sold else ''))
+    # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
+    # and the second follows it through the :has() rule below
+    nav = ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
+           '<a class="hn-logo" href="#top" aria-label="أفندينا موتورز — لأعلى الصفحة"><img src="assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
+           '<div class="hn-links"><a href="#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
+           '<a href="#request">اطلب عربية</a><a href="#track" id="heroTrack"' + hid + '>تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع</a></div>'
+           '<a class="hn-en" href="en/" lang="en">English</a><a class="hn-cta" href="#request">اطلب عربيتك</a>'
+           '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
+           + '<a href="#request">اطلب عربية مش معروضة</a><a href="#track" class="hn-tr">تتبّع طلبك</a><a href="#about">من نحن</a><a href="#branches">الفروع والتواصل</a><a href="en/" lang="en">English</a></div></details></nav>')
+    css = HEAD_CSS.replace('</style>', '.hnav:has(#heroTrack[hidden]) .hn-tr{display:none}</style>')
+    # outside the hero: the hero clips what is inside it, and a fixed bar must stay on screen down the whole page
+    k = t.find('<header class="hero"')
+    if k < 0 or k > i:
+        print('WARN: new header skipped, the hero was not found', file=sys.stderr)
+        return t
+    t = t[:k] + nav + t[k:i] + t[j:]
+    return t.replace('</head>', css + '</head>', 1).replace('</body>', HEAD_JS + '</body>', 1)
+
+
 # Accessibility fixes for the public page (found by Lighthouse on 2026-12-29). Each one stands alone: a target that
 # is not found exactly once is skipped with a WARN and the others still apply.
 A11Y = [

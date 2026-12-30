@@ -664,6 +664,7 @@ def run(repo):
     try:
         import extras as _ex
         t = _ex.deal_ui(t)
+        t = _ex.header_ui(t, os.path.exists(os.path.join(repo, 'sold', 'index.html')))
     except Exception as e:
         print('WARN: best-value order skipped:', e, file=sys.stderr)
     t = compact_inventory(t)
