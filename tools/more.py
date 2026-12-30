@@ -195,7 +195,7 @@ EN_CSS = (':root{--bg:#F3F5F7;--card:#fff;--fg:#0B1E28;--mut:#4F6370;--line:#DDE
           'ul.cards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}'
           'ul.cards li{content-visibility:auto;contain-intrinsic-size:auto 340px}ul.cards a{display:flex;flex-direction:column;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;padding-bottom:12px;height:100%}'
           'ul.cards img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--line)}ul.cards b,ul.cards span,ul.cards strong{padding:0 12px}ul.cards span{color:var(--mut);font-size:.9rem}'
-          'ul.cards i{font-style:normal;font-weight:700;color:#0E8A4F;font-size:.85rem;padding:0 12px}'
+          'ul.cards i{font-style:normal;font-weight:700;color:#0B6B3D;font-size:.85rem;padding:0 12px}@media (prefers-color-scheme:dark){ul.cards i{color:#7FDDAA}}'
           'table.yp{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);border-radius:12px;overflow:hidden;margin:.4rem 0 1.2rem}'
           'table.yp th,table.yp td{padding:.5rem .8rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.yp thead th{color:var(--mut);font-weight:600;font-size:.9rem}table.yp a{color:var(--acc)}'
           '.offer{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF6E0;border:1px solid #E9C46A;border-radius:12px;padding:.5rem .85rem;margin:.2rem 0 1rem}'
