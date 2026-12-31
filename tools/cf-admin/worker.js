@@ -156,7 +156,7 @@ export default {
     // customer accounts (account.js): public, nothing to do with the dashboard's login below
     if (path.startsWith("/api/acct/")) {
       try { return await account(req, env, path); }
-      catch (e) { return json({ error: "server" }, 500); }
+      catch (e) { return json({ error: "server", why: String((e && e.message) || e).slice(0, 160) }, 500); }
     }
 
     if (path.startsWith("/admin-seed/")) {
