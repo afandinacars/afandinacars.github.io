@@ -63,7 +63,7 @@ def _google(cid):
 
 def _shell(site, sold, path, title, desc, body, script, index=False):
     import extras, parts
-    nav = extras.nav_html(' hidden=""', sold, True, site)
+    nav = extras.nav_html(' hidden=""', sold, True, site, True)
     return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(desc)}">{'' if index else '<meta name="robots" content="noindex,follow">'}
 <link rel="canonical" href="{site}{path}"><meta name="theme-color" content="#002838"><meta name="referrer" content="strict-origin-when-cross-origin">

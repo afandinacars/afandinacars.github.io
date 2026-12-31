@@ -42,13 +42,13 @@ def footer(site):
     """the site's footer, as on the home page (the other small pages use it too)"""
     import datetime
     return f'''<footer class="site-foot"><div class="wrap foot-grid"><div class="foot-brand"><span class="foot-logo"><img src="{site}assets/logo-t.webp" alt="أفندينا موتورز" width="420" height="446" loading="lazy"></span><p>استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج.</p></div>
-<nav class="foot-links" aria-label="روابط الموقع"><h3>روابط سريعة</h3><a href="{site}#cars">السيارات المتاحة</a><a href="{site}#about">من نحن</a><a href="{site}#how">إزاي بنشتغل</a><a href="{site}#request">اطلب عربية</a><a href="{site}parts/">قطع غيار</a><a href="{site}#branches">الفروع والتواصل</a></nav></div>
+<nav class="foot-links" aria-label="روابط الموقع"><h3>روابط سريعة</h3><a href="{site}#cars">السيارات المتاحة</a><a href="{site}#about">من نحن</a><a href="{site}#how">إزاي بنشتغل</a><a href="{site}#request">اطلب عربية</a><a href="{site}parts/">قطع غيار</a><a href="{site}equipment/">المعدات الزراعية والثقيلة</a><a href="{site}#branches">الفروع والتواصل</a></nav></div>
 <div class="wrap foot-bottom"><span>© {datetime.date.today().year} أفندينا موتورز. جميع الحقوق محفوظة.</span><a href="#hnav">↑ لأعلى الصفحة</a></div></footer>'''
 
 
 def page(site, sold=False):
     import datetime, extras
-    nav = extras.nav_html(' hidden=""', sold, True, site).replace(f'<a href="{site}parts/">', f'<a href="{site}parts/" aria-current="page">')
+    nav = extras.nav_html(' hidden=""', sold, True, site, True).replace(f'<a href="{site}parts/">', f'<a href="{site}parts/" aria-current="page">')
     ld = {"@context": "https://schema.org", "@type": "WebPage", "name": "قطع غيار — أفندينا موتورز", "url": site + "parts/", "inLanguage": "ar",
           "isPartOf": {"@type": "WebSite", "name": "أفندينا موتورز", "url": site}}
     desc = "اطلب قطعة غيار لعربيتك من أفندينا موتورز: اكتب رقم الشاسيه ووصف العربية والقطعة المطلوبة، وابعت الطلب على واتساب ونرد عليك بالتوفر والسعر."

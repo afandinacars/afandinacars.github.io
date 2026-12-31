@@ -510,7 +510,7 @@ def split_covers(html, repo=None):
 SW_JS = r"""const C='afc-photos-v1',P='afc-pages-v1',MAX=432e5;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
-const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt|en|sold|parts)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
+const PAGE=/^\/(?:$|(?:car|cars|saudi|egypt|en|sold|parts|equipment)\/)/,key=u=>u.origin+u.pathname.replace(/index\.html$/,'');
 const build=t=>(t.match(/<meta name="af-build" content="(\w+)"/)||[])[1]||'';
 async function keep(k,r){const t=await r.text();const c=await caches.open(P);
  await c.put(k,new Response(t,{headers:{'content-type':'text/html; charset=utf-8','x-at':String(Date.now()),'x-v':r.headers.get('x-v')||''}}));
@@ -664,7 +664,8 @@ def run(repo):
     try:
         import extras as _ex
         t = _ex.deal_ui(t)
-        t = _ex.header_ui(t, os.path.exists(os.path.join(repo, 'sold', 'index.html')), os.path.exists(os.path.join(repo, 'parts', 'index.html')))
+        t = _ex.header_ui(t, os.path.exists(os.path.join(repo, 'sold', 'index.html')), os.path.exists(os.path.join(repo, 'parts', 'index.html')),
+                           os.path.exists(os.path.join(repo, 'equipment', 'index.html')))
     except Exception as e:
         print('WARN: best-value order skipped:', e, file=sys.stderr)
     t = compact_inventory(t)

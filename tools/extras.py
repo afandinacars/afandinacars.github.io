@@ -169,7 +169,7 @@ _IC_NEW = _SVG + '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><
 _IC_ME = _SVG + '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
 
 
-def nav_html(hid='', sold=False, parts=False, base=''):
+def nav_html(hid='', sold=False, parts=False, base='', equip=False):
     """the header's markup. On the home page its links are #sections; on another page (the parts page) `base` is
     the site's address, so the same links lead back to the home page's sections."""
     # "cars of Egypt / of Saudi Arabia" stay inside the showroom: they set its country switch (?mk= is the showroom's
@@ -177,6 +177,8 @@ def nav_html(hid='', sold=False, parts=False, base=''):
     cars = (f'<a href="{base}#cars">كل العربيات</a><a href="{base}?mk=eg#cars" data-mk="eg">عربيات مصر</a><a href="{base}?mk=sa#cars" data-mk="sa">عربيات السعودية</a>'
             + (f'<a href="{base}sold/">اتباعت قريب</a>' if sold else ''))
     pl = f'<a href="{base}parts/">قطع غيار</a>' if parts else ''
+    # the equipment section (farm machines, diggers, forklifts) is a showroom of its own: tools/equip.py
+    pl += f'<a href="{base}equipment/">المعدات</a>' if equip else ''
     # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
     # and the second follows it through a :has() rule
     return ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
@@ -212,7 +214,7 @@ ACCT_JS = ('<script>(function(){var on=/(?:^|; )af_u=1/.test(document.cookie),t=
            'if(!same){try{localStorage.setItem("afandina-favs",JSON.stringify(s));favs.clear();s.forEach(function(x){favs.add(x)});render()}catch(e){}}view()}).catch(view)})})();</script>')
 
 
-def header_ui(t, sold=False, parts=False):
+def header_ui(t, sold=False, parts=False, equip=False):
     """swap the hero's logo box and buttons for the fixed header; all or nothing"""
     if HEAD_MARK in t:
         return t
@@ -225,7 +227,7 @@ def header_ui(t, sold=False, parts=False):
         print('WARN: new header skipped, the old top bar changed', file=sys.stderr)
         return t
     hid = ' hidden=""' if 'id="heroTrack" hidden=""' in old else ''
-    nav = nav_html(hid, sold, parts)
+    nav = nav_html(hid, sold, parts, '', equip)
     css = nav_css()
     # outside the hero: the hero clips what is inside it, and a fixed bar must stay on screen down the whole page
     k = t.find('<header class="hero"')

@@ -1491,6 +1491,13 @@ try:
 except Exception as _e: print('WARN: English pages skipped:',_e,file=sys.stderr)
 try: print('ads catalogue lines:',_more.feeds(repo,SITE,_feed),file=sys.stderr)
 except Exception as _e: print('WARN: ads catalogue skipped:',_e,file=sys.stderr)
+# the equipment section: its own list in the dashboard (state.equip), its own pages, never among the cars
+_EQUIP=[]
+try:
+    import equip as _equip
+    _EQUIP=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',open(src,encoding='utf-8').read(),re.S).group(1).replace('\\u003c','<')).get('equip') or []
+    for _pu,_pd in _equip.write(repo,SITE,_EQUIP,bool(_soldcards),{'small':_small,'lighter':_lighter,'dims':_dims}): urls.append(_pu); _lastmod[_pu]=_pd
+except Exception as _e: print('WARN: equipment pages skipped:',_e,file=sys.stderr)
 try:
     import parts as _parts
     _pu=_parts.write(repo,SITE,bool(_soldcards)); urls.append(_pu); _lastmod[_pu]="2026-12-31"
@@ -1569,6 +1576,9 @@ from speedup import run as _speedup
 _speedup(repo)
 inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)</script>',s,re.S).group(1).replace('\\u003c','<'))
 _imgs=[p for c in inv['cars'] if not c.get('draft') for p in (c.get('photos') or [])+(c.get('report') or [])]+[r['cover'] for r in (inv.get('reviews') or []) if isinstance(r.get('cover'),dict)]
+# ...and the photos of the equipment that is on show (a hidden item's photos are not brought over until it is shown)
+try: _imgs+=[p for it in _equip.clean(_EQUIP) for p in it['photos']]
+except Exception as _e: print('WARN: equipment photos not listed:',_e,file=sys.stderr)
 # photos of cars deleted from the admin leave the site folder (see tools/prune_photos.py)
 try:
     from prune_photos import prune as _prune

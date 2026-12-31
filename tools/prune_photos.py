@@ -31,6 +31,10 @@ def prune(repo, inv, staff_photos=(), max_delete=MAX_DELETE):
         cv = r.get('cover')
         if isinstance(cv, dict):
             keep.update(v for k, v in cv.items() if k in ('id', 't') and isinstance(v, str))
+    for it in inv.get('equip') or []:  # the equipment section (tools/equip.py), hidden items included
+        for p in (it.get('photos') or []) if isinstance(it, dict) else []:
+            if isinstance(p, dict) and isinstance(p.get('id'), str):
+                keep.add(p['id'])
     photos_dir = os.path.join(repo, 'assets', 'cars')
     for root, dirs, files in os.walk(repo):
         # store/ is the list of photos that are only in the photo store: it names every such photo, used or not,
@@ -78,6 +82,10 @@ def webp_only(repo, inv):
         ph = [p for p in (c.get('photos') or []) if isinstance(p, dict) and p.get('id')]
         if ph:
             covers.add(ph[0]['id'])
+    for it in inv.get('equip') or []:  # an equipment item's first photo is its link preview too
+        ph = [p for p in (it.get('photos') or []) if isinstance(p, dict) and p.get('id')] if isinstance(it, dict) else []
+        if ph:
+            covers.add(ph[0]['id'])
     names = set(os.listdir(d))
     gone = 0
     for fn in list(names):
@@ -100,7 +108,7 @@ def webp_only(repo, inv):
             return m.group(0)
         w = m.group(1) + (m.group(2) or '') + '.webp'
         return 'assets/cars/' + w if w in names else m.group(0)
-    for top in ('index.html', 'car', 'cars', 'saudi', 'egypt', 'en', 'sold'):
+    for top in ('index.html', 'car', 'cars', 'saudi', 'egypt', 'en', 'sold', 'equipment'):
         p0 = os.path.join(repo, top)
         files = [p0] if os.path.isfile(p0) else [os.path.join(r, f) for r, _, fs in os.walk(p0) for f in fs if f.endswith(('.html', '.json'))]
         for p in files:
