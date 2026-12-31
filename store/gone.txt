@@ -414,7 +414,6 @@ car/cmy9e9m2itgr/ cars/hyundai/ioniq5/
 car/cmxn9fj5jepb/ cars/kia/k5/
 car/cmxokdyidep9/ cars/mercedes-benz/e-class/
 car/cmxpd5bp3l7g/ cars/kia/sorento/
-car/cmy0m4fgimsp/ cars/land-rover/range-rover-evoque/
 car/cmy0oewl8qw6/ cars/kia/k8/
 car/cmy51b8nqwuq/ cars/mercedes-benz/s-class/
 car/cmy52ww4gkb7/ cars/mercedes-benz/s-class/
@@ -443,3 +442,18 @@ car/cmyahstv4yf6/ cars/kia/sportage/
 car/cmyahuu17o4j/ cars/kia/sportage/
 car/cmyaupu4n6i7/ cars/ford/mustang/
 car/cmyaurhc71ud/ cars/ford/mustang/
+car/cmxunkppwora/ cars/genesis/gv80/
+car/cmxwlmr02pr2/ cars/hyundai/grandeur/
+car/cmy3lginpvp1/ cars/kia/carnival/
+car/cmy5yc6hpge2/ cars/bmw/5-series/
+car/cmy6fvpfuu8k/ cars/hyundai/santa-fe/
+car/cmy6k45e9lp0/ cars/hyundai/santa-fe/
+car/cmy6lyi2qhc6/ cars/bmw/3-series/
+car/cmy7zrazdmgn/ cars/mercedes-benz/cls-class/
+car/cmy96zcjoayl/ cars/renault-koreasamsung/grand-koleos/
+car/cmy97342xcqg/ cars/renault-koreasamsung/grand-koleos/
+car/cmy97n9nzuvz/ cars/kia/carnival/
+car/cmya4ksq2qif/ cars/kia/sorento/
+car/cmya4tj5nwfq/ cars/kia/sorento/
+car/cmyaa87n6q21/ cars/kia/seltos/
+car/cmyacazk05z1/ cars/kia/seltos/
