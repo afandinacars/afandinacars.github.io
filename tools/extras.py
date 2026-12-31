@@ -146,11 +146,13 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
-HEAD_JS = ('<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(\'#hnav a[href^="#"]\');if(!a)return;'
-           'var h=a.getAttribute("href"),el=document.getElementById(h.slice(1));if(!el||!el.getClientRects().length)return;e.preventDefault();'
-           'var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
+HEAD_JS = ('<script>(function(){function jump(el,h){var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
            'function off(){return Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop||0))>24}'
-           'el.scrollIntoView({behavior:"smooth",block:"start"});var n=0,t=setInterval(function(){if(++n>4||!off()){if(off())el.scrollIntoView({behavior:"instant",block:"start"});if(n>4||!off())clearInterval(t)}},450)});'
+           'el.scrollIntoView({behavior:"smooth",block:"start"});var n=0,t=setInterval(function(){if(++n>4||!off()){if(off())el.scrollIntoView({behavior:"instant",block:"start"});if(n>4||!off())clearInterval(t)}},450)}'
+           'document.addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("#hnav a[data-mk]");'
+           # a country: press the showroom's own switch (which redraws the cars and prices), then go to the cars
+           'if(c){var b=document.querySelectorAll("#mkRow .mk-switch button")[c.dataset.mk==="sa"?1:0],g=document.getElementById("cars");if(!b||!g)return;e.preventDefault();b.click();jump(g,location.pathname+location.search+"#cars");return}'
+           'var a=e.target.closest&&e.target.closest(\'#hnav a[href^="#"]\');if(!a)return;var h=a.getAttribute("href"),el=document.getElementById(h.slice(1));if(!el||!el.getClientRects().length)return;e.preventDefault();jump(el,h)})})();'
            'document.addEventListener("click",function(e){[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){'
            'if(!d.contains(e.target)||e.target.closest("a"))d.removeAttribute("open")})});'
            'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){d.removeAttribute("open")})})</script>')
@@ -159,7 +161,9 @@ HEAD_JS = ('<script>document.addEventListener("click",function(e){var a=e.target
 def nav_html(hid='', sold=False, parts=False, base=''):
     """the header's markup. On the home page its links are #sections; on another page (the parts page) `base` is
     the site's address, so the same links lead back to the home page's sections."""
-    cars = (f'<a href="{base}#cars">كل العربيات</a><a href="{base}egypt/">عربيات مصر</a><a href="{base}saudi/">عربيات السعودية</a>'
+    # "cars of Egypt / of Saudi Arabia" stay inside the showroom: they set its country switch (?mk= is the showroom's
+    # own address for that) instead of opening the country pages, which are written for search engines (owner, 2026-12-31)
+    cars = (f'<a href="{base}#cars">كل العربيات</a><a href="{base}?mk=eg#cars" data-mk="eg">عربيات مصر</a><a href="{base}?mk=sa#cars" data-mk="sa">عربيات السعودية</a>'
             + (f'<a href="{base}sold/">اتباعت قريب</a>' if sold else ''))
     pl = f'<a href="{base}parts/">قطع غيار</a>' if parts else ''
     # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
