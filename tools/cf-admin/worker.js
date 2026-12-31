@@ -18,6 +18,7 @@
 //   POST /admin/apify           the dashboard's Encar buttons: runs one of two allowed Apify Actors, reads a run or its
 //                               results, with the owner's Apify token (a Worker secret, APIFY_TOKEN, set by the owner)
 //   GET /admin/fetch?u=         one Encar photo, passed through (ci.encar.com only)
+//   /api/acct/*                 customer accounts for the public site: see account.js
 //   GET /admin-job/photos       (weekly cleanup, tools/admin_prune.py) what the photo store holds, 1000 a page
 //   GET|PUT /admin-job/state    the cleanup's own notes: which photos it found unused, and since when
 //   POST /admin-job/prune       deletes the photo files named in the body (at most 1000) from the photo store. The
@@ -151,6 +152,12 @@ async function who(req, env) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), path = u.pathname;
+
+    // customer accounts (account.js): public, nothing to do with the dashboard's login below
+    if (path.startsWith("/api/acct/")) {
+      try { return await account(req, env, path); }
+      catch (e) { return json({ error: "server" }, 500); }
+    }
 
     if (path.startsWith("/admin-seed/")) {
       if (req.method !== "PUT") return txt("", 405);

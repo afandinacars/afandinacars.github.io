@@ -5,9 +5,10 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "afandinacars.com/admin*", "zone_name": "afandinacars.com" }],
+  "routes": [{ "pattern": "afandinacars.com/admin*", "zone_name": "afandinacars.com" }, { "pattern": "afandinacars.com/api/acct/*", "zone_name": "afandinacars.com" }],
   "r2_buckets": [{ "binding": "ADMIN", "bucket_name": "afandina-admin" }, { "binding": "PHOTOS", "bucket_name": "afandina-photos" }],
   "rules": [{ "type": "Text", "globs": ["**/*.txt"], "fallthrough": true }],
   // Cloudflare Access: the team's address and the application's audience tag. Empty = nobody gets in.
-  "vars": { "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
+  // GOOGLE_CLIENT_ID: the public id of the site's "Sign in with Google" client; empty = that button is off.
+  "vars": { "GOOGLE_CLIENT_ID": "", "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
 }
