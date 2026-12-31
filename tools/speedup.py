@@ -45,7 +45,7 @@ FMT_NEW = ('let _nf;const fmt=n=>{n=Number(n);if(!Number.isInteger(n)||Math.abs(
            'return String(n).replace(/\\B(?=(\\d{3})+$)/g,",")};')
 CV_MARK = 'id="cv-css"'
 CV_CSS = ('<style id="cv-css">.about,.steps,.reviews,.branches,.req,.track,.site-foot{content-visibility:auto;contain-intrinsic-size:auto 900px}'
-          '.grid>.card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 575px}</style>')
+          '.grid>.card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 450px}</style>')
 
 
 def speedup(html):
@@ -633,7 +633,7 @@ def tune(t, repo=None):
     elif 'function autoPlay(' not in t:
         print('WARN: speedup: photo auto-play hook not found', file=sys.stderr)
     # sections far below the fold skip layout and paint until they come near the screen
-    cv = '<style id="cv">#grid .card{content-visibility:auto;contain-intrinsic-size:auto 488px}@media (max-width:640px){#grid .card{contain-intrinsic-size:auto 596px}}</style>'
+    cv = '<style id="cv">#grid .card{content-visibility:auto;contain-intrinsic-size:auto 420px}@media (max-width:640px){#grid .card{contain-intrinsic-size:auto 470px}}</style>'
     # jumping to a section (menu links, /#branches) needs real card heights, so the skip is switched off first
     cv += ('<script>if(location.hash.length>1)document.getElementById("cv").remove();'
            'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(\'a[href^="#"]\');'

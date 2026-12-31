@@ -478,12 +478,18 @@ if 10<=len(_pid)<=20:
          "var w=p.match(/^\\/go\\/wa\\/([A-Za-z0-9-]+)\\/(eg|sa)\\//);if(w)fbq('track','Contact',{content_name:w[1],country:w[2]})}catch(_){}return r}})();</script>"
          '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id='+_pid+'&ev=PageView&noscript=1"></noscript>')
     head=head.replace('</head>',_px+'</head>',1)
+# --- car cards a little shorter (owner picked this from three options, 2026-12-31): the photo is 4:3 instead of
+# square, so the whole car shows, a phone shows a car and a half and a laptop two full rows; tighter text on phones.
+# The placeholder heights in tools/speedup.py (id="cv") follow these sizes.
 # --- mobile polish: bigger tap targets, tab title = open car. The floating WhatsApp button is off (owner, 2026-12-31):
 # it is hidden, not cut out, because the page's own script fills it in and would stop at a missing element
 # (its CSS goes in <head>: at the end of <body> the bigger buttons arrived after first paint and pushed the page down on phones)
 _POLISH_CSS="""<style id="polish">
 @media (pointer:coarse){.tn-links a,.top-links .btn,.mk-switch button,.qchip{min-height:44px;display:inline-flex;align-items:center}}
 #fab{display:none!important}
+#grid .ph{aspect-ratio:4/3}
+#grid .ph img{object-position:50% 60%}
+@media (max-width:640px){#grid .card-body{padding:10px 14px 14px;gap:6px}}
 </style>"""
 head=head.replace('</head>',_POLISH_CSS+'</head>',1)
 _POLISH=r"""<script>
