@@ -27,6 +27,7 @@
 // The private bucket (afandina-admin) has no public address. This Worker lists only its rejected/ folder and never
 // deletes from it.
 import SHIM from "./shim.txt";
+import { account } from "./account.js";
 const REPO = "afandinacars/afandinacars.github.io";
 const SEED = /^index\.html\.gz$/;
 const MAX = 30 * 1024 * 1024, PHOTO_MAX = 12 * 1024 * 1024;
@@ -156,7 +157,7 @@ export default {
     // customer accounts (account.js): public, nothing to do with the dashboard's login below
     if (path.startsWith("/api/acct/")) {
       try { return await account(req, env, path); }
-      catch (e) { return json({ error: "server", why: String((e && e.message) || e).slice(0, 160) }, 500); }
+      catch (e) { return json({ error: "server" }, 500); }
     }
 
     if (path.startsWith("/admin-seed/")) {
