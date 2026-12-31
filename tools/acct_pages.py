@@ -56,9 +56,9 @@ def _google(cid):
     if not cid:
         return '', ''
     return ('<div class="or">أو</div><div id="gbtn"></div>',
-            '<script src="https://accounts.google.com/gsi/client" async defer onload="afG()"></script><script>function afG(){google.accounts.id.initialize({client_id:' + json.dumps(cid)
+            '<script>function afG(){google.accounts.id.initialize({client_id:' + json.dumps(cid)
             + ',callback:function(r){var m=document.getElementById("msg");AF.api("POST","google",{credential:r.credential,favs:AF.favs()}).then(function(j){if(j.error){AF.say(m,j);return}AF.keep(j.me);location.replace(AF.next())})}});'
-            'google.accounts.id.renderButton(document.getElementById("gbtn"),{theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:"ar",width:Math.min(400,document.getElementById("gbtn").clientWidth||320)})}</script>')
+            'google.accounts.id.renderButton(document.getElementById("gbtn"),{theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:"ar",width:Math.min(400,document.getElementById("gbtn").clientWidth||320)})}</script><script src="https://accounts.google.com/gsi/client" async defer onload="afG()"></script>')
 
 
 def _shell(site, sold, path, title, desc, body, script, index=False):
@@ -66,7 +66,7 @@ def _shell(site, sold, path, title, desc, body, script, index=False):
     nav = extras.nav_html(' hidden=""', sold, True, site)
     return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(desc)}">{'' if index else '<meta name="robots" content="noindex,follow">'}
-<link rel="canonical" href="{site}{path}"><meta name="theme-color" content="#002838"><meta name="referrer" content="same-origin">
+<link rel="canonical" href="{site}{path}"><meta name="theme-color" content="#002838"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" type="image/png" sizes="64x64" href="{site}assets/favicon-64.png"><link rel="apple-touch-icon" href="{site}assets/apple-touch-icon.png">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/kufi-arabic-500.woff2">
 <style>{parts.FONT}{parts.CSS}{CSS}</style>{extras.nav_css()}</head>
@@ -88,7 +88,12 @@ def login(site, sold, cid):
     script = '''<script>AF.eye();(function(){var q=location.search;if(q)document.getElementById("alt").href+=q;AF.api("GET","me").then(function(j){if(j.me)location.replace(AF.next())});
 var f=document.getElementById("f"),m=document.getElementById("msg"),b=f.querySelector(".go");f.addEventListener("submit",function(e){e.preventDefault();var em=document.getElementById("email").value.trim(),p=document.getElementById("pass").value;
 if(!em||!p){AF.say(m,{error:"wrong"});return}b.disabled=true;AF.api("POST","login",{email:em,password:p}).then(function(j){b.disabled=false;if(j.error){AF.say(m,j);return}
-var mine=AF.favs();if(mine.length)AF.api("PUT","data",{addFavs:mine}).then(function(k){AF.keep(k.me||j.me);location.replace(AF.next())});else{AF.keep(j.me);location.replace(AF.next())}})})})();</script>''' + gs
+var mine=AF.favs();if(mine.length)AF.api("PUT","data",{addFavs:mine}).then(function(k){AF.keep(k.me||j.me);location.replace(AF.next())});else{AF.keep(j.me);location.replace(AF.next())}})})})();</script>'''
+    if cid:
+        a = 'b.disabled=false;if(j.error){AF.say(m,j);return}'
+        assert script.count(a) == 1
+        script = script.replace(a, 'b.disabled=false;if(j.error){AF.say(m,j);if(j.error==="wrong")m.textContent+=" لو حسابك معمول بجوجل، ادخل بزر جوجل اللي تحت.";return}')
+    script += gs
     return _shell(site, sold, 'login/', 'تسجيل الدخول', 'ادخل على حسابك في أفندينا موتورز.', body, script)
 
 
