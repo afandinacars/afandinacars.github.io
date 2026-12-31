@@ -119,7 +119,8 @@ def deal_ui(t):
 
 
 # The home page's header (owner chose this design on 2026-12-31): one dark glass "pill" fixed at the top of the
-# screen with the logo, the page's sections, the country pages, English and a gold "request a car" button. On a
+# screen with the logo, the page's sections and the country pages (the owner had the English link and the gold
+# "request a car" button taken out the same night). On a
 # phone the links fold into a menu. It replaces the logo box and three buttons that sat in the hero, and the bar
 # that used to slide in after the hero (kept in the page, hidden, because the page's script still talks to it).
 # No JavaScript is needed to use it (<details> menus); a few lines close a menu after a tap.
@@ -131,7 +132,7 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             'border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 30px -10px rgba(0,0,0,.55);color:#fff;font-size:.95rem}'
             'body:has(dialog[open]) .hnav{display:none}.hnav a{color:inherit;text-decoration:none}'
             '.hn-logo{flex:none;display:block;line-height:0;background:#fff;border-radius:999px;padding:3px 12px}.hn-logo img{height:44px;width:auto;display:block}'
-            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .7rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
+            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;padding-inline-end:96px;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .7rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
             '.hn-links>a:hover,.hnav summary:hover,.hnav details[open]>summary{background:rgba(255,255,255,.12)}.hnav summary{list-style:none}.hnav summary::-webkit-details-marker{display:none}'
             '.hn-dd{position:relative}.hn-dd summary::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);margin-inline-start:.55em}'
             '.hn-pop{position:absolute;top:calc(100% + 12px);inset-inline-start:0;min-width:210px;display:grid;gap:2px;padding:8px;border-radius:16px;background:rgba(0,24,36,.97);border:1px solid rgba(255,255,255,.2);box-shadow:0 16px 40px -12px rgba(0,0,0,.6)}'
@@ -141,7 +142,7 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '.hn-m{display:none;flex:none;position:relative}.hn-m summary{width:46px;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.35)}'
             '.hn-m summary span,.hn-m summary span::before,.hn-m summary span::after{display:block;width:18px;height:2px;border-radius:2px;background:#fff;content:"";position:relative}.hn-m summary span::before{position:absolute;top:-6px}.hn-m summary span::after{position:absolute;top:6px}'
             '.hn-m .hn-pop{inset-inline-start:auto;inset-inline-end:-10px;min-width:min(280px,calc(100vw - 24px))}'
-            '@media (max-width:1100px){.hn-links,.hn-en{display:none}.hn-m{display:block}.hn-cta{margin-inline-start:auto}}'
+            '@media (max-width:900px){.hn-links{display:none}.hn-m{display:block;margin-inline-start:auto}}'
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
@@ -167,9 +168,8 @@ def nav_html(hid='', sold=False, parts=False, base=''):
             f'<a class="hn-logo" href="{base}#top" aria-label="أفندينا موتورز — الرئيسية"><img src="{base}assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
             f'<div class="hn-links"><a href="{base}#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
             f'<a href="{base}#request">اطلب عربية</a>' + pl + f'<a href="{base}#track" id="heroTrack"' + hid + f'>تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع</a></div>'
-            f'<a class="hn-en" href="{base}en/" lang="en">English</a><a class="hn-cta" href="{base}#request">اطلب عربيتك</a>'
             '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
-            + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a><a href="{base}en/" lang="en">English</a></div></details></nav>')
+            + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a></div></details></nav>')
 
 
 def nav_css():
