@@ -132,7 +132,7 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             'border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 30px -10px rgba(0,0,0,.55);color:#fff;font-size:.95rem}'
             'body:has(dialog[open]) .hnav{display:none}.hnav a{color:inherit;text-decoration:none}'
             '.hn-logo{flex:none;display:block;line-height:0;background:#fff;border-radius:999px;padding:3px 12px}.hn-logo img{height:44px;width:auto;display:block}'
-            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;padding-inline-end:96px;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .7rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
+            '.hn-links{display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0}.hn-links>a,.hnav summary{display:inline-flex;align-items:center;min-height:44px;padding:0 .7rem;border-radius:999px;font-weight:600;white-space:nowrap;cursor:pointer}'
             '.hn-links>a:hover,.hnav summary:hover,.hnav details[open]>summary{background:rgba(255,255,255,.12)}.hnav summary{list-style:none}.hnav summary::-webkit-details-marker{display:none}'
             '.hn-dd{position:relative}.hn-dd summary::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);margin-inline-start:.55em}'
             '.hn-pop{position:absolute;top:calc(100% + 12px);inset-inline-start:0;min-width:210px;display:grid;gap:2px;padding:8px;border-radius:16px;background:rgba(0,24,36,.97);border:1px solid rgba(255,255,255,.2);box-shadow:0 16px 40px -12px rgba(0,0,0,.6)}'
@@ -142,11 +142,12 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '.hn-m{display:none;flex:none;position:relative}.hn-m summary{width:46px;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.35)}'
             '.hn-m summary span,.hn-m summary span::before,.hn-m summary span::after{display:block;width:18px;height:2px;border-radius:2px;background:#fff;content:"";position:relative}.hn-m summary span::before{position:absolute;top:-6px}.hn-m summary span::after{position:absolute;top:6px}'
             '.hn-m .hn-pop{inset-inline-start:auto;inset-inline-end:-10px;min-width:min(280px,calc(100vw - 24px))}'
-            '@media (max-width:900px){.hn-links{display:none}.hn-m{display:block;margin-inline-start:auto}}'
+            '.hn-ac{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 1rem;border:1px solid rgba(255,255,255,.4);border-radius:999px;font-weight:700;font-size:.9rem}.hn-ac:hover{background:rgba(255,255,255,.12)}'
+            '@media (max-width:900px){.hn-links{display:none}.hn-m{display:block}.hn-ac{margin-inline-start:auto}}'
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
-HEAD_JS = ('<script>(function(){function jump(el,h){var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
+HEAD_JS = ('<script>(function(){if(/(?:^|; )af_u=1/.test(document.cookie))[].forEach.call(document.querySelectorAll("#hnav [data-ac]"),function(a){a.href=a.dataset.ac;a.textContent="حسابي"});function jump(el,h){var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
            'function off(){return Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop||0))>24}'
            'el.scrollIntoView({behavior:"smooth",block:"start"});var n=0,t=setInterval(function(){if(++n>4||!off()){if(off())el.scrollIntoView({behavior:"instant",block:"start"});if(n>4||!off())clearInterval(t)}},450)}'
            'document.addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("#hnav a[data-mk]");'
@@ -172,12 +173,29 @@ def nav_html(hid='', sold=False, parts=False, base=''):
             f'<a class="hn-logo" href="{base}#top" aria-label="أفندينا موتورز — الرئيسية"><img src="{base}assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
             f'<div class="hn-links"><a href="{base}#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
             f'<a href="{base}#request">اطلب عربية</a>' + pl + f'<a href="{base}#track" id="heroTrack"' + hid + f'>تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع</a></div>'
+            # "sign in", or "my account" once the page sees the signed-in mark (see HEAD_JS)
+            f'<a class="hn-ac" href="{base}login/" data-ac="{base}account/">دخول</a>'
             '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
             + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a></div></details></nav>')
 
 
 def nav_css():
     return HEAD_CSS.replace('</style>', '.hnav:has(#heroTrack[hidden]) .hn-tr{display:none}.hnav a[aria-current]{color:#F0C56A}</style>')
+
+
+# The showroom and a customer's account (tools/acct_pages.py, tools/cf-admin/account.js). For a signed-in visitor the
+# favourites are the account's: read from it when the page opens, sent to it a moment after each change. A visitor
+# who is not signed in makes no request at all. "?fav=1" (the account page's link) opens the favourites view.
+FAV_OLD = 'const saveFavs=()=>{try{localStorage.setItem("afandina-favs",JSON.stringify([...favs]))}catch(e){}};'
+FAV_NEW = 'const saveFavs=()=>{try{localStorage.setItem("afandina-favs",JSON.stringify([...favs]))}catch(e){}if(window.afSync)afSync()};'
+ACCT_JS = ('<script>(function(){var on=/(?:^|; )af_u=1/.test(document.cookie),t=0;'
+           'function view(){if(!/[?&]fav=1/.test(location.search))return;var n=0,i=setInterval(function(){var b=document.querySelector(".chip.fav");if(b){clearInterval(i);b.click()}else if(++n>20)clearInterval(i)},250)}'
+           'if(!on){addEventListener("load",view);return}'
+           'window.afSync=function(){clearTimeout(t);t=setTimeout(function(){var a=[];try{a=JSON.parse(localStorage.getItem("afandina-favs")||"[]")}catch(e){}'
+           'fetch("/api/acct/data",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({favs:a})}).catch(function(){})},1200)};'
+           'addEventListener("load",function(){fetch("/api/acct/me",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){if(!j.me){window.afSync=null;view();return}'
+           'var s=j.me.favs||[],same=false;try{same=JSON.stringify(s.slice().sort())===JSON.stringify([...favs].sort())}catch(e){}'
+           'if(!same){try{localStorage.setItem("afandina-favs",JSON.stringify(s));favs.clear();s.forEach(function(x){favs.add(x)});render()}catch(e){}}view()}).catch(view)})})();</script>')
 
 
 def header_ui(t, sold=False, parts=False):
@@ -201,6 +219,10 @@ def header_ui(t, sold=False, parts=False):
         print('WARN: new header skipped, the hero was not found', file=sys.stderr)
         return t
     t = t[:k] + nav + t[k:i] + t[j:]
+    if t.count(FAV_OLD) == 1:
+        t = t.replace(FAV_OLD, FAV_NEW, 1).replace('</body>', ACCT_JS + '</body>', 1)
+    else:
+        print('WARN: favourites are not tied to accounts, their code was not found', file=sys.stderr)
     return t.replace('</head>', css + '</head>', 1).replace('</body>', HEAD_JS + '</body>', 1)
 
 

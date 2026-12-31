@@ -38,6 +38,14 @@ WA_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke
            '<path fill="currentColor" d="M9.3 7.6c-.3 0-.7.1-1 .5-.4.5-.9 1.200-.9 2.300 0 1.200.8 2.400 1.800 3.500 1.300 1.400 2.900 2.300 4.400 2.600 1 .2 1.900-.2 2.500-.9.300-.4.400-.9.300-1.200l-2.100-1c-.3-.1-.5 0-.7.200l-.6.800c-.2.200-.4.200-.7.100-1-.5-2-1.400-2.600-2.400-.1-.2-.1-.5.1-.7l.6-.7c.2-.2.2-.5.1-.7l-.8-1.900c-.1-.3-.3-.5-.4-.5Z"/></svg>')
 
 
+def footer(site):
+    """the site's footer, as on the home page (the other small pages use it too)"""
+    import datetime
+    return f'''<footer class="site-foot"><div class="wrap foot-grid"><div class="foot-brand"><span class="foot-logo"><img src="{site}assets/logo-t.webp" alt="أفندينا موتورز" width="420" height="446" loading="lazy"></span><p>استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج.</p></div>
+<nav class="foot-links" aria-label="روابط الموقع"><h3>روابط سريعة</h3><a href="{site}#cars">السيارات المتاحة</a><a href="{site}#about">من نحن</a><a href="{site}#how">إزاي بنشتغل</a><a href="{site}#request">اطلب عربية</a><a href="{site}parts/">قطع غيار</a><a href="{site}#branches">الفروع والتواصل</a></nav></div>
+<div class="wrap foot-bottom"><span>© {datetime.date.today().year} أفندينا موتورز. جميع الحقوق محفوظة.</span><a href="#hnav">↑ لأعلى الصفحة</a></div></footer>'''
+
+
 def page(site, sold=False):
     import datetime, extras
     nav = extras.nav_html(' hidden=""', sold, True, site).replace(f'<a href="{site}parts/">', f'<a href="{site}parts/" aria-current="page">')
@@ -62,9 +70,7 @@ def page(site, sold=False):
 <label>وصف القطعة المطلوبة<textarea id="part" required></textarea><span class="er" id="e3" role="alert"></span></label>
 <button class="go" type="submit">{WA_ICON}ابعت على واتساب</button>
 <p class="after">هيفتح واتساب برسالة جاهزة على <span class="num">+20 115 159 6777</span>. تقدر تبعت صورة القطعة أو الرخصة في نفس المحادثة.</p></form></main>
-<footer class="site-foot"><div class="wrap foot-grid"><div class="foot-brand"><span class="foot-logo"><img src="{site}assets/logo-t.webp" alt="أفندينا موتورز" width="420" height="446" loading="lazy"></span><p>استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج.</p></div>
-<nav class="foot-links" aria-label="روابط الموقع"><h3>روابط سريعة</h3><a href="{site}#cars">السيارات المتاحة</a><a href="{site}#about">من نحن</a><a href="{site}#how">إزاي بنشتغل</a><a href="{site}#request">اطلب عربية</a><a href="{site}parts/">قطع غيار</a><a href="{site}#branches">الفروع والتواصل</a></nav></div>
-<div class="wrap foot-bottom"><span>© {datetime.date.today().year} أفندينا موتورز. جميع الحقوق محفوظة.</span><a href="#hnav">↑ لأعلى الصفحة</a></div></footer>
+{footer(site)}
 {extras.HEAD_JS}
 <script>(function(){{var $=function(i){{return document.getElementById(i)}},v=$("vin");
 function vin(){{var x=v.value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(x!==v.value)v.value=x;return x}}v.addEventListener("input",vin);

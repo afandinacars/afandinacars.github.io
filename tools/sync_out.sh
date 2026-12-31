@@ -17,7 +17,7 @@ git config user.email >/dev/null 2>&1 || git config user.email noreply@anthropic
 paths=()
 stage() {
   paths=()
-  for p in index.html assets/cars assets/notes.json car cars saudi egypt en sold feed parts sitemap.xml robots.txt sw.js store; do
+  for p in index.html assets/cars assets/notes.json car cars saudi egypt en sold feed parts login register account privacy sitemap.xml robots.txt sw.js store; do
     if [ -e "$p" ]; then paths+=("$p"); fi
   done
   git add -A -- "${paths[@]}"
