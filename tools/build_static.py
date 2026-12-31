@@ -478,18 +478,16 @@ if 10<=len(_pid)<=20:
          "var w=p.match(/^\\/go\\/wa\\/([A-Za-z0-9-]+)\\/(eg|sa)\\//);if(w)fbq('track','Contact',{content_name:w[1],country:w[2]})}catch(_){}return r}})();</script>"
          '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id='+_pid+'&ev=PageView&noscript=1"></noscript>')
     head=head.replace('</head>',_px+'</head>',1)
-# --- mobile polish: bigger tap targets, WhatsApp button steps aside while scrolling down, tab title = open car
+# --- mobile polish: bigger tap targets, tab title = open car. The floating WhatsApp button is off (owner, 2026-12-31):
+# it is hidden, not cut out, because the page's own script fills it in and would stop at a missing element
 # (its CSS goes in <head>: at the end of <body> the bigger buttons arrived after first paint and pushed the page down on phones)
 _POLISH_CSS="""<style id="polish">
 @media (pointer:coarse){.tn-links a,.top-links .btn,.mk-switch button,.qchip{min-height:44px;display:inline-flex;align-items:center}}
-.fab{transition:transform .25s ease,opacity .25s ease}
-.fab.fab-away{transform:translateY(140%);opacity:0;pointer-events:none}
+#fab{display:none!important}
 </style>"""
 head=head.replace('</head>',_POLISH_CSS+'</head>',1)
 _POLISH=r"""<script>
-(function(){var fab=document.getElementById("fab"),menu=document.getElementById("fabMenu"),y=scrollY;
-if(fab)addEventListener("scroll",function(){var n=scrollY;if(innerWidth>760||(menu&&!menu.hidden)){fab.classList.remove("fab-away");y=n;return}
-if(n>y+8&&n>400)fab.classList.add("fab-away");else if(n<y-8||n<400)fab.classList.remove("fab-away");y=n},{passive:true});
+(function(){
 var d=document.getElementById("detail"),t=document.getElementById("dTitle"),base=document.title;
 if(d&&t&&window.MutationObserver)new MutationObserver(function(){document.title=d.open&&t.textContent.trim()?t.textContent.trim()+" | أفندينا موتورز":base}).observe(d,{attributes:true,attributeFilter:["open"]});
 })();
