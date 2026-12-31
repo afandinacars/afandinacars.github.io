@@ -484,6 +484,9 @@ if 10<=len(_pid)<=20:
 # --- car cards a little shorter (owner picked this from three options, 2026-12-31): the photo is 4:3 instead of
 # square, so the whole car shows, a phone shows a car and a half and a laptop two full rows; tighter text on phones.
 # The placeholder heights in tools/speedup.py (id="cv") follow these sizes.
+# --- the car's window on a phone (owner, 2027-01-01): photos, then the price and the table of facts, then the long
+# description (it used to sit between the photos and the table, pushing the price two screens down). The photo
+# column is opened up (display:contents) so its parts can be put in that order; a laptop keeps its two columns.
 # --- mobile polish: bigger tap targets, tab title = open car. The floating WhatsApp button is off (owner, 2026-12-31):
 # it is hidden, not cut out, because the page's own script fills it in and would stop at a missing element
 # (its CSS goes in <head>: at the end of <body> the bigger buttons arrived after first paint and pushed the page down on phones)
@@ -493,6 +496,9 @@ _POLISH_CSS="""<style id="polish">
 #grid .ph{aspect-ratio:4/3}
 #grid .ph img{object-position:50% 60%}
 @media (max-width:640px){#grid .card-body{padding:10px 14px 14px;gap:6px}}
+@media (max-width:760px){#dBody .detail-grid{display:flex;flex-direction:column;gap:0}#dBody .detail-grid>.gallery{display:contents}
+#dBody .detail-grid>.gallery>*{order:5}#dBody .detail-grid>.gallery>.main{order:1}#dBody .detail-grid>.gallery>.thumbs{order:2}
+#dBody .detail-grid>div:not(.gallery){order:3;margin-top:14px}#dBody .detail-grid>.gallery>.note{order:4;margin-top:16px}}
 </style>"""
 head=head.replace('</head>',_POLISH_CSS+'</head>',1)
 _POLISH=r"""<script>
