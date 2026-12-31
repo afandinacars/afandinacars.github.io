@@ -142,12 +142,16 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '.hn-m{display:none;flex:none;position:relative}.hn-m summary{width:46px;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.35)}'
             '.hn-m summary span,.hn-m summary span::before,.hn-m summary span::after{display:block;width:18px;height:2px;border-radius:2px;background:#fff;content:"";position:relative}.hn-m summary span::before{position:absolute;top:-6px}.hn-m summary span::after{position:absolute;top:6px}'
             '.hn-m .hn-pop{inset-inline-start:auto;inset-inline-end:-10px;min-width:min(280px,calc(100vw - 24px))}'
-            '.hn-ac{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 1rem;border:1px solid rgba(255,255,255,.4);border-radius:999px;font-weight:700;font-size:.9rem}.hn-ac:hover{background:rgba(255,255,255,.12)}'
-            '@media (max-width:900px){.hn-links{display:none}.hn-m{display:block}.hn-ac{margin-inline-start:auto}}'
+            '.hn-ac{flex:none;display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:0 .8rem;border-radius:999px;font-weight:700;font-size:.93rem;white-space:nowrap}.hn-ac svg{width:19px;height:19px;flex:none}'
+            '.hn-si:hover{background:rgba(255,255,255,.12)}.hn-su,.hn-me{padding:0 1.1rem;background:linear-gradient(180deg,#F6D488,#E9B94F);color:#2A1E04!important;box-shadow:0 6px 16px -8px rgba(240,197,106,.9),inset 0 1px 0 rgba(255,255,255,.55)}'
+            '.hn-su:hover,.hn-me:hover{background:linear-gradient(180deg,#FADF9F,#F0C56A)}.hnav a:focus-visible,.hnav summary:focus-visible{outline:2px solid #F0C56A;outline-offset:2px}'
+            '.hn-me,.af-in .hn-si,.af-in .hn-su{display:none}.af-in .hn-me{display:inline-flex}'
+            '@media (max-width:1040px){.hn-links{display:none}.hn-m{display:block}.hn-si,.af-in .hn-me{margin-inline-start:auto}}'
+            '@media (max-width:400px){.hn-ac{font-size:.88rem;padding:0 .6rem}.hn-su,.hn-me{padding:0 .85rem}.hn-su svg{display:none}}@media (max-width:350px){.hn-si span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}'
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
-HEAD_JS = ('<script>(function(){if(/(?:^|; )af_u=1/.test(document.cookie))[].forEach.call(document.querySelectorAll("#hnav [data-ac]"),function(a){a.href=a.dataset.ac;a.textContent="حسابي"});function jump(el,h){var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
+HEAD_JS = ('<script>(function(){function jump(el,h){var s=document.getElementById("cv");if(s)s.remove();try{history.pushState(null,"",h)}catch(x){}'
            'function off(){return Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop||0))>24}'
            'el.scrollIntoView({behavior:"smooth",block:"start"});var n=0,t=setInterval(function(){if(++n>4||!off()){if(off())el.scrollIntoView({behavior:"instant",block:"start"});if(n>4||!off())clearInterval(t)}},450)}'
            'document.addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("#hnav a[data-mk]");'
@@ -157,6 +161,12 @@ HEAD_JS = ('<script>(function(){if(/(?:^|; )af_u=1/.test(document.cookie))[].for
            'document.addEventListener("click",function(e){[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){'
            'if(!d.contains(e.target)||e.target.closest("a"))d.removeAttribute("open")})});'
            'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("#hnav details[open]"),function(d){d.removeAttribute("open")})})</script>')
+
+
+_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+_IC_IN = _SVG + '<path d="M15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>'
+_IC_NEW = _SVG + '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>'
+_IC_ME = _SVG + '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
 
 
 def nav_html(hid='', sold=False, parts=False, base=''):
@@ -173,10 +183,14 @@ def nav_html(hid='', sold=False, parts=False, base=''):
             f'<a class="hn-logo" href="{base}#top" aria-label="أفندينا موتورز — الرئيسية"><img src="{base}assets/logo-t.webp" alt="أفندينا موتورز — AFANDINA" width="420" height="446"></a>'
             f'<div class="hn-links"><a href="{base}#top">الرئيسية</a><details class="hn-dd"><summary>السيارات</summary><div class="hn-pop">' + cars + '</div></details>'
             f'<a href="{base}#request">اطلب عربية</a>' + pl + f'<a href="{base}#track" id="heroTrack"' + hid + f'>تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع</a></div>'
-            # "sign in", or "my account" once the page sees the signed-in mark (see HEAD_JS)
-            f'<a class="hn-ac" href="{base}login/" data-ac="{base}account/">دخول</a>'
+            # "sign in" and "new account"; "my account" in their place for a signed-in visitor. The mark is set
+            # by the one line right after the header, before the page is first drawn, so nothing flickers.
+            f'<a class="hn-ac hn-si" href="{base}login/">{_IC_IN}<span>دخول</span></a>'
+            f'<a class="hn-ac hn-su" href="{base}register/">{_IC_NEW}حساب جديد</a>'
+            f'<a class="hn-ac hn-me" href="{base}account/">{_IC_ME}حسابي</a>'
             '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
-            + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a></div></details></nav>')
+            + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a></div></details></nav>'
+            '<script>if(/(?:^|; )af_u=1/.test(document.cookie))document.documentElement.classList.add("af-in")</script>')
 
 
 def nav_css():
