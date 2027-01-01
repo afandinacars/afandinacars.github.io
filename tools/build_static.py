@@ -9,7 +9,7 @@ src,repo=sys.argv[1],sys.argv[2]
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
 # Mercedes, BMW, Genesis, Ford, the Palisade, the petrol Grandeur, the petrol K9 and the 2022-2023 petrol/hybrid
 # Santa Fe ship to Saudi only. The dashboard page has the same rule (saOnly): change both together.
-SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford|porsche|포르쉐|بورش',re.I)
+SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford|porsche|포르쉐|بورش|ferrari|페라리|فيراري|فراري',re.I)
 SA_ONLY_TASMAN=re.compile(r'tasman|타스만|تاسمان|طاسمان',re.I)
 SA_ONLY_MODEL=re.compile(r'grandeur|그랜저|جراندير|جرانديور|غراندير',re.I)
 SA_ONLY_PALISADE=re.compile(r'palisade|팰리세이드|باليسيد|بالسيد|باليساد|بليسيد',re.I)
