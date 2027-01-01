@@ -15,6 +15,8 @@ ADMIN_FUNCS = ['renderCalc', 'syncModeLock', 'buildDoc', 'carAssetIds', 'photoId
                'equipSettings', 'eqLine',
                # the numbers visitors left with the car adviser are read from the Worker by the dashboard only
                'aiLeadsBox', 'aiLeadsPing',
+               # the registered customers, likewise
+               'customersBox',
                # visitors get finished prices: the formulas and the save path stay in the admin copy
                'calcSaudi', 'calcEgypt', 'save']
 

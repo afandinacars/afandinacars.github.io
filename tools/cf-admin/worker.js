@@ -81,6 +81,19 @@ async function save(env, req, by) {
   return json({ out: "ok", etag: put.etag, size: len });
 }
 // a scheduled job's pass: see the note at the top
+// customer accounts (written by account.js), the latest used first; never the password or anything made from it
+async function customers(env, from) {
+  const all = []; let cursor;
+  for (let i = 0; i < 10; i++) { const l = await env.ADMIN.list({ prefix: "acct/u/", limit: 1000, cursor }); all.push(...l.objects); if (!l.truncated) break; cursor = l.cursor; }
+  all.sort((a, b) => b.uploaded - a.uploaded);
+  const S = (v, n) => String(v || "").slice(0, n), list = [];
+  await Promise.all(all.slice(from, from + 40).map(async (o, i) => {
+    const r = await env.ADMIN.get(o.key), c = r ? await r.json().catch(() => null) : null;
+    if (c) list[i] = { key: o.key, email: S(c.email, 120), name: S(c.name, 80), phone: S(c.phone, 24), created: S(c.created, 10), seen: o.uploaded, by: c.g ? "google" : "password",
+      favs: (c.favs || []).slice(0, 60), alerts: (c.alerts || []).length, offers: !!(c.notify && c.notify.offers) };
+  }));
+  return { total: all.length, next: from + 40 < all.length ? from + 40 : null, list: list.filter(Boolean) };
+}
 async function job(req) {
   const n = req.headers.get("x-job") || "";
   if (!/^[0-9a-f]{64}$/.test(n)) return "form";
@@ -170,15 +183,14 @@ export default {
       try { return await advisor(req, env, path, ctx); }
       catch (e) { return json({ error: "server" }, 500); }
     }
-    // how many customer accounts there are, for a job with a pass: counts and days only, never who they are
+    // how many customer accounts there are, for a job with a pass: counts and days only, never who they are.
+    // DELETE removes the accounts left by our own tests (zz-test-...@afandinacars.com), and can remove no other.
     if (path === "/admin-job/accounts") {
       if (await job(req)) return txt("", 403);
-      const l = await env.ADMIN.list({ prefix: "acct/u/", limit: 1000 }), rows = [];
-      for (const o of l.objects.sort((x, y) => y.uploaded - x.uploaded).slice(0, 40)) {
-        const r = await env.ADMIN.get(o.key), c = r ? await r.json().catch(() => null) : null;
-        if (c) rows.push({ created: c.created || "", seen: o.uploaded, by: c.g ? "google" : "password", test: /^zz-test/.test(c.email || ""), favs: (c.favs || []).length });
-      }
-      return json({ total: l.objects.length, more: l.truncated, rows });
+      if (req.method !== "GET" && req.method !== "DELETE") return txt("", 405);
+      const c = await customers(env, 0), test = x => /^zz-test-[^@]*@afandinacars\.com$/.test(x.email);
+      if (req.method === "DELETE") { const k = c.list.filter(test).map(x => x.key); if (k.length) await env.ADMIN.delete(k); return json({ deleted: k.length }); }
+      return json({ total: c.total, rows: c.list.map(x => ({ created: x.created, seen: x.seen, by: x.by, test: test(x), favs: x.favs.length })) });
     }
     if (path === "/admin-job/ai-test") {
       const no = await job(req);
@@ -294,6 +306,11 @@ export default {
       return leads(req, env, u);
     }
     if (req.method !== "GET" && req.method !== "HEAD") return txt("", 405);
+    // the registered customers, for the dashboard (the owner is signed in here): 40 at a time, the latest first
+    if (path === "/admin/customers") {
+      const c = await customers(env, Math.max(0, parseInt(u.searchParams.get("from"), 10) || 0));
+      return json({ total: c.total, next: c.next, list: c.list.map(({ key, ...x }) => x) });
+    }
 
     if (path === "/admin/fetch") {
       let t; try { t = new URL(u.searchParams.get("u") || ""); } catch (e) { return txt("", 400); }
