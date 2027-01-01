@@ -131,6 +131,8 @@ function firstObject(text) {
   return null;
 }
 const modelsOf = env => String(env.AI_MODELS || DEFAULT_MODELS).split(",").map(x => x.trim()).filter(x => /^@(cf|hf)\/[A-Za-z0-9._\/-]{3,80}$/.test(x)).slice(0, 3);
+const FAMILY = /عيل|عائل|عيال|[اأ]ولاد|[اأ]طفال|[اأ]سر[هة]|family|kids|children/i;
+const BODY_WORD = /suv|جيب|جيمس|كروس|اس يو في|دفع رباعي|4x4|عالي|مرتفع|سيدان|صالون|sedan|saloon|فان|van|باص|بيك ?[اأ]ب|pick ?up|و[اأ]?نيت|دبل ?كابين|truck|هاتشباك|hatch|كوبيه|coupe/i;
 // the one place that talks to a model: returns {crit, raw, model} or null
 async function run(env, q, prev, mk, only) {
   if (!env.AI) return null;
@@ -143,8 +145,9 @@ async function run(env, q, prev, mk, only) {
       const crit = clean(firstObject(raw));
       // "four-wheel drive" said outright is a feature he wants, even when the model files it under rough roads only
       if (crit && /رباعي|4x4|4wd|\bawd\b/i.test(q) && !crit.want.includes("awd") && !/مش عايز|ما ابي|بدون|من غير/.test(q)) crit.want.push("awd");
-      // three kinds of body at once is the model guessing from "a family car", not something he said
-      if (crit && crit.body.length >= 3) crit.body = [];
+      // a kind of body counts only when he named one. "A family car" names none, and the model likes to answer it
+      // with van and SUV, which would hide every large saloon from a family that never asked for that
+      if (crit && crit.body.length && (crit.body.length >= 3 || (FAMILY.test(q) && !BODY_WORD.test(q)))) crit.body = prev && prev.body.length && prev.body.length < 3 ? prev.body : [];
       if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
       if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
     } catch (e) { if (only) return { crit: null, raw: "ERR " + String(e && e.message || e).slice(0, 300), model }; }
