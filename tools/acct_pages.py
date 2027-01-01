@@ -1,4 +1,4 @@
-"""The customer-account pages (owner asked for accounts on 2026-12-31): /login/, /register/, /account/, /privacy/.
+"""The customer-account pages (owner asked for accounts on 2026-12-31): /login/, /register/, /account/.
 
 Same header, footer and font as the parts page. The pages talk to /api/acct/* (tools/cf-admin/account.js), on the
 same site, and to nothing else; "Sign in with Google" loads Google's own button only when the owner's client id is
@@ -7,7 +7,8 @@ set in tools/cf-admin/wrangler.jsonc (GOOGLE_CLIENT_ID).
 An account is never needed to browse or to write to the company on WhatsApp. What it adds: favourites that follow
 the customer to every device and a say in what he is told about (offers, auction cars). Price alerts are kept by
 the service already, but their card on the account page stays hidden until the site can really send them.
-The sign-in pages and the account page are kept out of search engines; the privacy page is not."""
+The sign-in pages and the account page are kept out of search engines.
+The privacy page was removed at the owner's request on 2027-01-01 (its text is in this file's history)."""
 import html, json, os, re
 E = lambda t: html.escape(str(t), quote=True)
 
@@ -107,7 +108,6 @@ def register(site, sold, cid):
 <label>كلمة السر <small>8 حروف أو أكتر</small><span class="pw"><input id="pass" class="ltr" type="password" autocomplete="new-password" minlength="8" required><button type="button">إظهار</button></span></label>
 <label>تأكيد كلمة السر<span class="pw"><input id="pass2" class="ltr" type="password" autocomplete="new-password" required><button type="button">إظهار</button></span></label>
 <button class="go gold" type="submit">إنشاء الحساب</button>
-<p class="alt" style="font-size:.88rem">بإنشاء الحساب إنت موافق على <a href="{site}privacy/">سياسة الخصوصية</a>.</p>
 <p class="alt">عندك حساب؟ <a href="{site}login/" id="alt">سجّل دخول</a></p></form>{g}'''
     script = '''<script>AF.eye();(function(){var q=location.search;if(q)document.getElementById("alt").href+=q;var $=function(i){return document.getElementById(i)},f=$("f"),m=$("msg"),b=f.querySelector(".go");
 f.addEventListener("submit",function(e){e.preventDefault();var em=$("email").value.trim(),p=$("pass").value;
@@ -154,26 +154,10 @@ $("del2").addEventListener("click",function(){AF.api("POST","delete",{password:$
     return _shell(site, sold, 'account/', 'حسابي', 'حسابك في أفندينا موتورز.', body, script)
 
 
-def privacy(site, sold):
-    body = f'''<div class="pp"><h1>سياسة الخصوصية</h1><p class="mut">آخر تحديث: 1 يناير 2027</p>
-<p>الصفحة دي بتقول بالظبط إيه البيانات اللي موقع أفندينا موتورز (afandinacars.com) بيحفظها عنك، وليه، وإزاي تمسحها.</p>
-<h2>تصفح الموقع من غير حساب</h2><p>تقدر تشوف كل العربيات وتكلمنا على واتساب من غير ما تسجّل. في الحالة دي مفضلتك والعربيات اللي شفتها بيتحفظوا على جهازك إنت بس، ومش بيوصلوا لنا.</p>
-<h2>مساعد «رشّحلي عربية»</h2><p>لما تكتب طلبك في صفحة <a class="lnk" href="{site}advisor/">رشّحلي عربية</a>، نص طلبك بيتبعت لخدمة ذكاء اصطناعي شغّالة على خوادم Cloudflare اللي بتستضيف الموقع، عشان تتفهم منه طلباتك بس (النوع، عدد المقاعد، الميزانية…). الموقع ما بيحفظش نص طلبك ولا بيربطه باسمك، وبنعدّ طلبات اليوم بعدّاد ما فيهوش عنوان جهازك وبيتمسح بعد اليوم ده. ومن فضلك ما تكتبش في طلبك بيانات حساسة زي أرقام البطاقات أو الرقم القومي.</p>
-<p>لو اخترت تسيب رقم واتساب في المساعد، بنحفظ الرقم، والاسم لو كتبته، وطلبك والعربيات اللي اترشحتلك، عشان نكلمك بخصوص طلبك بس. وتقدر تطلب مسحهم في أي وقت على واتساب.</p>
-<h2>لو عملت حساب، بنحفظ إيه؟</h2><ul><li>الإيميل، والاسم ورقم الموبايل لو كتبتهم.</li><li>العربيات اللي حطيتها في المفضلة، والعربيات اللي طلبت نبلّغك لو سعرها نزل.</li><li>اختيارك: عايز نبلّغك بالعروض وعربيات المزاد ولا لأ.</li><li>تاريخ إنشاء الحساب.</li></ul>
-<p>كلمة السر مش بتتحفظ عندنا بنصّها: بيتحفظ منها بصمة مشفّرة بس، فمحدش عندنا يقدر يعرفها. ولو دخلت بحساب جوجل، جوجل بيأكد لنا إيميلك واسمك بس، وما بنشوفش كلمة سر جوجل.</p>
-<h2>بنستخدمها في إيه؟</h2><p>عشان مفضلتك تظهر على أي جهاز تدخل منه، وعشان نبلّغك بالحاجات اللي طلبت تتبلّغ بيها، وعشان نتواصل معاك بخصوص عربية اهتميت بيها. مش بنبيع بياناتك ولا بنديها لأي جهة إعلانية.</p>
-<h2>ملفات الارتباط (الكوكيز)</h2><p>لما تسجّل دخول بنحط على جهازك ملف ارتباط واحد لجلسة الدخول، مدته 30 يوم، عشان ما تكتبش كلمة السر كل مرة. بيتمسح لما تسجّل خروج.</p>
-<h2>البيانات متخزنة فين؟</h2><p>على خوادم Cloudflare اللي بتستضيف الموقع، في مخزن خاص مش متاح من الإنترنت. والموقع بيستخدم إحصاءات Cloudflare لعدّ الزيارات، من غير ما تحدد هوية الزائر.</p>
-<h2>تمسح بياناتك إزاي؟</h2><p>من صفحة <a class="lnk" href="{site}account/">حسابي</a> دوس «حذف الحساب»، وكل اللي محفوظ عنك بيتمسح فوراً. وتقدر تغيّر اسمك ورقمك أو توقف التنبيهات من نفس الصفحة في أي وقت.</p>
-<h2>للتواصل</h2><p>لأي سؤال عن بياناتك كلمنا على واتساب: <span class="num">+20 111 329 8457</span> (مصر) أو <span class="num">+966 56 963 4665</span> (السعودية).</p></div>'''
-    return _shell(site, sold, 'privacy/', 'سياسة الخصوصية', 'إيه البيانات اللي موقع أفندينا موتورز بيحفظها عنك، وليه، وإزاي تمسحها.', body, '', index=True)
-
-
 def write(repo, site, sold=False):
-    """writes the four pages; returns the addresses that belong in the sitemap (the privacy page only)"""
+    """writes the three pages; returns the addresses that belong in the sitemap (none: they are kept out of search)"""
     cid = client_id(repo)
-    for path, text in (('login', login(site, sold, cid)), ('register', register(site, sold, cid)), ('account', account(site, sold)), ('privacy', privacy(site, sold))):
+    for path, text in (('login', login(site, sold, cid)), ('register', register(site, sold, cid)), ('account', account(site, sold))):
         os.makedirs(os.path.join(repo, path), exist_ok=True)
         open(os.path.join(repo, path, 'index.html'), 'w', encoding='utf-8').write(text)
-    return [site + 'privacy/']
+    return []

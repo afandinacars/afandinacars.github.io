@@ -286,7 +286,7 @@ def page(site, sold, version):
 <div class="log" id="log" aria-live="polite"></div>
 <button class="nq" id="nq" type="button" hidden>↺ طلب جديد</button>
 <form class="ask" id="af"><textarea id="q" rows="2" maxlength="600" aria-label="اكتب طلبك" placeholder="مثلاً: SUV للعيلة في حدود 40 ألف دولار"></textarea><button type="submit">رشّحلي</button></form>
-<p class="fine">الترشيح من العربيات المعروضة فعلاً على الموقع، وسعر كل عربية هو المكتوب في صفحتها. كلامك بيتبعت لخدمة ذكاء اصطناعي عشان تتفهم طلباتك بس (<a href="{site}privacy/">الخصوصية</a>). تحويل العملة، لو احتجناه، تقريبي: <a href="https://www.exchangerate-api.com" rel="noopener nofollow">Rates By Exchange Rate API</a>.</p>'''
+<p class="fine">الترشيح من العربيات المعروضة فعلاً على الموقع، وسعر كل عربية هو المكتوب في صفحتها. كلامك بيتبعت لخدمة ذكاء اصطناعي عشان تتفهم طلباتك بس. تحويل العملة، لو احتجناه، تقريبي: <a href="https://www.exchangerate-api.com" rel="noopener nofollow">Rates By Exchange Rate API</a>.</p>'''
     return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>رشّحلي عربية — مساعد اختيار السيارة | أفندينا موتورز</title><meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{site}advisor/"><meta name="theme-color" content="#002838">
