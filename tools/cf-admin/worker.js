@@ -156,7 +156,7 @@ async function who(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url), path = u.pathname;
 
     // customer accounts (account.js): public, nothing to do with the dashboard's login below
@@ -167,7 +167,7 @@ export default {
 
     // the car adviser (advisor.js): public too
     if (path.startsWith("/api/ai/")) {
-      try { return await advisor(req, env, path); }
+      try { return await advisor(req, env, path, ctx); }
       catch (e) { return json({ error: "server" }, 500); }
     }
     if (path === "/admin-job/ai-test") {

@@ -38,7 +38,7 @@ Keys, always all of them (null or [] when he did not say):
 mk: "eg" (مصر, جنيه) | "sa" (السعودية, ريال) | null
 budget_max, budget_min: plain numbers in the currency he used. مليون ونص=1500000, ٢ مليون=2000000, مليون و٨٠٠ ألف=1800000, 200 ألف=200000, 30k=30000. budget_min only when he gives a range.
 cur: "EGP" (جنيه) | "USD" (دولار, $) | "SAR" (ريال) | null
-body: any of "suv" (جيب, كروس, SUV), "sedan" (سيدان, صالون), "van" (فان, ميني فان), "pickup"
+body: any of "suv" (جيب, كروس, SUV), "sedan" (سيدان, صالون), "van" (فان, ميني فان), "pickup". Only a kind he named: a family or a number of seats names no kind.
 seats: the least number of seats he asked for (7 راكب -> 7, 9 راكب -> 9), else null. The size of his family alone is not seats.
 fuel: any of "petrol" (بنزين), "hybrid" (هايبرد, هجين), "ev" (كهربا), "diesel" (ديزل, سولار)
 brands, models: what he wants, in English ("Mercedes-Benz", "Kia"; "Sorento", "Carnival", "E-Class", "5 Series")
@@ -73,6 +73,14 @@ async function count(env, what, cap) {
   await env.ADMIN.put(k, String(n)).catch(() => null);
   return n;
 }
+// the same counter in two steps, for the one path where a visitor is waiting: the number is read (several at once),
+// and the new number is written after the answer has left
+async function peek(env, what) {
+  const k = "ai/rl/" + today() + "/" + (await sha(what)).slice(0, 24);
+  const o = await env.ADMIN.get(k).catch(() => null);
+  return { k, n: o ? Number(await o.text()) || 0 : 0 };
+}
+const bump = (env, c) => env.ADMIN.put(c.k, String(c.n + 1));
 // the counters of earlier days are cleared by the first question of a new day
 async function sweep(env) {
   const keep = "ai/rl/" + today() + "/";
@@ -135,6 +143,8 @@ async function run(env, q, prev, mk, only) {
       const crit = clean(firstObject(raw));
       // "four-wheel drive" said outright is a feature he wants, even when the model files it under rough roads only
       if (crit && /رباعي|4x4|4wd|\bawd\b/i.test(q) && !crit.want.includes("awd") && !/مش عايز|ما ابي|بدون|من غير/.test(q)) crit.want.push("awd");
+      // three kinds of body at once is the model guessing from "a family car", not something he said
+      if (crit && crit.body.length >= 3) crit.body = [];
       if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
       if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
     } catch (e) { if (only) return { crit: null, raw: "ERR " + String(e && e.message || e).slice(0, 300), model }; }
@@ -165,7 +175,7 @@ async function readBody(req) {
 }
 const text = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 
-export async function advisor(req, env, path) {
+export async function advisor(req, env, path, ctx) {
   if (req.method !== "POST") return fail("method", 405);
   if (req.headers.get("origin") !== SITE) return fail("origin", 403);
   const b = await readBody(req);
@@ -174,11 +184,14 @@ export async function advisor(req, env, path) {
   if (path === "/api/ai/ask") {
     const q = text(b.q, MAXQ), mk = b.mk === "eg" || b.mk === "sa" ? b.mk : null, prev = b.prev ? clean(b.prev) : null;
     if (q.length < 2) return fail("empty");
-    const fx = await rate(env);
-    if (await count(env, "ip|" + ipOf(req), DAY_IP) > DAY_IP) return json({ ok: true, crit: null, by: "off", why: "you", fx });
-    const all = await count(env, "all", DAY_ALL);
-    if (all === 1) await sweep(env).catch(() => null);
-    if (all > DAY_ALL) return json({ ok: true, crit: null, by: "off", why: "day", fx });
+    // what nobody waits for (a counter's new number, the day's clean-up) goes on after the answer has left
+    const later = p => { const w = Promise.resolve(p).catch(() => null); if (ctx && ctx.waitUntil) ctx.waitUntil(w); return w; };
+    const [fx, mine, all] = await Promise.all([rate(env), peek(env, "ip|" + ipOf(req)), peek(env, "all")]);
+    if (mine.n >= DAY_IP) return json({ ok: true, crit: null, by: "off", why: "you", fx });
+    later(bump(env, mine));
+    if (all.n >= DAY_ALL) return json({ ok: true, crit: null, by: "off", why: "day", fx });
+    later(bump(env, all));
+    if (all.n === 0) later(sweep(env));
     const r = await run(env, q, prev, mk, null);
     return json(r && r.crit ? { ok: true, crit: r.crit, by: "ai", fx } : { ok: true, crit: null, by: "off", why: "model", fx });
   }
