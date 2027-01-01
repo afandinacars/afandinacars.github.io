@@ -170,6 +170,16 @@ export default {
       try { return await advisor(req, env, path, ctx); }
       catch (e) { return json({ error: "server" }, 500); }
     }
+    // how many customer accounts there are, for a job with a pass: counts and days only, never who they are
+    if (path === "/admin-job/accounts") {
+      if (await job(req)) return txt("", 403);
+      const l = await env.ADMIN.list({ prefix: "acct/u/", limit: 1000 }), rows = [];
+      for (const o of l.objects.sort((x, y) => y.uploaded - x.uploaded).slice(0, 40)) {
+        const r = await env.ADMIN.get(o.key), c = r ? await r.json().catch(() => null) : null;
+        if (c) rows.push({ created: c.created || "", seen: o.uploaded, by: c.g ? "google" : "password", test: /^zz-test/.test(c.email || ""), favs: (c.favs || []).length });
+      }
+      return json({ total: l.objects.length, more: l.truncated, rows });
+    }
     if (path === "/admin-job/ai-test") {
       const no = await job(req);
       if (no) return json({ out: "nopass", why: no }, 403);
