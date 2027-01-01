@@ -549,7 +549,10 @@ FUEL={"petrol":"بنزين","diesel":"ديزل","hybrid":"هايبرد","ev":"ك
 BR={"eg-10r":"العاشر من رمضان — مصر","eg-nasr":"مدينة نصر — مصر","sa-ryd":"الرياض — السعودية","kr":"في كوريا — جاهزة للشحن"}
 AR_BRAND={"Kia":"كيا","Hyundai":"هيونداي","Genesis":"جينيسيس","Mercedes-Benz":"مرسيدس","BMW":"بي إم دبليو","Lexus":"لكزس","Toyota":"تويوتا","Land Rover":"لاند روفر","Ford":"فورد","KG Mobility":"كي جي موبيليتي","SsangYong":"سانج يونج","Renault Korea":"رينو كوريا","Chevrolet":"شيفروليه","KG Mobility SsangYong":"كي جي موبيليتي سانج يونج","Cadillac":"كاديلاك","Jeep":"جيب","Lamborghini":"لامبورغيني","Rolls-Royce":"رولز رويس","Porsche":"بورش","Audi":"أودي","Volkswagen":"فولكس فاجن","Volvo":"فولفو","Mini":"ميني","Bentley":"بنتلي","Ferrari":"فيراري","Maserati":"مازيراتي","Tesla":"تسلا","Nissan":"نيسان","Honda":"هوندا","MINI":"ميني","Lincoln":"لينكولن","Peugeot":"بيجو"}
 AR_MODEL={"Sorento":"سورينتو","Sportage":"سبورتاج","Carnival":"كرنفال","Tucson":"توسان","Santa Fe":"سانتافي","Palisade":"باليسيد","K5":"K5","K8":"K8","Seltos":"سيلتوس","Elantra":"إلنترا","Sonata":"سوناتا","Grandeur":"جرانديور","Staria":"ستاريا","EV9":"EV9","EV6":"EV6","Ioniq 5":"أيونيك 5","GV70":"GV70","GV80":"GV80","G80":"G80","Mohave":"موهافي","Niro":"نيرو","Avante":"أفانتي","Azera":"أزيرا","Ray":"راي","C-Class":"سي كلاس","E-Class":"إي كلاس","S-Class":"إس كلاس","GLC-Class":"جي إل سي","GLE-Class":"جي إل إي","G-Class":"جي كلاس","5-Series":"الفئة الخامسة","3-Series":"الفئة الثالثة","7-Series":"الفئة السابعة","X3":"X3","X4":"X4","X5":"X5","X6":"X6","Torres":"توريس","Actyon":"أكتيون","Escalade":"إسكاليد","Wrangler":"رانجلر","Cherokee":"شيروكي","Grand Cherokee":"جراند شيروكي","Urus":"أوروس","Ghost":"جوست","Cullinan":"كولينان","Range Rover Sport":"رينج روفر سبورت","Range Rover":"رينج روفر","Range Rover Velar":"رينج روفر فيلار","Defender":"ديفندر","A-Class":"إيه كلاس","CLE-Class":"سي إل إي","GLA-Class":"جي إل إيه","GLB-Class":"جي إل بي","GLS-Class":"جي إل إس","CLA-Class":"سي إل إيه","4-Series":"الفئة الرابعة","X7":"X7","G90":"G90","GV60":"GV60","Casper":"كاسبر","Kona":"كونا","Venue":"فينيو","Morning":"مورنينج","K3":"K3","K9":"K9","Sonet":"سونيت","Tivoli":"تيفولي","Korando":"كوراندو","Rexton":"ريكستون","Explorer":"إكسبلورر","Range Rover Evoque":"رينج روفر إيفوك","Revuelto":"ريفويلتو","G70":"G70","ES":"ES","M3":"M3","M4":"M4","M5":"M5","M8":"M8","Musso":"موسو","Rexton Sports":"ريكستون سبورتس","Grand Koleos":"جراند كوليوس","Arkana":"أركانا","QM6":"QM6","XM3":"XM3","SM6":"SM6","Nexo":"نيكسو","Ioniq 6":"أيونيك 6","Ioniq 9":"أيونيك 9","Stinger":"ستينجر","EV3":"EV3","Trailblazer":"تريل بليزر","Trax":"تراكس","Spark":"سبارك","Malibu":"ماليبو","Starex":"ستاريكس","Porter":"بورتر","Bongo":"بونجو","Tasman":"تاسمان","Soul":"سول"}
-AR_MODEL["Avante"]="إلنترا أفانتي"  # Avante is the Korean name of the Elantra; Egypt searches "النترا"
+# Avante is the Korean name of the Elantra. Search data of 2027-01-01: people type "هيونداي افانتي", so that name follows the make
+AR_MODEL["Avante"]="أفانتي (إلنترا)"
+AR_MODEL.update({"Ioniq5":"أيونيك 5","Ioniq6":"أيونيك 6","Ioniq9":"أيونيك 9","CLS-Class":"سي إل إس","Gran Turismo":"جران توريزمو","Mustang":"موستانج","Cooper Convertible":"كوبر كابريوليه"})
+AR_BRAND["Renault-KoreaSamsung"]="رينو سامسونج"
 # model names typed by hand in another case ("TUCSON") -> the spelling the Arabic names use ("Tucson")
 _MK={k.upper():k for k in AR_MODEL}
 for _c in _inv.get('cars',[])+_SOLD:
@@ -585,6 +588,11 @@ ALSO={"Grandeur":"هيونداي جرانديور هي نفسها هيونداي
       "K5":"كيا K5 هي الاسم الجديد لكيا أوبتيما (Optima).",
       "K8":"كيا K8 هي بديلة كيا كادينزا (Cadenza / K7).",
       "Avante":"أفانتي هو الاسم الكوري لهيونداي إلنترا (Elantra)."}
+for _m in ("G70","G80","G90","GV60","GV70","GV80"): ALSO[_m]="جينيسيس (Genesis) تُكتب أيضاً جنسس أو جينسس."
+for _m in ("Range Rover","Range Rover Sport","Range Rover Velar","Range Rover Evoque"): ALSO[_m]="رينج روفر تُكتب أيضاً رنج روفر."
+def _latin(t,en,n=62):
+    """adds the Latin name to a title while it still fits what a search result shows"""
+    return t+" — "+en if len(t+" — "+en)<=n else t
 cdir=os.path.join(repo,'car')
 # pages that exist before this build, each with the page to send a visitor to if it is gone afterwards (see _write_redirects)
 _before={}
@@ -813,6 +821,9 @@ for c in _inv.get('cars',[])+_SOLD:
             if len(_tt+_x)<=70: _tt+=_x; break
     if _sold: _tt=" ".join(x for x in [_n1,_y1] if x)+_col+" — اتباعت، شوف المتاح زيها"
     if _tt in _titles_seen and _kmt and _kmt.strip() not in _tt: _tt+=" —"+_kmt
+    if _tt in _titles_seen:
+        for _x in (c.get('trim'),c.get('color')," ".join(str(x) for x in (c.get('trim'),c.get('color')) if x)):
+            if _x and str(_x) not in _tt and _tt+f" — {_x}" not in _titles_seen: _tt+=f" — {_x}"; break
     if _tt in _titles_seen: _tt+=f" — كود {cid[-4:]}"
     _titles_seen.add(_tt)
     specs=[("الماركة",c.get('brand')),("الموديل",c.get('model')),("الفئة",c.get('trim')),("سنة الصنع",c.get('year')),
@@ -860,6 +871,13 @@ for c in _inv.get('cars',[])+_SOLD:
     _dd=None if _sold else DEAL.get(c.get('id'))
     _dealh=_more.deal_line(_dd)
     _qsa=_sap(c,_mk)
+    # the country pages are for searchers: a car page names the ones it belongs to
+    _tb={'suv':'suv','sedan':'sedan'}.get(str(c.get('body') or '').lower()); _geo=''
+    if not _sold:
+        _gl=[]
+        if 'eg' in _mk: _gl+=[("egypt/","سيارات للبيع في مصر")]+([(f"egypt/{_tb}/","عربيات "+("SUV" if _tb=='suv' else "سيدان")+" في مصر")] if _tb else [])
+        if 'sa' in _mk and _mslug: _gl+=[(f"saudi/{_bslug}/{_mslug}/",f"سعر {_arn} في السعودية"),(f"saudi/{_bslug}/",f"سيارات {AR_BRAND.get(c.get('brand') or '') or c.get('brand') or ''} في السعودية"),("saudi/","كل السيارات في السعودية")]
+        _geo='<p>'+' · '.join(f'<a href="{SITE}{u}">{E(x)}</a>' for u,x in _gl)+'</p>' if _gl else ''
     _ent=_enb=_enx=''
     if _qsa is not None and 'sa' in _mk and not _sold and (f"saudi/{_bslug}/" in _EN):
         _ent,_enb,_ett=_more.en_view(c,cid,SITE,_qsa,_hh,_today,_dd,_bslug,_mslug if f"saudi/{_bslug}/{_mslug}/" in _EN else '')
@@ -930,7 +948,7 @@ ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(-
 <div class="lk">{'' if _sold else '<a href="'+E(target)+'">افتحها في المعرض (مقارنة)</a>'}{('<a href="'+E(SITE+_mp)+'">كل '+E(_arn)+' المتاحة</a>') if _bymodel.get((c.get('brand'),c.get('model'))) else '<a href="'+SITE+'#request">اطلب عربية زيها</a>'}</div>
 {'' if _sold else _simh}
 {_compare(c,ar)}
-{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}
+{('<h2>عربيات تانية متاحة</h2><ul class="o">'+olinks+'</ul><p>'+(('<a href="'+SITE+_yp+'">سعر '+E(_arn)+' '+E(c.get('year'))+'</a> · ') if _yp else '')+'<a href="'+SITE+'cars/'+_bslug+'/">كل عربيات '+E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')+'</a> · <a href="'+SITE+'">كل العربيات في المعرض</a></p>') if olinks else ''}{_geo}
 <nav class="crumb"><a href="{SITE}">المعرض</a> › <a href="{SITE}cars/{_bslug}/">{E(AR_BRAND.get(c.get('brand') or '') or c.get('brand') or '')}</a>{(' › <a href="'+SITE+'cars/'+_bslug+'/'+_mslug+'/">'+E(AR_MODEL.get(c.get('model') or '') or c.get('model') or '')+'</a>') if _mslug and (not _sold or _bymodel.get((c.get('brand'),c.get('model')))) else ''}</nav></div>{_enb}
 </main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer>
 {_cp.bar(_bar,"ar")}{_ent}@@XJS@@<script>(function(){{try{{var k="afandina-v-{cid}",d=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===d)return;localStorage.setItem(k,d)}}catch(e){{}}
@@ -1069,7 +1087,7 @@ footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}<
 <a class="cta" href="{SITE}#request">{E(cta)}</a>{_alert}
 {faqh}
 {('<h2>صفحات قريبة</h2><nav class="rel">'+rel+'</nav>') if rel else ''}
-</main><footer>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer></body></html>"""
+</main><footer><nav class="rel" style="justify-content:center;margin:0 0 12px"><a href="{SITE}egypt/">سيارات للبيع في مصر</a><a href="{SITE}saudi/">سيارات للبيع في السعودية</a><a href="{SITE}cars/">كل الماركات</a><a href="{SITE}advisor/">رشّحلي عربية</a></nav>أفندينا موتورز — استيراد سيارات من كوريا الجنوبية إلى مصر والسعودية والخليج</footer></body></html>"""
     os.makedirs(os.path.join(repo,path),exist_ok=True)
     open(os.path.join(repo,path,'index.html'),'w',encoding='utf-8').write(page)
     if canon==url: urls.append(url)
@@ -1111,6 +1129,15 @@ def _mprices(v,sa=False):
         cur,xs=max(by.items(),key=lambda x:len(x[1]))
         out.append((lbl,(f"من {int(min(xs)):,} لـ {int(max(xs)):,} {CUR.get(cur,cur)}" if min(xs)!=max(xs) else f"{int(xs[0]):,} {CUR.get(cur,cur)}")))
     return out
+def _from(v,code):
+    """": من 23.4 ألف دولار" — the lowest price of a set of cars in one market, short enough for a title"""
+    by={}
+    for k in v:
+        _p=k.get("pr") or {}; a=_p.get("any"); q=_p.get(code) or (a if a and code in k["mk"] and ((a[1]=="SAR")==(code=='sa')) else None)
+        if q and q[1]: by.setdefault(q[1],[]).append(q[0])
+    if not by: return ''
+    cur,xs=max(by.items(),key=lambda x:len(x[1]))
+    return ": "+("من " if min(xs)!=max(xs) else "")+_kshort(min(xs),cur)
 def _ptext(pr,both):
     return "؛ ".join((f"في {lbl} " if both else "")+t for lbl,t in pr)
 def _hasyear(g,sa):
@@ -1137,14 +1164,14 @@ def _yearpages(v,b,m,B,M,sa):
         kms=[k for k in g if isinstance(k.get("km"),(int,float))]; lk=min(kms,key=lambda k:k["km"]) if kms else None
         if sa:
             intro=(f"سعر {N} {y} في السعودية {_ptext(pr,False)} شامل الشحن والجمارك والضريبة والتوصيل للرياض. عندنا {_ns(len(g))} {B} {M} {y} مستوردة من كوريا الجنوبية بصورها والممشى ونتيجة الفحص. "+_stats(g,sa=True,prices=False))
-            title=f"سعر {N} {y} في السعودية — {B} {M} {y} للبيع"; h1=f"سعر {N} {y} في السعودية"
+            title=_latin(f"سعر {N} {y} في السعودية"+_from(g,'sa'),f"{B} {M}"); h1=f"سعر {N} {y} في السعودية — {B} {M} {y}"
             faq=[(f"كم سعر {N} {y} في السعودية؟",f"سعر {N} {y} عندنا {_ptext(pr,False)} شامل الجمارك والضريبة والتوصيل للرياض، والمتوفر الحين {_ns(len(g))}.")]
             if len(trims)>1: faq.append((f"وش فئات {N} {y} المتوفرة؟","المتوفر الحين: "+"، ".join(trims[:8])+"."))
             if lk: faq.append((f"كم أقل ممشى في {N} {y} عندكم؟",("عندنا سيارة زيرو." if lk["km"]==0 else f"أقل ممشى متوفر الحين {int(lk['km']):,} كم.")))
             crumbs=[("saudi/","السعودية"),(f"saudi/{b}/",_ar(B)),(base,N),(path,str(y))]
         else:
             intro=(f"سعر {N} {y} في {w}: {_ptext(pr,both)}. {_nav(len(g))} {B} {M} {y} عند أفندينا موتورز، مستوردة من كوريا الجنوبية بصورها والممشى ونتيجة الفحص. "+_stats(g,prices=False)+" كلمنا على واتساب للسعر النهائي.")
-            title=f"سعر {N} {y} في {w} — {B} {M} {y} للبيع"; h1=f"سعر {N} {y} في {w}"
+            title=_latin(f"سعر {N} {y} في مصر"+_from(g,'eg'),f"{B} {M}"); h1=f"سعر {N} {y} في {w} — {B} {M} {y}"
             faq=[(f"كام سعر {N} {y} في {lbl}؟",f"سعر {N} {y} في {lbl} عند أفندينا موتورز {t}"+("، شامل التوصيل للرياض" if lbl=="السعودية" else "")+". السعر النهائي بيتأكد على واتساب.") for lbl,t in pr]
             if len(trims)>1: faq.append((f"إيه فئات {N} {y} المتاحة؟","المتاح دلوقتي: "+"، ".join(trims[:8])+"."))
             if lk: faq.append((f"أقل ممشى في {N} {y} كام؟",("فيه عربية زيرو." if lk["km"]==0 else f"أقل ممشى متاح دلوقتي {int(lk['km']):,} كم.")))
@@ -1285,7 +1312,18 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
     title=f"عربيات {_ar(B)} مستعملة وزيرو للبيع في {where} — {B} من كوريا"
     intro=(f"عربيات {_ar(B)} ({B}) متاحة دلوقتي عند أفندينا موتورز: {_n(len(cs))} مفحوصة من كوريا الجنوبية، "
            +("سعرها شامل التوصيل للرياض. " if where=="السعودية" else "")+"اختار العربية وكلمنا على واتساب للسعر النهائي والتفاصيل.")
-    _landing(f"cars/{b}/",title,f"{_ar(B)} للبيع — {B}",intro,cs,[(f"cars/{b}/",_ar(B))],rel+[("saudi/","سيارات للبيع في السعودية"),("egypt/","سيارات للبيع في مصر")],hub=True)
+    _bx=''; _bf=None; _bh=f"{_ar(B)} للبيع — {B}"
+    if mk=={'eg','sa'}:
+        _ev=[k for k in cs if 'eg' in k["mk"]]; _em=sorted(((m,[k for k in v if 'eg' in k["mk"]]) for m,v in models.items()),key=lambda x:-len(x[1])); _em=[x for x in _em if x[1]]
+        _ep=next((t for l,t in _mprices(_ev) if l=="مصر"),'')
+        title=f"عربيات {_ar(B)} للبيع في مصر{_from(_ev,'eg')} — {B} وارد كوريا"; _bh=f"عربيات {_ar(B)} للبيع في مصر — {B} مستعملة وزيرو"
+        _nm="، ".join(_ar(B,v[0]["model"]) for m,v in _em[:6])
+        intro=(f"عربيات {_ar(B)} ({B}) مستوردة من كوريا الجنوبية للبيع في مصر: {_nav(len(_ev))} دلوقتي عند أفندينا موتورز"+(f"، منها {_nm}" if _nm else "")+". "+(f"الأسعار في مصر {_ep}. " if _ep else "")
+               +"كل عربية بصورها والممشى ونتيجة الفحص، وكلمنا على واتساب للسعر النهائي.")
+        _bx=(f'<h2>أسعار موديلات {_h.escape(_ar(B))} في مصر</h2><div style="overflow-x:auto"><table class="yp"><thead><tr><th>الموديل</th><th>المتاح</th><th>السعر في مصر</th></tr></thead><tbody>'
+             +"".join(f'<tr><th><a href="{SITE}cars/{b}/{m}/" style="color:var(--acc)">{_h.escape(_ar(B,v[0]["model"]))}</a></th><td>{_n(len(v))}</td><td>{_h.escape(next((t for l,t in _mprices(v) if l=="مصر"),"") or "عند التواصل")}</td></tr>' for m,v in _em)+'</tbody></table></div>')
+        _bf=[(f"إيه موديلات {_ar(B)} المتاحة عندكم؟",f"المتاح دلوقتي في مصر: {_nm}. العدد {_n(len(_ev))}، ويتغير مع كل عربية تنزل أو تتباع.")]+([(f"كام سعر عربيات {_ar(B)} في مصر؟",f"أسعار عربيات {_ar(B)} عند أفندينا موتورز في مصر {_ep} حسب الموديل والسنة والفئة. السعر النهائي بيتأكد على واتساب.")] if _ep else [])
+    _landing(f"cars/{b}/",title,_bh,intro,cs,[(f"cars/{b}/",_ar(B))],rel+([(f"saudi/{b}/",f"سيارات {_ar(B)} في السعودية")] if 'sa' in mk else [])+[("saudi/","سيارات للبيع في السعودية"),("egypt/","سيارات للبيع في مصر")],hub=True,extra=_bx,faq=_bf)
     _landings.append((f"cars/{b}/",f"{_ar(B)} للبيع"))
     for m,v in models.items():
         M=v[0]["model"]; mk2=set().union(*[k["mk"] for k in v]); w2="مصر والسعودية" if mk2=={'eg','sa'} else ("السعودية" if 'sa' in mk2 else "مصر")
@@ -1296,10 +1334,10 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         intro2=((f"سعر {_ar(B,M)}{yt} في {w2}: {_ptext(_pt,_both)}. " if _pt else "")
                 +f"{_ar(B,M)} ({B} {M}) مستوردة من كوريا الجنوبية للبيع في {w2}: {_nav(len(v))} عند أفندينا موتورز بالصور والمواصفات والممشى ونتيجة الفحص. "
                 +("السعر شامل التوصيل للرياض. " if _sa2 else "")+_stats(v,sa=_sa2,prices=not _pt)+" كلمنا على واتساب للسعر النهائي."+(" "+ALSO[M] if M in ALSO else ""))
-        _yy=" و".join(str(y) for y in yrs[::-1][:2])
+        _yy=" و".join(str(y) for y in yrs[::-1][:2]) if len(yrs)>1 or len(v)<YEAR_MIN else ""
         _faq2=[(f"كام سعر {_ar(B,M)} {y} في {w2}؟",f"سعر {_ar(B,M)} {y} عند أفندينا موتورز {_ptext(pr,_both)}"+("، شامل التوصيل للرياض" if _sa2 else "")+f". المتاح دلوقتي {_n(len(g))} مستوردة من كوريا، والسعر النهائي بيتأكد على واتساب.") for y,g,pr in _yearrows(v,_sa2)[:3] if pr]
         _cw=" و".join(x for x in [("مستعملة" if any((k.get("km") or 0)>0 for k in v) else ""),("زيرو" if any(k.get("km")==0 for k in v) else "")] if x)
-        _landing(f"cars/{b}/{m}/",(f"سعر {_ar(B,M)} {_yy} في {_wt} — {B} {M}" if _pt else f"{_ar(B,M)}{yt} {_cw} للبيع في {_wt} — {B} {M}").replace("  "," "),
+        _landing(f"cars/{b}/{m}/",(_latin(f"سعر {_ar(B,M)} {_yy} في {_wt}".replace("  "," ")+_from(v,'sa' if _sa2 else 'eg'),f"{B} {M}") if _pt else f"{_ar(B,M)}{yt} {_cw} للبيع في {_wt} — {B} {M}").replace("  "," "),
                  (f"سعر {_ar(B,M)} في {_wt} — {B} {M} {_cw} للبيع".replace("  "," ") if _pt else f"{_ar(B,M)} للبيع — {B} {M}"),intro2,v,
                  [(f"cars/{b}/",_ar(B)),(f"cars/{b}/{m}/",_ar(B,M))],[(u,t) for u,t in rel if u!=f"cars/{b}/{m}/"]+[(f"cars/{b}/",f"كل عربيات {_ar(B)}")]
                  +([(f"saudi/{b}/{m}/",_ar(B,M)+" للبيع في الرياض")] if 'sa' in mk2 else [])+_cmp_rel.get((b,m),[]),
@@ -1326,19 +1364,21 @@ for b,cs in sorted(_byb.items(),key=lambda x:-len(x[1])):
         yrs=sorted({k["year"] for k in v if k["year"]}); yt=(f" {yrs[0]}" if len(yrs)==1 else (f" {yrs[0]}–{yrs[-1]}" if yrs else ""))
         _sa_models.append((f"saudi/{b}/{m}/",f"{_ar(B,M)} للبيع في الرياض",B,M,yt,v,b,m))
 for path,label,B,M,yt,v,b,m in _sa_models:
-    _pt=_mprices(v,sa=True); yrs=sorted({k["year"] for k in v if k["year"]}); _yy=" و".join(str(y) for y in yrs[::-1][:2])
+    _pt=_mprices(v,sa=True); yrs=sorted({k["year"] for k in v if k["year"]}); _yy=" و".join(str(y) for y in yrs[::-1][:2]) if len(yrs)>1 or len(v)<YEAR_MIN else ""
     intro=((f"سعر {_ar(B,M)}{yt} في السعودية {_ptext(_pt,False)} شامل الشحن والجمارك والضريبة والتوصيل للرياض. " if _pt else "")
            +f"تبي {_ar(B,M)} وارد كوريا ({B} {M})؟ عندنا {_ns(len(v))} مستوردة من كوريا الجنوبية، كل وحدة بصورها ومواصفاتها والممشى ونتيجة الفحص. "
            +("" if _pt else "السعر بالريال شامل الشحن والجمارك والضريبة والتوصيل للرياض، ")+"وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب. "+_stats(v,sa=True,prices=not _pt)+(" "+ALSO[M] if M in ALSO else ""))
     _faqm=[(f"كم سعر {_ar(B,M)} {y} في السعودية؟",f"سعر {_ar(B,M)} {y} عندنا {_ptext(pr,False)} شامل الجمارك والضريبة والتوصيل للرياض، ومتوفر الحين {_ns(len(g))} مستوردة من كوريا.") for y,g,pr in _yearrows(v,True)[:3] if pr]
     _egalso=any('eg' in k["mk"] for k in _byb.get(b,[]) if k["m"]==m)
     rel=[(u,t) for u,t,*_ in _sa_models if u!=path and _[0]==B][:8]+[("saudi/import-cost/","كم تكلفة استيراد سيارة من كوريا للسعودية؟"),("saudi/","كل السيارات في السعودية")]
-    _landing(path,(f"سعر {_ar(B,M)} {_yy} في السعودية — {B} {M}" if _pt else f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا"),
+    _landing(path,(_latin(f"سعر {_ar(B,M)} {_yy} في السعودية".replace("  "," ")+_from(v,'sa'),f"{B} {M}") if _pt else f"{_ar(B,M)} {B} {M}{yt} للبيع في الرياض — مستوردة من كوريا"),
              (f"سعر {_ar(B,M)} في السعودية — {B} {M} للبيع في الرياض" if _pt else f"{_ar(B,M)} للبيع في الرياض — {B} {M}"),intro,v,
              [("saudi/","السعودية"),(f"saudi/{b}/",_ar(B)),(path,_ar(B,M))],rel+[(f"saudi/{b}/",f"كل سيارات {_ar(B)} في السعودية")],faq=_faqm+SA_FAQ[:2]+SA_FAQ[5:6],sa=True,extra=_yeartable(v,_ar(B,M),sa=True,count=_ns,base=path),
              alt=({"ar-EG":SITE+f"cars/{b}/{m}/","ar-SA":SITE+path,"x-default":SITE+f"cars/{b}/{m}/"} if _egalso else None))
     _yearpages(v,b,m,B,M,True)
 # a page per brand for Saudi buyers ("سيارات كيا وارد كوريا"), listing its models with their Riyadh prices
+SA_CITIES=[("jeddah","جدة"),("makkah","مكة المكرمة"),("madinah","المدينة المنورة"),("dammam","الدمام"),("khobar","الخبر"),
+           ("taif","الطائف"),("abha","أبها"),("tabuk","تبوك"),("buraydah","بريدة والقصيم"),("hail","حائل")]
 _sa_bpages=[]
 for b in sorted({x[6] for x in _sa_models}):
     ms=[x for x in _sa_models if x[6]==b]; B=ms[0][2]; cs=[k for x in ms for k in x[5]]
@@ -1353,13 +1393,11 @@ for b in sorted({x[6] for x in _sa_models}):
            +"كل سيارة بصورها والممشى ونتيجة الفحص الكوري، وتقدر تشوفها في معرضنا (معارض القادسية، شارع وادي السرح) أو تكلمنا واتساب.")
     faq=[(f"وش موديلات {_ar(B)} المتوفرة عندكم في الرياض؟",f"المتوفر الحين: {names}. العدد {_ns(len(cs))}، ويتغير مع كل سيارة تنزل أو تنباع.")]+SA_FAQ[:2]
     _eg=any('eg' in k["mk"] for k in _byb.get(b,[]))
-    _landing(path,f"سيارات {_ar(B)} وارد كوريا للبيع في الرياض — أسعار {B} في السعودية",f"سيارات {_ar(B)} وارد كوريا للبيع في السعودية",intro,cs,
-             [("saudi/","السعودية"),(path,_ar(B))],[(x[0],x[1]) for x in ms]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية"),("saudi/","كل السيارات في السعودية")],
+    _landing(path,f"سيارات {_ar(B)} للبيع في السعودية{_from(cs,'sa')} — {B} وارد كوريا",f"سيارات {_ar(B)} وارد كوريا للبيع في السعودية",intro,cs,
+             [("saudi/","السعودية"),(path,_ar(B))],[(x[0],x[1]) for x in ms]+[(f"saudi/{sl}/",f"سيارات وارد كوريا في {nm}") for sl,nm in SA_CITIES]+[("saudi/import-cost/","استيراد سيارات من كوريا إلى السعودية"),("saudi/","كل السيارات في السعودية")],
              faq=faq,extra=table,sa=True,hub=True,alt=({"ar-EG":SITE+f"cars/{b}/","ar-SA":SITE+path,"x-default":SITE+f"cars/{b}/"} if _eg else None))
 # a page per big Saudi city: the showroom is in Riyadh and the company delivers anywhere in the Kingdom (the owner
 # confirmed this on 2026-12-28, and that the listed price covers delivery to the buyer's city). Each city shows a different slice of the cars so the pages are not copies of each other.
-SA_CITIES=[("jeddah","جدة"),("makkah","مكة المكرمة"),("madinah","المدينة المنورة"),("dammam","الدمام"),("khobar","الخبر"),
-           ("taif","الطائف"),("abha","أبها"),("tabuk","تبوك"),("buraydah","بريدة والقصيم"),("hail","حائل")]
 _sa_city_links=[(f"saudi/{sl}/",f"سيارات وارد كوريا في {nm}") for sl,nm in SA_CITIES]
 _sa_pool=[k for k in _cards if 'sa' in k["mk"]]
 if len(_sa_pool)>=20:
@@ -1428,7 +1466,7 @@ TYPES=[("suv","SUV","عربيات SUV","سيارات SUV (جيب)","bd=suv",lamb
        ("hybrid","هايبرد","عربيات هايبرد","سيارات هايبرد","f=hybrid",lambda k:k.get("fuel")=="hybrid"),
        ("zero","زيرو","عربيات زيرو","سيارات زيرو (جديدة)","ck=zero",_iszero),
        ("low-km","ممشى قليل","عربيات ممشى قليل (أقل من 20 ألف كم)","سيارات ممشى قليل (أقل من 20 ألف كم)","k2=20000",lambda k:isinstance(k.get("km"),(int,float)) and 0<k["km"]<=20000)]
-BUDGETS={"SAR":[100000,150000,200000,300000],"EGP":[1500000,2000000,3000000,4000000]}
+BUDGETS={"SAR":[100000,150000,200000,300000],"EGP":[1500000,2000000,3000000,4000000],"USD":[20000,25000,30000,40000,50000]}
 def _short(n): return (f"{n/1000000:g} مليون" if n>=1000000 else f"{n//1000} ألف")
 def _type_pages():
     made={}
@@ -1441,7 +1479,7 @@ def _type_pages():
         cur=curs.most_common(1)[0][0] if curs else None
         for lim in BUDGETS.get(cur,[]):
             v=sorted([k for k in pool if (_pm(k,code) or (0,''))[1]==cur and _pm(k,code)[0]<=lim],key=lambda k:-_pm(k,code)[0])
-            name=("سيارات" if sa else "عربيات")+f" تحت {_short(lim)} "+("ريال" if cur=="SAR" else "جنيه")
+            name=("سيارات" if sa else "عربيات")+f" تحت {_short(lim)} "+{"SAR":"ريال","EGP":"جنيه","USD":"دولار"}.get(cur,cur)
             defs.append((f"under-{lim}",f"تحت {_short(lim)}",name,f"p2={lim}",v,lim))
         defs=[d for d in defs if len(d[4])>=TYPE_MIN]
         for slug,short,name,q,v,lim in defs:
@@ -1464,7 +1502,7 @@ def _type_pages():
                 intro=(f"{name} مستوردة من كوريا الجنوبية: {N(len(v))} متوفرة الحين عند أفندينا موتورز"+(f"، منها {names}" if names else "")+". "
                        +(f"الأسعار {ptxt} شامل الشحن والجمارك والضريبة والتوصيل للرياض. " if ptxt else "")+"كل سيارة بصورها والممشى ونتيجة الفحص، وتقدر تشوفها في معرضنا بالرياض أو تكلمنا واتساب.")
             else:
-                title=f"{name} للبيع في مصر — مستوردة من كوريا بالأسعار"
+                title=f"{name} للبيع في مصر"+(_from(v,'eg') if lim is None else '')+" — مستوردة من كوريا"
                 h1=f"{name} للبيع في مصر"
                 intro=(f"{name} مستوردة من كوريا الجنوبية: {N(len(v))} متاحة دلوقتي عند أفندينا موتورز"+(f"، منها {names}" if names else "")+". "
                        +(f"الأسعار {ptxt}. " if ptxt else "")+"كل عربية بصورها والممشى ونتيجة الفحص، وكلمنا على واتساب للسعر النهائي.")
@@ -1589,9 +1627,17 @@ if _sold7:
     else: print('WARN: no place for the sold-this-week line',file=sys.stderr)
 # plain links to every car page, so search engines find them without running the app
 _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t)}</a></li>' for u,t in _seo_links)
-_cat="".join(f'<li><a href="{_h.escape(u)}">{_h.escape(t)}</a></li>' for u,t in _landings)
-if _cat:
-    idx=idx.replace('</body>','<nav aria-label="تصفح حسب الماركة والبلد" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 0;font-size:.85rem;opacity:.8"><b>تصفح:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_cat+'</ul></nav></body>',1)
+# the country, brand and budget pages, folded at the foot of the page. (Until 2027-01-01 this was put before the first
+# "</body>" of the file, which sits inside a dashboard function that is emptied later: the home page linked to none of them.)
+_hg=[("سيارات للبيع في مصر",[x for x in _landings if x[0].startswith('egypt/')]),
+     ("ماركات وارد كوريا",[x for x in _landings if x[0].startswith('cars/')]),
+     ("سيارات للبيع في السعودية",[x for x in _landings if x[0].startswith('saudi/')]+_sa_bpages+_sa_city_links)]
+_hl="".join(f'<h3>{_h.escape(g)}</h3><p>'+"".join(f'<a href="{_h.escape(u)}">{_h.escape(x)}</a>' for u,x in dict(ls).items())+'</p>' for g,ls in _hg if ls)
+_fa='<div class="wrap foot-bottom">'
+if _hl and idx.count(_fa)==1:
+    idx=idx.replace(_fa,'<div class="wrap"><style>.fmap{margin:0 0 14px;font-size:.88rem}.fmap summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5em;font-weight:700;opacity:.85}.fmap h3{margin:.6rem 0 .1rem;font-size:.95rem}.fmap p{display:flex;flex-wrap:wrap;gap:0 18px;margin:0}.fmap p a{color:inherit;opacity:.8;text-decoration:none;padding:.35rem 0}</style>'
+                     '<details class="fmap"><summary>▾ تصفّح حسب البلد والماركة والميزانية</summary>'+_hl+'</details></div>'+_fa,1)
+elif _hl: print('WARN: no place for the browse list at the foot of the home page',file=sys.stderr)
 if _links and os.environ.get('HOME_ALL_LINKS'):  # off: 800 links cost ~0.2 s of parse+layout on phones; the sitemap and brand pages list every car
     idx=idx.replace('</body>','<nav aria-label="كل العربيات المتاحة" style="max-width:1100px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) 28px;font-size:.85rem;opacity:.8"><b>كل العربيات المتاحة:</b><ul style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;margin:.4rem 0 0;list-style:none">'+_links+'</ul></nav></body>',1)
 open(os.path.join(repo,'index.html'),'w',encoding='utf-8').write(idx)
