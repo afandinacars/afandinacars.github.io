@@ -505,6 +505,15 @@ _POLISH=r"""<script>
 (function(){
 var d=document.getElementById("detail"),t=document.getElementById("dTitle"),base=document.title;
 if(d&&t&&window.MutationObserver)new MutationObserver(function(){document.title=d.open&&t.textContent.trim()?t.textContent.trim()+" | أفندينا موتورز":base}).observe(d,{attributes:true,attributeFilter:["open"]});
+/* Egypt / Saudi inside a car's window (owner, 2027-01-01): the page draws the window again for the other price and
+   goes back to its top, away from the switch that was just pressed. The switch's place on the screen is noted before
+   the press is handled and given back after it, so the new price shows right where the finger is. */
+var y0=null,s0=0;
+if(d){document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#detail .d-mk button");s0=d.scrollTop;y0=b&&b.getAttribute("aria-pressed")!=="true"?b.closest(".d-mk").getBoundingClientRect().top:null},true);
+document.addEventListener("click",function(){if(y0===null)return;var y=y0;y0=null;if(!d.open)return;
+/* a window that was at its very top stays there while the switch is still in view (a laptop, mostly) */
+function put(){var m=d.querySelector(".d-mk");if(!m)return;var r=m.getBoundingClientRect();if(s0<2&&d.scrollTop<2&&r.bottom<=innerHeight-90)return;d.scrollTo({top:d.scrollTop+r.top-y,behavior:"instant"})}
+put();requestAnimationFrame(put);var nb=d.querySelector('.d-mk button[aria-pressed="true"]');if(nb)try{nb.focus({preventScroll:true})}catch(x){}})}
 })();
 </script>"""
 out=head+s+_WA_TRACK+_POLISH+'</body></html>'
