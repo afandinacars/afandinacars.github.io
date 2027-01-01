@@ -28,36 +28,26 @@ const WANT = ["sunroof", "pano", "cam360", "hud", "acc", "leather", "cool_seats"
 const COLOR = ["white", "black", "gray", "silver", "blue", "red", "green", "brown", "beige", "gold", "orange", "yellow"];
 const SORT = ["cheapest", "newest", "lowest_km", "best_value"];
 
-const PROMPT = `You read one message from a customer of a used-car showroom (cars imported from Korea, sold in Egypt and Saudi Arabia) and return ONLY a JSON object of what he wants. The message is usually Egyptian or Saudi Arabic, sometimes English. Never answer the customer, never add text outside the JSON.
-
-Input is JSON: {"market_selected": "eg"|"sa"|null, "previous": object|null, "message": string}.
-If "previous" is given, the message usually CHANGES or ADDS to it: start from previous, apply the message, return the full updated object. "أي ماركة"/"مش فارقة" clears that field. But if the message is a complete request of its own (it names a kind of car or a make together with a budget or a use, with no word like "خليها"/"كمان"/"بس"), forget previous and start empty. If previous is null, start empty.
-
-Return exactly these keys (use null or [] when the customer did not say):
-{"mk": "eg"|"sa"|null,            // country of delivery: Egypt (مصر, جنيه, القاهرة...) or Saudi (السعودية, ريال, الرياض, جدة...). Unsaid -> null.
- "budget_max": number|null,       // top of the budget as a plain number in the currency he used. "مليون ونص"=1500000, "2 مليون"=2000000, "200 ألف"=200000, "٨٠ الف"=80000, "30k"=30000. "حوالي/في حدود X" -> X.
- "budget_min": number|null,       // only if he gave a range or a floor ("من 100 لـ 150 ألف" -> 100000 and 150000)
- "cur": "EGP"|"USD"|"SAR"|null,   // جنيه/ج.م/EGP -> EGP, دولار/$ -> USD, ريال/ر.س/SAR -> SAR. Unsaid -> null.
- "body": [],                      // any of "suv","sedan","van","pickup". جيب/كروس/SUV -> suv. سيدان/صالون -> sedan. ميني فان/فان/كرنفال/ستاريا -> van. بيك اب -> pickup.
- "seats": number|null,            // minimum seats. "7 راكب"/"سبع مقاعد"/"3 صفوف" -> 7. "عيلة كبيرة" alone -> 7. "9 راكب" -> 9.
- "fuel": [],                      // any of "petrol","hybrid","ev","diesel". بنزين -> petrol, هايبرد/هجين -> hybrid, كهربا/كهربائية -> ev, ديزل/سولار -> diesel.
- "brands": [],                    // makes he wants, in English: "Hyundai","Kia","Genesis","Mercedes-Benz","BMW","Lexus","Land Rover","Ford","Mini","KG Mobility","Renault Korea" ...
- "models": [],                    // models he named, in English: "Sorento","Tucson","Sportage","Santa Fe","Palisade","Carnival","K5","K8","Grandeur","Avante","Sonata","G80","GV80","E-Class","GLC","5 Series","X5" ...
- "avoid": [],                     // makes he does not want, in English
- "year_min": number|null, "year_max": number|null,   // model years. "2023 أو أحدث" -> year_min 2023. "موديل 2024" -> both 2024.
- "km_max": number|null,           // "ممشى أقل من 50 ألف" -> 50000. "زيرو"/"جديدة" -> 0.
- "use": [],                       // any of "family","economy","luxury","performance","offroad","city","business","comfort". عيلة/أولاد -> family. موفرة/اقتصادية/استهلاك قليل -> economy. فخمة/فاخرة -> luxury. قوية/سريعة/رياضية -> performance. مشاوير يومية/زحمة -> city. مريحة/سفر -> comfort.
- "want": [],                      // any of "sunroof","pano","cam360","hud","acc","leather","cool_seats","heat_seats","power_trunk","massage","rear_screens","premium_audio","wireless_charger","awd","park_assist","blind_spot","air_suspension","soft_close". فتحة سقف -> sunroof. بانوراما -> pano. كاميرا 360 -> cam360. تبريد كراسي/مقاعد مبردة -> cool_seats. دفع رباعي/4x4 -> awd. شنطة كهربا -> power_trunk. مثبت سرعة تكيفي/رادار -> acc.
- "color": [],                     // any of "white","black","gray","silver","blue","red","green","brown","beige","gold","orange","yellow"
- "sort": "cheapest"|"newest"|"lowest_km"|"best_value"|null}   // only if he asked for it: أرخص حاجة -> cheapest, أحدث -> newest, أقل ممشى -> lowest_km, أحسن سعر/أفضل قيمة -> best_value
-
-Examples:
-{"market_selected":"eg","previous":null,"message":"عايز عربية عائلية 7 راكب هايبرد وميزانيتي 2 مليون ونص جنيه"}
--> {"mk":"eg","budget_max":2500000,"budget_min":null,"cur":"EGP","body":[],"seats":7,"fuel":["hybrid"],"brands":[],"models":[],"avoid":[],"year_min":null,"year_max":null,"km_max":null,"use":["family"],"want":[],"color":[],"sort":null}
-{"market_selected":"sa","previous":null,"message":"ابي جيب فخم فل كامل فتحة بانوراما وتبريد مقاعد بحدود ١٨٠ الف ريال موديل ٢٠٢٤ وفوق ما ابي بي ام"}
--> {"mk":"sa","budget_max":180000,"budget_min":null,"cur":"SAR","body":["suv"],"seats":null,"fuel":[],"brands":[],"models":[],"avoid":["BMW"],"year_min":2024,"year_max":null,"km_max":null,"use":["luxury"],"want":["pano","cool_seats"],"color":[],"sort":null}
-{"market_selected":"eg","previous":{"mk":"eg","budget_max":40000,"budget_min":null,"cur":"USD","body":["suv"],"seats":null,"fuel":[],"brands":[],"models":[],"avoid":[],"year_min":null,"year_max":null,"km_max":null,"use":[],"want":[],"color":[],"sort":null},"message":"خليها سورينتو او سبورتاج ولونها ابيض وارخص حاجة"}
--> {"mk":"eg","budget_max":40000,"budget_min":null,"cur":"USD","body":["suv"],"seats":null,"fuel":[],"brands":["Kia"],"models":["Sorento","Sportage"],"avoid":[],"year_min":null,"year_max":null,"km_max":null,"use":[],"want":[],"color":["white"],"sort":"cheapest"}`;
+const PROMPT = `You turn one message from a car-showroom customer (Egyptian or Saudi Arabic, sometimes English) into ONLY a JSON object of what he wants. No other text, no explanation.
+Input JSON: {"market_selected":"eg"|"sa"|null,"previous":object|null,"message":string}
+If previous is given, the message usually edits it: start from previous, apply the change, return the whole object ("أي ماركة"/"مش فارقة" clears a field). If the message is a complete request of its own (a kind of car or a make together with a budget or a use, and no word like خليها/كمان/بس), ignore previous.
+Keys, always all of them (null or [] when he did not say):
+mk: "eg" (مصر, جنيه) | "sa" (السعودية, ريال) | null
+budget_max, budget_min: plain numbers in the currency he used. مليون ونص=1500000, ٢ مليون=2000000, مليون و٨٠٠ ألف=1800000, 200 ألف=200000, 30k=30000. budget_min only when he gives a range.
+cur: "EGP" (جنيه) | "USD" (دولار, $) | "SAR" (ريال) | null
+body: any of "suv" (جيب, كروس, SUV), "sedan" (سيدان, صالون), "van" (فان, ميني فان), "pickup"
+seats: the least number of seats he asked for (7 راكب -> 7, 9 راكب -> 9), else null. The size of his family alone is not seats.
+fuel: any of "petrol" (بنزين), "hybrid" (هايبرد, هجين), "ev" (كهربا), "diesel" (ديزل, سولار)
+brands, models: what he wants, in English ("Mercedes-Benz", "Kia"; "Sorento", "Carnival", "E-Class", "5 Series")
+avoid: makes he refuses (ما ابي X, مش عايز X, بدون X, غير X), in English. A refused make is never in brands.
+year_min, year_max: "2023 أو أحدث / وفوق" -> year_min 2023. "موديل 2024" -> both 2024.
+km_max: "ممشى أقل من 50 ألف" -> 50000. زيرو -> 0.
+use: any of "family" (عيلة, أولاد), "economy" (موفرة, اقتصادية), "luxury" (فخمة, فل كامل), "performance" (قوية, سريعة), "offroad", "city" (مشاوير يومية, زحمة), "business", "comfort" (مريحة, سفر)
+want: any of "sunroof" (فتحة سقف), "pano" (بانوراما), "cam360", "hud", "acc" (مثبت سرعة تكيفي), "leather" (جلد), "cool_seats" (تبريد كراسي, مقاعد مبردة), "heat_seats", "power_trunk" (شنطة كهربا), "massage", "rear_screens", "premium_audio", "wireless_charger", "awd" (دفع رباعي, 4x4), "park_assist", "blind_spot", "air_suspension", "soft_close"
+color: any of "white", "black", "gray", "silver", "blue", "red", "green", "brown", "beige", "gold", "orange", "yellow"
+sort: "cheapest" (أرخص حاجة) | "newest" (أحدث) | "lowest_km" (أقل ممشى) | "best_value" (أحسن سعر) | null, only if he asked
+Example input: {"market_selected":"eg","previous":null,"message":"عايز سيدان مرسيدس او بي ام مش عايز كيا، موديل 2022 وفوق، لحد 3 مليون جنيه ولونها اسود"}
+Example output: {"mk":"eg","budget_max":3000000,"budget_min":null,"cur":"EGP","body":["sedan"],"seats":null,"fuel":[],"brands":["Mercedes-Benz","BMW"],"models":[],"avoid":["Kia"],"year_min":2022,"year_max":null,"km_max":null,"use":[],"want":[],"color":["black"],"sort":null}`;
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 const fail = (why, s = 400) => json({ error: why }, s);
@@ -123,10 +113,11 @@ async function run(env, q, prev, mk, only) {
   for (const model of only ? [only] : modelsOf(env)) {
     try {
       const r = await env.AI.run(model, { messages: [{ role: "system", content: PROMPT }, { role: "user", content: user }], max_tokens: 500, temperature: 0.1 });
+      const use = r && r.usage ? { in: r.usage.prompt_tokens, out: r.usage.completion_tokens } : null;
       const raw = typeof r === "string" ? r : (r && (r.response ?? (r.result && r.result.response) ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) ?? r.output_text)) ?? r;
       const crit = clean(firstObject(raw));
-      if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model };
-      if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model };
+      if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
+      if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
     } catch (e) { if (only) return { crit: null, raw: "ERR " + String(e && e.message || e).slice(0, 300), model }; }
   }
   return null;
@@ -218,5 +209,5 @@ export async function aiTest(req, env) {
   if (!b) return json({ out: "bad" }, 400);
   const model = typeof b.model === "string" && /^@(cf|hf)\/[A-Za-z0-9._\/-]{3,80}$/.test(b.model) ? b.model : modelsOf(env)[0];
   const t = Date.now(), r = await run(env, text(b.q, MAXQ), b.prev ? clean(b.prev) : null, b.mk === "eg" || b.mk === "sa" ? b.mk : null, model);
-  return json({ out: "ok", ms: Date.now() - t, model, has_ai: !!env.AI, crit: r && r.crit, raw: r && r.raw, fx: b.fx ? await rate(env) : undefined });
+  return json({ out: "ok", ms: Date.now() - t, model, has_ai: !!env.AI, crit: r && r.crit, raw: r && r.raw, use: r && r.use, fx: b.fx ? await rate(env) : undefined });
 }
