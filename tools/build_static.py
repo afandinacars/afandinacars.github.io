@@ -9,7 +9,8 @@ src,repo=sys.argv[1],sys.argv[2]
 STAFF_DIR=sys.argv[3] if len(sys.argv)>3 else None
 # Mercedes, BMW, Genesis, Ford, the Palisade, the petrol Grandeur, the petrol K9 and the 2022-2023 petrol/hybrid
 # Santa Fe ship to Saudi only. The dashboard page has the same rule (saOnly): change both together.
-SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford',re.I)
+SA_ONLY=re.compile(r'mercedes|benz|bmw|genesis|ford|porsche|포르쉐|بورش',re.I)
+SA_ONLY_TASMAN=re.compile(r'tasman|타스만|تاسمان|طاسمان',re.I)
 SA_ONLY_MODEL=re.compile(r'grandeur|그랜저|جراندير|جرانديور|غراندير',re.I)
 SA_ONLY_PALISADE=re.compile(r'palisade|팰리세이드|باليسيد|بالسيد|باليساد|بليسيد',re.I)
 # "K9" must stand alone (K900 is its name abroad), so EV9, Ioniq9 and G90 are not caught
@@ -17,6 +18,7 @@ SA_ONLY_K9=re.compile(r'(?:^|[^a-z0-9])k\s*-?\s*9(?![0-9a-z])|k900|케이\s*9|ك
 SA_ONLY_SANTAFE=re.compile(r'santa\s*-?\s*fe|싼타페|سانتا ?في|سنتافي|سانتافيه',re.I)
 def _sa_only(c):
     if SA_ONLY.search(str(c.get('brand',''))): return True
+    if SA_ONLY_TASMAN.search(str(c.get('model',''))): return True   # the Kia Tasman, likewise
     if SA_ONLY_PALISADE.search(str(c.get('model',''))): return True   # the Palisade: every year and fuel
     if (SA_ONLY_MODEL.search(str(c.get('model',''))) or SA_ONLY_K9.search(str(c.get('model','')))) and str(c.get('fuel','')).lower() in ('petrol','gasoline','بنزين'): return True
     # Santa Fe of model years 2022 and 2023, petrol or hybrid, ships to Saudi only as well
