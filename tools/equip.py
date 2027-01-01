@@ -101,7 +101,7 @@ LIST_JS = ('<script>(function(){var B=[].slice.call(document.querySelectorAll(".
 
 def _shell(site, sold, path, title, desc, body, css, script, image, ld):
     import extras, parts
-    nav = extras.nav_html(' hidden=""', sold, True, site, True).replace(f'<a href="{site}equipment/">', f'<a href="{site}equipment/" aria-current="page">')
+    nav = extras.nav_html(' hidden=""', sold, True, site, True, True).replace(f'<a href="{site}equipment/">', f'<a href="{site}equipment/" aria-current="page">')
     return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{site}{path}"><meta name="theme-color" content="#002838">

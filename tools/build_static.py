@@ -540,6 +540,7 @@ _inv=json.loads(re.search(r'<script type="application/json" id="inventory">(.*?)
 BRAND_FIX={"KGM":"KG Mobility SsangYong","KG_Mobility_Ssangyong":"KG Mobility SsangYong","KG_Mobility":"KG Mobility","Ssangyong":"SsangYong","Mercedes Benz":"Mercedes-Benz","Landrover":"Land Rover"}
 import more as _more
 import carpage as _cp
+import advisor as _advisor
 # a sold car gets a page only if its photos are already on the site (one sold before it was ever published has none)
 _SOLD=[c for c in SOLD if c.get('id') and (c.get('photos') or [{}])[0].get('id') and any(os.path.exists(os.path.join(repo,'assets','cars',str(c['photos'][0]['id'])+e)) for e in ('.webp','.jpg'))]
 for _c in _inv.get('cars',[])+_SOLD:
@@ -565,6 +566,7 @@ def _markets(c):
     if b.startswith('eg') or c.get('currency')=='EGP': return {'eg'}
     return {'eg','sa'}
 _cards=[]
+_adv=[]   # the car adviser's list (tools/advisor.py)
 DRIVE={"fwd":"دفع أمامي","rwd":"دفع خلفي","awd":"دفع رباعي","4wd":"دفع رباعي"}
 import urllib.parse as _up
 CUR={"EGP":"ج.م","SAR":"ر.س","USD":"$","KRW":"₩"}
@@ -955,6 +957,9 @@ try{{fetch("https://afandina-views.mahmoudkotb199.workers.dev/hit/{cid}",{{metho
                       "km":c.get('km'),"cover":SITE+"assets/cars/"+phs[0]['id']+".jpg","body":c.get('body'),"color":c.get('color'),"fuel":c.get('fuel'),"trans":c.get('trans'),"drive":c.get('drive'),
                       "d":str(c.get('addedAt') or '')[:10],"pr":{k2:v2 for k2,v2 in (("sa",(_qsa,'SAR') if _qsa is not None else None),("eg",_egp(c,_mk))) if v2},
                       "deal_label":{2:"great price",1:"good price"}.get((_dd or {}).get('tier'),'')})
+    if not _sold and c.get('status')=='available' and phs:
+        try: _adv.append(_advisor.row(c,cid,ar or " ".join(str(x) for x in [c.get('brand'),c.get('model')] if x),_egp(c,_mk) if 'eg' in _mk else None,_qsa if 'sa' in _mk else None,(_dd or {}).get('tier') or 0,_small(phs[0])[len(SITE):],c.get('added') or 0))
+        except Exception as _e: print('WARN: adviser row skipped:',_e,file=sys.stderr)
     if not _sold: _cards.append({"id":cid,"deal":(_dd or {}).get('tier') or 0,"sap":_qsa,"url":url,"t":seo_t,"imgs":_small(phs[0]) if phs else "","img":(SITE+"assets/cars/"+E(phs[0].get("t") or phs[0]["id"])+".jpg") if phs else "","p":plines,"km":c.get('km'),"year":c.get('year'),
                    "brand":c.get('brand') or '',"model":c.get('model') or '',"b":_bslug,"m":_mslug,"mk":_mk,"reserved":c.get('status')=='reserved',"color":c.get('color') or '',"fuel":c.get('fuel') or '',"trim":str(c.get('trim') or '').strip(),"drop":bool(_dl),"seats":c.get('seats'),"cc":c.get('cc'),"hp":c.get('hp'),"drive":c.get('drive') or '',"body":c.get('body') or '',
                    "pr":{k2:v2 for k2,v2 in {"sa":(lambda q:(q['price'],q.get('currency')) if isinstance(q.get('price'),(int,float)) else None)((c.get('prices') or {}).get('sa') or {}),
@@ -1506,6 +1511,11 @@ try:
 except Exception as _e: print('WARN: English pages skipped:',_e,file=sys.stderr)
 try: print('ads catalogue lines:',_more.feeds(repo,SITE,_feed),file=sys.stderr)
 except Exception as _e: print('WARN: ads catalogue skipped:',_e,file=sys.stderr)
+# the car adviser: a page where a visitor writes what he needs, and the list of cars it chooses from
+try:
+    _anames=sorted({('b',b,AR_BRAND.get(b) or '') for b in {r[1] for r in _adv if r} if b}|{('m',m,AR_MODEL.get(m) or '') for m in {r[2] for r in _adv if r} if m})
+    _pu=_advisor.write(repo,SITE,_adv,[list(x) for x in _anames],bool(_soldcards)); urls.append(_pu); _lastmod[_pu]=__import__('datetime').date.today().isoformat()
+except Exception as _e: print('WARN: adviser page skipped:',_e,file=sys.stderr)
 # the equipment section: its own list in the dashboard (state.equip), its own pages, never among the cars
 _EQUIP=[]
 try:

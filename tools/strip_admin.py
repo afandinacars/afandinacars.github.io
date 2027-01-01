@@ -13,6 +13,8 @@ ADMIN_FUNCS = ['renderCalc', 'syncModeLock', 'buildDoc', 'carAssetIds', 'photoId
                'requestsSettings', 'reqCars', 'reqText', 'reqFresh', 'reqPhone', 'reqPrice',
                # the equipment list is typed in from the dashboard (tools/equip.py makes its public pages)
                'equipSettings', 'eqLine',
+               # the numbers visitors left with the car adviser are read from the Worker by the dashboard only
+               'aiLeadsBox', 'aiLeadsPing',
                # visitors get finished prices: the formulas and the save path stay in the admin copy
                'calcSaudi', 'calcEgypt', 'save']
 

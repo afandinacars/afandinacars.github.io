@@ -63,7 +63,7 @@ def _google(cid):
 
 def _shell(site, sold, path, title, desc, body, script, index=False):
     import extras, parts
-    nav = extras.nav_html(' hidden=""', sold, True, site, True)
+    nav = extras.nav_html(' hidden=""', sold, True, site, True, True)
     return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} | أفندينا موتورز</title><meta name="description" content="{E(desc)}">{'' if index else '<meta name="robots" content="noindex,follow">'}
 <link rel="canonical" href="{site}{path}"><meta name="theme-color" content="#002838"><meta name="referrer" content="strict-origin-when-cross-origin">
@@ -155,9 +155,11 @@ $("del2").addEventListener("click",function(){AF.api("POST","delete",{password:$
 
 
 def privacy(site, sold):
-    body = f'''<div class="pp"><h1>سياسة الخصوصية</h1><p class="mut">آخر تحديث: 31 ديسمبر 2026</p>
+    body = f'''<div class="pp"><h1>سياسة الخصوصية</h1><p class="mut">آخر تحديث: 1 يناير 2027</p>
 <p>الصفحة دي بتقول بالظبط إيه البيانات اللي موقع أفندينا موتورز (afandinacars.com) بيحفظها عنك، وليه، وإزاي تمسحها.</p>
 <h2>تصفح الموقع من غير حساب</h2><p>تقدر تشوف كل العربيات وتكلمنا على واتساب من غير ما تسجّل. في الحالة دي مفضلتك والعربيات اللي شفتها بيتحفظوا على جهازك إنت بس، ومش بيوصلوا لنا.</p>
+<h2>مساعد «رشّحلي عربية»</h2><p>لما تكتب طلبك في صفحة <a class="lnk" href="{site}advisor/">رشّحلي عربية</a>، نص طلبك بيتبعت لخدمة ذكاء اصطناعي شغّالة على خوادم Cloudflare اللي بتستضيف الموقع، عشان تتفهم منه طلباتك بس (النوع، عدد المقاعد، الميزانية…). الموقع ما بيحفظش نص طلبك ولا بيربطه باسمك، وبنعدّ طلبات اليوم بعدّاد ما فيهوش عنوان جهازك وبيتمسح بعد اليوم ده. ومن فضلك ما تكتبش في طلبك بيانات حساسة زي أرقام البطاقات أو الرقم القومي.</p>
+<p>لو اخترت تسيب رقم واتساب في المساعد، بنحفظ الرقم، والاسم لو كتبته، وطلبك والعربيات اللي اترشحتلك، عشان نكلمك بخصوص طلبك بس. وتقدر تطلب مسحهم في أي وقت على واتساب.</p>
 <h2>لو عملت حساب، بنحفظ إيه؟</h2><ul><li>الإيميل، والاسم ورقم الموبايل لو كتبتهم.</li><li>العربيات اللي حطيتها في المفضلة، والعربيات اللي طلبت نبلّغك لو سعرها نزل.</li><li>اختيارك: عايز نبلّغك بالعروض وعربيات المزاد ولا لأ.</li><li>تاريخ إنشاء الحساب.</li></ul>
 <p>كلمة السر مش بتتحفظ عندنا بنصّها: بيتحفظ منها بصمة مشفّرة بس، فمحدش عندنا يقدر يعرفها. ولو دخلت بحساب جوجل، جوجل بيأكد لنا إيميلك واسمك بس، وما بنشوفش كلمة سر جوجل.</p>
 <h2>بنستخدمها في إيه؟</h2><p>عشان مفضلتك تظهر على أي جهاز تدخل منه، وعشان نبلّغك بالحاجات اللي طلبت تتبلّغ بيها، وعشان نتواصل معاك بخصوص عربية اهتميت بيها. مش بنبيع بياناتك ولا بنديها لأي جهة إعلانية.</p>

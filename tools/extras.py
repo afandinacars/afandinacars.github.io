@@ -146,8 +146,20 @@ HEAD_CSS = ('<style id="hnav-css">.topnav{display:none!important}html{scroll-pad
             '.hn-si:hover{background:rgba(255,255,255,.12)}.hn-su,.hn-me{padding:0 1.1rem;background:linear-gradient(180deg,#F6D488,#E9B94F);color:#2A1E04!important;box-shadow:0 6px 16px -8px rgba(240,197,106,.9),inset 0 1px 0 rgba(255,255,255,.55)}'
             '.hn-su:hover,.hn-me:hover{background:linear-gradient(180deg,#FADF9F,#F0C56A)}.hnav a:focus-visible,.hnav summary:focus-visible{outline:2px solid #F0C56A;outline-offset:2px}'
             '.hn-me,.af-in .hn-si,.af-in .hn-su{display:none}.af-in .hn-me{display:inline-flex}'
-            '@media (max-width:1040px){.hn-links{display:none}.hn-m{display:block}.hn-si,.af-in .hn-me{margin-inline-start:auto}}'
-            '@media (max-width:400px){.hn-ac{font-size:.88rem;padding:0 .6rem}.hn-su,.hn-me{padding:0 .85rem}.hn-su svg{display:none}}@media (max-width:350px){.hn-si span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}'
+            # the adviser's button (tools/advisor.py): a gold pill; on a phone only its star (under 405px "sign in" gives up
+            # its icon to make room for it), and under 357px, where it cannot fit, it is the first line of the menu instead
+            '.hn-ai{flex:none;display:inline-flex;align-items:center;gap:.4em;min-height:42px;padding:0 .95rem;border-radius:999px;border:1.5px solid #F0C56A;color:#F0C56A!important;font-weight:700;font-size:.93rem;white-space:nowrap}'
+            '.hn-ai svg{width:18px;height:18px;flex:none}.hn-ai:hover{background:rgba(240,197,106,.16)}.hnav .hn-ai[aria-current]{background:#F0C56A;color:#2A1E04!important}.hn-pop a.hn-aim{color:#F0C56A;font-weight:700}'
+            '@media (max-width:1180px){.hn-links{display:none}.hn-m{display:block}.hn-si,.af-in .hn-me,.hn-ai{margin-inline-start:auto}.hn-ai~.hn-si,.af-in .hn-ai~.hn-me{margin-inline-start:0}}'
+            '@media (max-width:600px){.hn-ai span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.hn-ai{padding:0;width:40px;min-height:40px;justify-content:center}}'
+            '@media (max-width:480px){.hn-su svg{display:none}}'
+            # the steps below were set by measuring every width from 320px up (six pixels or more stay free at each):
+            # smaller type, then "sign in" without its icon, then tighter spacing, and last (a phone under 357px) no star
+            '@media (max-width:440px){.hn-ac{font-size:.88rem;padding:0 .45rem}.hn-su,.hn-me{padding:0 .7rem}}'
+            '@media (max-width:404px){.hn-ai~.hn-si svg{display:none}.hn-ai~.hn-si{padding:0 .6rem}}'
+            '@media (max-width:376px){.hnav{gap:4px;padding-inline:8px}.hn-logo{padding-inline:8px}}'
+            '@media (max-width:356px){.hn-ai{display:none}.hn-ai~.hn-si,.af-in .hn-ai~.hn-me{margin-inline-start:auto}.hn-ai~.hn-si svg{display:block}.hnav .hn-si{min-width:40px;padding:0;justify-content:center}'
+            '.hn-si span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}'
             '@media (max-width:760px){.hn-logo img{height:38px}.hn-cta{padding:0 .95rem;font-size:.92rem}}[hidden]{display:none!important}</style>')
 # a link to a section: the cards below the fold have no real height until they are drawn, so a plain jump lands
 # short; the jump is made, and made again once the page has settled if it missed
@@ -166,10 +178,11 @@ HEAD_JS = ('<script>(function(){function jump(el,h){var s=document.getElementByI
 _SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
 _IC_IN = _SVG + '<path d="M15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>'
 _IC_NEW = _SVG + '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>'
+_IC_AI = _SVG + '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>'
 _IC_ME = _SVG + '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
 
 
-def nav_html(hid='', sold=False, parts=False, base='', equip=False):
+def nav_html(hid='', sold=False, parts=False, base='', equip=False, ai=False):
     """the header's markup. On the home page its links are #sections; on another page (the parts page) `base` is
     the site's address, so the same links lead back to the home page's sections."""
     # "cars of Egypt / of Saudi Arabia" stay inside the showroom: they set its country switch (?mk= is the showroom's
@@ -187,10 +200,11 @@ def nav_html(hid='', sold=False, parts=False, base='', equip=False):
             f'<a href="{base}#request">اطلب عربية</a>' + pl + f'<a href="{base}#track" id="heroTrack"' + hid + f'>تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع</a></div>'
             # "sign in" and "new account"; "my account" in their place for a signed-in visitor. The mark is set
             # by the one line right after the header, before the page is first drawn, so nothing flickers.
+            + (f'<a class="hn-ai" href="{base}advisor/">{_IC_AI}<span>رشّحلي عربية</span></a>' if ai else '') +
             f'<a class="hn-ac hn-si" href="{base}login/">{_IC_IN}<span>دخول</span></a>'
             f'<a class="hn-ac hn-su" href="{base}register/">{_IC_NEW}حساب جديد</a>'
             f'<a class="hn-ac hn-me" href="{base}account/">{_IC_ME}حسابي</a>'
-            '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + cars
+            '<details class="hn-m"><summary aria-label="القائمة"><span></span></summary><div class="hn-pop">' + (f'<a class="hn-aim" href="{base}advisor/">✦ رشّحلي عربية</a>' if ai else '') + cars
             + f'<a href="{base}#request">اطلب عربية مش معروضة</a>' + pl + f'<a href="{base}#track" class="hn-tr">تتبّع طلبك</a><a href="{base}#about">من نحن</a><a href="{base}#branches">الفروع والتواصل</a></div></details></nav>'
             '<script>if(/(?:^|; )af_u=1/.test(document.cookie))document.documentElement.classList.add("af-in")</script>')
 
@@ -214,7 +228,7 @@ ACCT_JS = ('<script>(function(){var on=/(?:^|; )af_u=1/.test(document.cookie),t=
            'if(!same){try{localStorage.setItem("afandina-favs",JSON.stringify(s));favs.clear();s.forEach(function(x){favs.add(x)});render()}catch(e){}}view()}).catch(view)})})();</script>')
 
 
-def header_ui(t, sold=False, parts=False, equip=False):
+def header_ui(t, sold=False, parts=False, equip=False, ai=False):
     """swap the hero's logo box and buttons for the fixed header; all or nothing"""
     if HEAD_MARK in t:
         return t
@@ -227,7 +241,7 @@ def header_ui(t, sold=False, parts=False, equip=False):
         print('WARN: new header skipped, the old top bar changed', file=sys.stderr)
         return t
     hid = ' hidden=""' if 'id="heroTrack" hidden=""' in old else ''
-    nav = nav_html(hid, sold, parts, '', equip)
+    nav = nav_html(hid, sold, parts, '', equip, ai)
     css = nav_css()
     # outside the hero: the hero clips what is inside it, and a fixed bar must stay on screen down the whole page
     k = t.find('<header class="hero"')

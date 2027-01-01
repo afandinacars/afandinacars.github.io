@@ -60,15 +60,29 @@ async function sha(t) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-// one counter a day per thing; returns how many times it has been counted today, this time included
-async function count(env, what) {
+// one counter a day per thing; returns how many times it has been counted today, this time included.
+// The thing is kept as a hash (a visitor's address is never written down), and once a counter is past its ceiling
+// nothing more is written: the answer is "too many" either way.
+async function count(env, what, cap) {
   const k = "ai/rl/" + today() + "/" + (await sha(what)).slice(0, 24);
   let n = 0;
   const o = await env.ADMIN.get(k);
   if (o) n = Number(await o.text()) || 0;
+  if (n > cap) return n;
   n++;
   await env.ADMIN.put(k, String(n)).catch(() => null);
   return n;
+}
+// the counters of earlier days are cleared by the first question of a new day
+async function sweep(env) {
+  const keep = "ai/rl/" + today() + "/";
+  for (let i = 0; i < 3; i++) {
+    const l = await env.ADMIN.list({ prefix: "ai/rl/", limit: 1000 });
+    const old = l.objects.map(o => o.key).filter(k => !k.startsWith(keep));
+    if (!old.length) return;
+    await env.ADMIN.delete(old);
+    if (!l.truncated) return;
+  }
 }
 
 // ---- every value the model gives is checked here; anything else is dropped ----
@@ -161,8 +175,10 @@ export async function advisor(req, env, path) {
     const q = text(b.q, MAXQ), mk = b.mk === "eg" || b.mk === "sa" ? b.mk : null, prev = b.prev ? clean(b.prev) : null;
     if (q.length < 2) return fail("empty");
     const fx = await rate(env);
-    if (await count(env, "ip|" + ipOf(req)) > DAY_IP) return json({ ok: true, crit: null, by: "off", why: "you", fx });
-    if (await count(env, "all") > DAY_ALL) return json({ ok: true, crit: null, by: "off", why: "day", fx });
+    if (await count(env, "ip|" + ipOf(req), DAY_IP) > DAY_IP) return json({ ok: true, crit: null, by: "off", why: "you", fx });
+    const all = await count(env, "all", DAY_ALL);
+    if (all === 1) await sweep(env).catch(() => null);
+    if (all > DAY_ALL) return json({ ok: true, crit: null, by: "off", why: "day", fx });
     const r = await run(env, q, prev, mk, null);
     return json(r && r.crit ? { ok: true, crit: r.crit, by: "ai", fx } : { ok: true, crit: null, by: "off", why: "model", fx });
   }
@@ -170,8 +186,8 @@ export async function advisor(req, env, path) {
   if (path === "/api/ai/lead") {
     const phone = text(b.phone, 24).replace(/[^\d+]/g, ""), digits = phone.replace(/\D/g, "");
     if (digits.length < 8 || digits.length > 15) return fail("phone");
-    if (await count(env, "leadip|" + ipOf(req)) > LEAD_IP) return fail("slow", 429);
-    if (await count(env, "leadall") > LEAD_ALL) return fail("slow", 429);
+    if (await count(env, "leadip|" + ipOf(req), LEAD_IP) > LEAD_IP) return fail("slow", 429);
+    if (await count(env, "leadall", LEAD_ALL) > LEAD_ALL) return fail("slow", 429);
     const lead = { id: "l" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), at: new Date().toISOString(), phone, name: text(b.name, 60),
       mk: b.mk === "sa" ? "sa" : "eg", q: text(b.q, MAXQ), crit: clean(b.crit),
       picks: (Array.isArray(b.picks) ? b.picks : []).filter(x => typeof x === "string" && /^[A-Za-z0-9-]{3,40}$/.test(x)).slice(0, 6) };

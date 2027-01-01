@@ -48,7 +48,7 @@ def footer(site):
 
 def page(site, sold=False):
     import datetime, extras
-    nav = extras.nav_html(' hidden=""', sold, True, site, True).replace(f'<a href="{site}parts/">', f'<a href="{site}parts/" aria-current="page">')
+    nav = extras.nav_html(' hidden=""', sold, True, site, True, True).replace(f'<a href="{site}parts/">', f'<a href="{site}parts/" aria-current="page">')
     ld = {"@context": "https://schema.org", "@type": "WebPage", "name": "قطع غيار — أفندينا موتورز", "url": site + "parts/", "inLanguage": "ar",
           "isPartOf": {"@type": "WebSite", "name": "أفندينا موتورز", "url": site}}
     desc = "اطلب قطعة غيار لعربيتك من أفندينا موتورز: اكتب رقم الشاسيه ووصف العربية والقطعة المطلوبة، وابعت الطلب على واتساب ونرد عليك بالتوفر والسعر."
