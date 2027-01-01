@@ -18,8 +18,11 @@
 // The pound/dollar rate (a visitor in Egypt thinks in pounds, the site's Egypt prices are in dollars) is read once a
 // day from open.er-api.com and only used to read the budget; it is never used to show a car's price.
 const SITE = "https://afandinacars.com";
-const MAXQ = 600, DAY_IP = 20, DAY_ALL = 600, LEAD_IP = 4, LEAD_ALL = 300, INBOX = "leads/inbox.json", KEEP = 300;
-const DEFAULT_MODELS = "@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+// DAY_ALL: a question costs about 45 of the 10,000 free units a day with the first model below, so about 220 fit
+const MAXQ = 600, DAY_IP = 20, DAY_ALL = 210, LEAD_IP = 4, LEAD_ALL = 300, INBOX = "leads/inbox.json", KEEP = 300;
+// chosen on 2027-01-01 from six models, on 16 requests in Egyptian and Saudi Arabic and English (50 of 51 wishes
+// read right, 1.4 s). Models that "think" first (gemma-4, glm-4.7) are too slow and too dear for this.
+const DEFAULT_MODELS = "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/mistralai/mistral-small-3.1-24b-instruct";
 
 const BODY = ["suv", "sedan", "van", "pickup"], FUEL = ["petrol", "hybrid", "ev", "diesel"], CUR = ["EGP", "USD", "SAR"];
 const USE = ["family", "economy", "luxury", "performance", "offroad", "city", "business", "comfort"];
@@ -116,6 +119,8 @@ async function run(env, q, prev, mk, only) {
       const use = r && r.usage ? { in: r.usage.prompt_tokens, out: r.usage.completion_tokens } : null;
       const raw = typeof r === "string" ? r : (r && (r.response ?? (r.result && r.result.response) ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) ?? r.output_text)) ?? r;
       const crit = clean(firstObject(raw));
+      // "four-wheel drive" said outright is a feature he wants, even when the model files it under rough roads only
+      if (crit && /رباعي|4x4|4wd|\bawd\b/i.test(q) && !crit.want.includes("awd") && !/مش عايز|ما ابي|بدون|من غير/.test(q)) crit.want.push("awd");
       if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
       if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model, use };
     } catch (e) { if (only) return { crit: null, raw: "ERR " + String(e && e.message || e).slice(0, 300), model }; }
