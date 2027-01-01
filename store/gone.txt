@@ -457,3 +457,17 @@ car/cmya4ksq2qif/ cars/kia/sorento/
 car/cmya4tj5nwfq/ cars/kia/sorento/
 car/cmyaa87n6q21/ cars/kia/seltos/
 car/cmyacazk05z1/ cars/kia/seltos/
+car/cmxjmu4eqzfl/ cars/kia/k8/
+car/cmxwm1tjol0u/ cars/hyundai/grandeur/
+car/cmy6eudxugkr/ cars/hyundai/santa-fe/
+car/cmy6g06wekfk/ cars/hyundai/santa-fe/
+car/cmy6manhzg8z/ cars/bmw/3-series/
+car/cmy7yr0vtvwk/ cars/hyundai/grandeur/
+car/cmya9rriticz/ cars/kia/ev9/
+car/cmyabdnqrseo/ cars/kia/seltos/
+car/cmyacpccblx3/ cars/kia/seltos/
+car/cmybs5i2r3e6/ cars/kia/k9/
+car/cmybsxhfzcn0/ cars/mercedes-benz/gls-class/
+car/cmybzwgyagm7/ cars/kia/k8/
+cars/kia/ev9/2024/ cars/kia/ev9/
+saudi/kia/ev9/2024/ saudi/kia/ev9/
