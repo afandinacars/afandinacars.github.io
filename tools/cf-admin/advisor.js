@@ -31,7 +31,7 @@ const SORT = ["cheapest", "newest", "lowest_km", "best_value"];
 const PROMPT = `You read one message from a customer of a used-car showroom (cars imported from Korea, sold in Egypt and Saudi Arabia) and return ONLY a JSON object of what he wants. The message is usually Egyptian or Saudi Arabic, sometimes English. Never answer the customer, never add text outside the JSON.
 
 Input is JSON: {"market_selected": "eg"|"sa"|null, "previous": object|null, "message": string}.
-If "previous" is given, the message CHANGES or ADDS to it: start from previous, apply the message, return the full updated object. "أي ماركة"/"مش فارقة" clears that field. If previous is null, start empty.
+If "previous" is given, the message usually CHANGES or ADDS to it: start from previous, apply the message, return the full updated object. "أي ماركة"/"مش فارقة" clears that field. But if the message is a complete request of its own (it names a kind of car or a make together with a budget or a use, with no word like "خليها"/"كمان"/"بس"), forget previous and start empty. If previous is null, start empty.
 
 Return exactly these keys (use null or [] when the customer did not say):
 {"mk": "eg"|"sa"|null,            // country of delivery: Egypt (مصر, جنيه, القاهرة...) or Saudi (السعودية, ريال, الرياض, جدة...). Unsaid -> null.
@@ -99,6 +99,9 @@ export function clean(o) {
   if (c.year_min !== null && c.year_max !== null && c.year_min > c.year_max) { const t = c.year_min; c.year_min = c.year_max; c.year_max = t; }
   return c;
 }
+// did the model read anything at all out of the sentence?
+const said = c => c.mk || c.budget_max !== null || c.budget_min !== null || c.seats !== null || c.year_min !== null || c.year_max !== null || c.km_max !== null || c.sort
+  || c.body.length || c.fuel.length || c.brands.length || c.models.length || c.avoid.length || c.use.length || c.want.length || c.color.length;
 function firstObject(text) {
   if (text && typeof text === "object") return text;
   const s = String(text || ""), a = s.indexOf("{");
@@ -122,7 +125,7 @@ async function run(env, q, prev, mk, only) {
       const r = await env.AI.run(model, { messages: [{ role: "system", content: PROMPT }, { role: "user", content: user }], max_tokens: 500, temperature: 0.1 });
       const raw = typeof r === "string" ? r : (r && (r.response ?? (r.result && r.result.response) ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) ?? r.output_text)) ?? r;
       const crit = clean(firstObject(raw));
-      if (crit) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model };
+      if (crit && (prev || said(crit))) return { crit, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model };
       if (only) return { crit: null, raw: typeof raw === "string" ? raw.slice(0, 1500) : raw, model };
     } catch (e) { if (only) return { crit: null, raw: "ERR " + String(e && e.message || e).slice(0, 300), model }; }
   }
