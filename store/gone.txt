@@ -500,3 +500,4 @@ car/cmya7wq1vp0p/ cars/hyundai/sonata/
 car/cmya8qg31jcy/ cars/hyundai/sonata/
 car/cmyc441uppuq/ cars/mercedes-benz/glc-class/
 car/cmyc50jb4c2c/ cars/genesis/gv80/
+privacy/
