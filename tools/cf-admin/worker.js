@@ -19,6 +19,10 @@
 //                               results, with the owner's Apify token (a Worker secret, APIFY_TOKEN, set by the owner)
 //   GET /admin/fetch?u=         one Encar photo, passed through (ci.encar.com only)
 //   /api/acct/*                 customer accounts for the public site: see account.js
+//   /api/ai/*                   the car adviser on the public site (reads a visitor's wish, keeps a number he leaves):
+//                               see advisor.js
+//   GET|DELETE /admin/leads     the numbers visitors left with the adviser, for the dashboard's customer requests
+//   POST /admin-job/ai-test     one question to one named model, to compare models; returns what it understood
 //   GET /admin-job/photos       (weekly cleanup, tools/admin_prune.py) what the photo store holds, 1000 a page
 //   GET|PUT /admin-job/state    the cleanup's own notes: which photos it found unused, and since when
 //   POST /admin-job/prune       deletes the photo files named in the body (at most 1000) from the photo store. The
@@ -28,6 +32,7 @@
 // deletes from it.
 import SHIM from "./shim.txt";
 import { account } from "./account.js";
+import { advisor, leads, aiTest } from "./advisor.js";
 const REPO = "afandinacars/afandinacars.github.io";
 const SEED = /^index\.html\.gz$/;
 const MAX = 30 * 1024 * 1024, PHOTO_MAX = 12 * 1024 * 1024;
@@ -160,6 +165,19 @@ export default {
       catch (e) { return json({ error: "server" }, 500); }
     }
 
+    // the car adviser (advisor.js): public too
+    if (path.startsWith("/api/ai/")) {
+      try { return await advisor(req, env, path); }
+      catch (e) { return json({ error: "server" }, 500); }
+    }
+    if (path === "/admin-job/ai-test") {
+      const no = await job(req);
+      if (no) return json({ out: "nopass", why: no }, 403);
+      if (req.method !== "POST") return txt("", 405);
+      try { return await aiTest(req, env); }
+      catch (e) { return json({ out: "error", why: String(e && e.message || e).slice(0, 200) }, 500); }
+    }
+
     if (path.startsWith("/admin-seed/")) {
       if (req.method !== "PUT") return txt("", 405);
       const n = path.slice(12), sha = u.searchParams.get("sha") || "";
@@ -259,6 +277,11 @@ export default {
       if (!ours(req)) return json({ out: "notours" }, 403);
       let q; try { q = await req.json(); } catch (e) { return json({ out: "bad" }, 400); }
       return apify(env, String(q && q.tool || ""), (q && q.input) || {});
+    }
+    if (path === "/admin/leads") {
+      if (req.method !== "GET" && req.method !== "DELETE") return txt("", 405);
+      if (req.method === "DELETE" && !ours(req)) return json({ out: "notours" }, 403);
+      return leads(req, env, u);
     }
     if (req.method !== "GET" && req.method !== "HEAD") return txt("", 405);
 

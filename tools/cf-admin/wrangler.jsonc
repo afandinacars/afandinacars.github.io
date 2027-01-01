@@ -5,10 +5,14 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "afandinacars.com/admin*", "zone_name": "afandinacars.com" }, { "pattern": "afandinacars.com/api/acct/*", "zone_name": "afandinacars.com" }],
+  "routes": [{ "pattern": "afandinacars.com/admin*", "zone_name": "afandinacars.com" }, { "pattern": "afandinacars.com/api/acct/*", "zone_name": "afandinacars.com" },
+             { "pattern": "afandinacars.com/api/ai/*", "zone_name": "afandinacars.com" }],
   "r2_buckets": [{ "binding": "ADMIN", "bucket_name": "afandina-admin" }, { "binding": "PHOTOS", "bucket_name": "afandina-photos" }],
   "rules": [{ "type": "Text", "globs": ["**/*.txt"], "fallthrough": true }],
+  // Workers AI, for the car adviser (advisor.js). On the free plan a call beyond the day's allowance fails; it never costs money.
+  "ai": { "binding": "AI" },
   // Cloudflare Access: the team's address and the application's audience tag. Empty = nobody gets in.
   // GOOGLE_CLIENT_ID: the public id of the site's "Sign in with Google" client; empty = that button is off.
-  "vars": { "GOOGLE_CLIENT_ID": "471280730083-2iao98s71md86a8r5gecas4icmgcldjl.apps.googleusercontent.com", "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
+  // AI_MODELS: the models the adviser tries, in order.
+  "vars": { "AI_MODELS": "@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast", "GOOGLE_CLIENT_ID": "471280730083-2iao98s71md86a8r5gecas4icmgcldjl.apps.googleusercontent.com", "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
 }
