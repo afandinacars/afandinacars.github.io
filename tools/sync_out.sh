@@ -17,7 +17,7 @@ git config user.email >/dev/null 2>&1 || git config user.email noreply@anthropic
 paths=()
 stage() {
   paths=()
-  for p in index.html assets/cars assets/notes.json car cars saudi egypt en sold feed parts equipment advisor login register account sitemap.xml robots.txt sw.js store; do
+  for p in index.html assets/cars assets/notes.json car cars saudi egypt en sold feed parts equipment advisor login register account reset sitemap.xml robots.txt sw.js store; do
     if [ -e "$p" ]; then paths+=("$p"); fi
   done
   git add -A -- "${paths[@]}"
@@ -62,3 +62,5 @@ if [ "$mode" = direct ]; then
 fi
 echo "photos: $count new, sent $mode$( [ "$failed_count" -gt 0 ] && echo ", $failed_count of them through git instead" || true)"
 bash tools/cf_publish.sh
+# 4. customers who asked to be told about a price drop get their e-mail (needs the mail key on the Worker; harmless without it)
+python3 -I tools/price_mail.py . || true

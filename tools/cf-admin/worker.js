@@ -31,7 +31,7 @@
 // The private bucket (afandina-admin) has no public address. This Worker lists only its rejected/ folder and never
 // deletes from it.
 import SHIM from "./shim.txt";
-import { account } from "./account.js";
+import { account, priceDrops } from "./account.js";
 import { advisor, leads, aiTest } from "./advisor.js";
 const REPO = "afandinacars/afandinacars.github.io";
 const SEED = /^index\.html\.gz$/;
@@ -191,6 +191,13 @@ export default {
       const c = await customers(env, 0), test = x => /^zz-test-[^@]*@afandinacars\.com$/.test(x.email);
       if (req.method === "DELETE") { const k = c.list.filter(test).map(x => x.key); if (k.length) await env.ADMIN.delete(k); return json({ deleted: k.length }); }
       return json({ total: c.total, rows: c.list.map(x => ({ created: x.created, seen: x.seen, by: x.by, test: test(x), favs: x.favs.length })) });
+    }
+    // the price-drop e-mails (tools/price_mail.py after a site update)
+    if (path === "/admin-job/drops") {
+      if (await job(req)) return txt("", 403);
+      if (req.method !== "POST") return txt("", 405);
+      try { return json(await priceDrops(env, await req.json())); }
+      catch (e) { return json({ out: "error", why: String(e && e.message || e).slice(0, 200) }, 500); }
     }
     if (path === "/admin-job/ai-test") {
       const no = await job(req);

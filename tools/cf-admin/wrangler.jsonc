@@ -14,5 +14,5 @@
   // Cloudflare Access: the team's address and the application's audience tag. Empty = nobody gets in.
   // GOOGLE_CLIENT_ID: the public id of the site's "Sign in with Google" client; empty = that button is off.
   // AI_MODELS: the models the adviser tries, in order.
-  "vars": { "AI_MODELS": "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/mistralai/mistral-small-3.1-24b-instruct", "GOOGLE_CLIENT_ID": "471280730083-2iao98s71md86a8r5gecas4icmgcldjl.apps.googleusercontent.com", "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
+  "vars": { "MAIL_FROM": "أفندينا موتورز <no-reply@afandinacars.com>", "AI_MODELS": "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/mistralai/mistral-small-3.1-24b-instruct", "GOOGLE_CLIENT_ID": "471280730083-2iao98s71md86a8r5gecas4icmgcldjl.apps.googleusercontent.com", "ACCESS_TEAM": "raspy-cake-d4c8.cloudflareaccess.com", "ACCESS_AUD": "4b69833bd5e97716abda03d18c5b552300d7af5b92536cac8382adc9e4d109bb" }
 }

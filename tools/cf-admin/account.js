@@ -8,6 +8,14 @@
 //   PUT    /api/acct/data       {favs?, alerts?, notify?, name?, phone?}
 //   POST   /api/acct/password   {old, password}
 //   POST   /api/acct/delete     {password?}    the customer deletes the account and everything in it
+//   POST   /api/acct/forgot     {email}        e-mails a reset link (the answer is the same whether or not the address exists)
+//   POST   /api/acct/reset      {token, password}   sets a new password from that link and signs in
+//   GET    /api/acct/mail       {on: true|false}  whether the site can send e-mail (the pages hide "forgot" until it can)
+//
+// E-mail goes through Resend (https://resend.com) when the secret RESEND_KEY is set on the Worker (the owner enters it
+// in the Cloudflare dashboard; it is never in this repository) and MAIL_FROM names the sender on a domain verified
+// there. Without the key nothing is sent and "forgot" answers {error:"mailoff"}.
+//   acct/reset/<sha256(token)>  a reset request: who, until when (one hour, one use)
 //
 // Everything is kept in the private bucket (the one the dashboard lives in), under acct/:
 //   acct/secret                 the key that signs sign-in cookies, made here the first time it is needed
@@ -154,6 +162,56 @@ async function googleEmail(token, clientId) {
   return { email: normEmail(p.email), name: clean(p.name, 80), sub: String(p.sub || "") };
 }
 
+// ---- e-mail ----
+export const mailOn = env => !!(env.RESEND_KEY && env.MAIL_FROM);
+export async function sendMail(env, to, subject, html, text) {
+  if (!mailOn(env)) return false;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, html, text }) });
+  return r.ok;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// one look for every e-mail the site sends: dark header, one button, plain words
+export function mailHtml(title, lines, btn, href, foot) {
+  return `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;background:#f3f4f6;font-family:Tahoma,Arial,sans-serif;color:#1c1c1c"><div style="max-width:560px;margin:0 auto;padding:24px 14px">
+<div style="background:#002838;color:#F1CB72;border-radius:14px 14px 0 0;padding:16px 20px;font-weight:700;font-size:18px">أفندينا موتورز</div>
+<div style="background:#fff;border-radius:0 0 14px 14px;padding:22px 20px;line-height:1.8;font-size:16px"><h1 style="font-size:20px;margin:0 0 10px">${esc(title)}</h1>${lines.map(l => `<p style="margin:0 0 10px">${esc(l)}</p>`).join("")}
+${btn ? `<p style="margin:18px 0"><a href="${esc(href)}" style="display:inline-block;background:#E9B949;color:#3A2A05;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:999px">${esc(btn)}</a></p><p style="font-size:13px;color:#666;direction:ltr;text-align:left;word-break:break-all">${esc(href)}</p>` : ""}
+<p style="font-size:13px;color:#666;margin:18px 0 0">${esc(foot || "")}</p></div></div></body></html>`;
+}
+
+// the price-drop e-mails, called by tools/price_mail.py after a site update with store/drops.json. For every dropped car,
+// every customer holding an alert on it gets one mail per new price (acct/sent/<car>/<price> remembers it). Reads every
+// account, so it is for a job, not a page; the accounts are 15 today, and it stops at 2,000 reads a run.
+export async function priceDrops(env, body) {
+  if (!mailOn(env)) return { out: "mailoff", mailed: 0 };
+  const drops = Array.isArray(body && body.drops) ? body.drops.filter(d => d && ID.test(String(d.id || ""))).slice(0, 200) : [];
+  if (!drops.length) return { out: "ok", mailed: 0, drops: 0 };
+  const want = new Map(drops.map(d => [d.id, d]));
+  const all = []; let cursor;
+  for (let i = 0; i < 3; i++) { const l = await env.ADMIN.list({ prefix: "acct/u/", limit: 1000, cursor }); all.push(...l.objects); if (!l.truncated) break; cursor = l.cursor; }
+  let mailed = 0, skipped = 0;
+  const money = (v, cur) => Number(v).toLocaleString("en-US") + " " + ({ EGP: "جنيه", USD: "دولار", SAR: "ريال" }[cur] || cur || "");
+  for (const o of all.slice(0, 2000)) {
+    const r = await env.ADMIN.get(o.key), u = r ? await r.json().catch(() => null) : null;
+    if (!u || !u.email || !Array.isArray(u.alerts) || !u.alerts.length) continue;
+    const mine = u.alerts.map(id => want.get(id)).filter(Boolean);
+    for (const d of mine) {
+      const p = d.eg || d.sa; if (!p) continue;
+      const sk = "acct/sent/" + d.id + "/" + p[0] + "/" + (await sha(u.email)).slice(0, 16);
+      if (await env.ADMIN.head(sk)) { skipped++; continue; }
+      const href = SITE + "/car/" + d.id + "/", both = d.eg && d.sa;
+      const lines = [(u.name ? u.name + "، " : "") + "سعر " + (d.title || "العربية") + " اللي طلبت نبلّغك عنها نزل.",
+        ...(both ? ["في مصر: " + money(d.eg[0], d.eg[1]) + " بدل " + money(d.eg[2], d.eg[1]) + ".", "في السعودية: " + money(d.sa[0], "SAR") + " بدل " + money(d.sa[2], "SAR") + "."] : ["السعر دلوقتي " + money(p[0], p[1]) + " بدل " + money(p[2], p[1]) + "."]),
+        "العربية واحدة، وأول واحد يحجز ياخدها."];
+      const ok = await sendMail(env, u.email, "▼ سعر " + (d.title || "العربية") + " نزل — أفندينا موتورز",
+        mailHtml("السعر نزل", lines, "شوف العربية", href, "وصلك الإيميل ده لأنك طلبت تنبيه السعر لهذه العربية من حسابك في afandinacars.com. تقدر تشيل التنبيه من صفحة حسابي."), lines.join("\n") + "\n" + href);
+      if (ok) { mailed++; await env.ADMIN.put(sk, "1"); }
+    }
+  }
+  return { out: "ok", mailed, skipped, drops: drops.length };
+}
+
 export async function account(req, env, path) {
   const m = req.method;
   if (m !== "GET") {
@@ -191,6 +249,42 @@ export async function account(req, env, path) {
     const good = await checkPw(b.password, r && r.u.pw ? r.u.pw : { s: "AAAAAAAAAAAAAAAAAAAAAA", h: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", i: ITER });
     if (!r || !r.u.pw || !good) return fail("wrong", 401);
     return out({ ok: true, me: view(r.u) }, 200, await cookieFor(env, r.u));
+  }
+
+  if (path === "/api/acct/mail" && m === "GET") return out({ on: mailOn(env) });
+
+  if (path === "/api/acct/forgot" && m === "POST") {
+    if (!mailOn(env)) return fail("mailoff", 503);
+    const email = normEmail(b.email);
+    if (!okEmail(email)) return fail("email");
+    // three a day for one address, twenty an hour for one connection
+    if (await tooMany(env, "fgt|" + email, 3, DAY) || await tooMany(env, "fgtip|" + ipOf(req), 20, 3600)) return fail("slow", 429);
+    const k = await userKey(email), r = await load(env, k);
+    // the answer is the same whether or not the address has an account; the mail goes only where one exists
+    if (r) {
+      const token = b64u(crypto.getRandomValues(new Uint8Array(24)));
+      await env.ADMIN.put("acct/reset/" + await sha(token), JSON.stringify({ k, until: Date.now() + 3600e3 }), { httpMetadata: { contentType: "application/json" } });
+      const href = SITE + "/reset/?t=" + token;
+      const lines = ["حد طلب تغيير كلمة السر لحسابك في أفندينا موتورز (" + email + ").", "لو كنت إنت، دوس على الزر ده خلال ساعة:", r.u.pw ? "" : "حسابك ده معمول بجوجل من غير كلمة سر؛ الزر هيخلّيك تعمل واحدة، والدخول بجوجل هيفضل شغال."].filter(Boolean);
+      await sendMail(env, email, "تغيير كلمة السر — أفندينا موتورز", mailHtml("تغيير كلمة السر", lines, "اعمل كلمة سر جديدة", href, "لو ما طلبتش ده، سيب الإيميل زي ما هو وكلمة السر هتفضل زي ما هي."),
+        lines.join("\n") + "\n" + href + "\n\nلو ما طلبتش ده، سيب الإيميل زي ما هو.");
+    }
+    return out({ ok: true });
+  }
+
+  if (path === "/api/acct/reset" && m === "POST") {
+    if (typeof b.token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(b.token)) return fail("link");
+    if (!okPassword(b.password)) return fail("password");
+    if (await tooMany(env, "rstip|" + ipOf(req), 30, 3600)) return fail("slow", 429);
+    const rk = "acct/reset/" + await sha(b.token), o = await env.ADMIN.get(rk);
+    let t = null; try { t = o ? JSON.parse(await o.text()) : null; } catch (e) { }
+    if (!t || !(t.until > Date.now())) { if (o) await env.ADMIN.delete(rk); return fail("link"); }
+    const r = await load(env, t.k);
+    if (!r) { await env.ADMIN.delete(rk); return fail("link"); }
+    const u = Object.assign({}, r.u, { pw: await makePw(b.password), ver: (r.u.ver || 1) + 1 });
+    if (!await save(env, t.k, u, r.etag)) return fail("busy", 503);
+    await env.ADMIN.delete(rk);
+    return out({ ok: true, me: view(u) }, 200, await cookieFor(env, u));
   }
 
   if (path === "/api/acct/google" && m === "POST") {

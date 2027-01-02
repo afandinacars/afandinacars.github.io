@@ -32,7 +32,8 @@ ICON = {'in': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 # what the service's short answers mean, in the customer's words
 ERR = {"email": "اكتب الإيميل صح، مثلاً name@gmail.com.", "password": "كلمة السر لازم تكون 8 حروف أو أكتر.", "exists": "الإيميل ده عليه حساب قبل كده. سجّل دخول بيه.",
        "wrong": "الإيميل أو كلمة السر مش مظبوطين.", "slow": "محاولات كتير ورا بعض. استنى ساعة وجرّب تاني.", "signin": "سجّل دخولك الأول.",
-       "off": "الدخول بجوجل مش متاح دلوقتي.", "busy": "حصل ضغط، جرّب تاني بعد لحظة.", "net": "مفيش اتصال بالنت، أو الخدمة مش بترد. جرّب تاني."}
+       "off": "الدخول بجوجل مش متاح دلوقتي.", "busy": "حصل ضغط، جرّب تاني بعد لحظة.", "net": "مفيش اتصال بالنت، أو الخدمة مش بترد. جرّب تاني.",
+       "mailoff": "استعادة كلمة السر مش متاحة دلوقتي. كلمنا على واتساب ونساعدك.", "link": "الرابط ده انتهى أو اتستخدم قبل كده. اطلب رابط جديد."}
 # shared by the three pages: one request to the service, and where to go after signing in (this site only)
 JS = ('<script>var AF=(function(){var E=' + json.dumps(ERR, ensure_ascii=False) + ';function api(m,p,b){return fetch("/api/acct/"+p,{method:m,credentials:"same-origin",headers:m==="GET"?{}:{"content-type":"application/json"},body:m==="GET"?void 0:JSON.stringify(b||{})})'
       '.then(function(r){return r.json().then(function(j){j.status=r.status;return j},function(){return{error:"net",status:r.status}})},function(){return{error:"net",status:0}})}'
@@ -85,8 +86,15 @@ def login(site, sold, cid):
 <label>الإيميل<input id="email" class="ltr" type="email" inputmode="email" autocomplete="username" required></label>
 <label>كلمة السر<span class="pw"><input id="pass" class="ltr" type="password" autocomplete="current-password" required><button type="button">إظهار</button></span></label>
 <button class="go gold" type="submit">تسجيل الدخول</button>
-<p class="alt">معندكش حساب؟ <a href="{site}register/" id="alt">اعمل حساب جديد</a></p></form>{g}'''
+<p class="alt">معندكش حساب؟ <a href="{site}register/" id="alt">اعمل حساب جديد</a></p>
+<p class="alt" id="fgw" hidden><a href="#forgot" id="fg">نسيت كلمة السر؟</a></p></form>
+<form class="card sm" id="ff" hidden novalidate><h2 style="margin:0 0 8px;font-size:1.15rem">استعادة كلمة السر</h2><p class="mut">اكتب إيميل حسابك وهنبعتلك رابط صالح لساعة تعمل بيه كلمة سر جديدة.</p><p class="msg" id="fmsg" role="alert"></p>
+<label>الإيميل<input id="femail" class="ltr" type="email" inputmode="email" autocomplete="username" required></label><button class="go gold" type="submit">ابعتلي الرابط</button></form>{g}'''
     script = '''<script>AF.eye();(function(){var q=location.search;if(q)document.getElementById("alt").href+=q;AF.api("GET","me").then(function(j){if(j.me)location.replace(AF.next())});
+AF.api("GET","mail").then(function(j){if(j.on){document.getElementById("fgw").hidden=false;if(location.hash==="#forgot")document.getElementById("ff").hidden=false}});
+var ff=document.getElementById("ff"),fm=document.getElementById("fmsg");document.getElementById("fg").addEventListener("click",function(e){e.preventDefault();ff.hidden=false;document.getElementById("femail").value=document.getElementById("email").value;document.getElementById("femail").focus()});
+ff.addEventListener("submit",function(e){e.preventDefault();var em=document.getElementById("femail").value.trim(),b=ff.querySelector(".go");if(!/^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$/.test(em)){AF.say(fm,{error:"email"});return}
+b.disabled=true;AF.api("POST","forgot",{email:em}).then(function(j){b.disabled=false;if(j.error){AF.say(fm,j);return}AF.say(fm,null,"لو الإيميل ده عليه حساب، هيوصلك رابط خلال دقايق. بص في الرسائل غير المرغوبة كمان.")})});
 var f=document.getElementById("f"),m=document.getElementById("msg"),b=f.querySelector(".go");f.addEventListener("submit",function(e){e.preventDefault();var em=document.getElementById("email").value.trim(),p=document.getElementById("pass").value;
 if(!em||!p){AF.say(m,{error:"wrong"});return}b.disabled=true;AF.api("POST","login",{email:em,password:p}).then(function(j){b.disabled=false;if(j.error){AF.say(m,j);return}
 var mine=AF.favs();if(mine.length)AF.api("PUT","data",{addFavs:mine}).then(function(k){AF.keep(k.me||j.me);location.replace(AF.next())});else{AF.keep(j.me);location.replace(AF.next())}})})})();</script>'''
@@ -118,12 +126,27 @@ b.disabled=true;AF.api("POST","register",{email:em,password:p,name:$("name").val
     return _shell(site, sold, 'register/', 'حساب جديد', 'اعمل حساب في أفندينا موتورز: مفضلتك وتنبيهات الأسعار والعروض.', body, script)
 
 
+def reset(site, sold):
+    body = f'''<div class="hd"><div class="tile">{ICON['in']}</div><h1>كلمة سر جديدة</h1><p>اكتب كلمة السر الجديدة لحسابك.</p></div>
+<form class="card sm" id="f" novalidate><p class="msg" id="msg" role="alert"></p><input type="text" autocomplete="username" id="un" hidden>
+<label>كلمة السر الجديدة <small>8 حروف أو أكتر</small><span class="pw"><input id="pass" class="ltr" type="password" autocomplete="new-password" minlength="8" required><button type="button">إظهار</button></span></label>
+<label>تأكيد كلمة السر<span class="pw"><input id="pass2" class="ltr" type="password" autocomplete="new-password" required><button type="button">إظهار</button></span></label>
+<button class="go gold" type="submit">حفظ والدخول</button>
+<p class="alt"><a href="{site}login/#forgot">اطلب رابط جديد</a></p></form>'''
+    script = '''<script>AF.eye();(function(){var $=function(i){return document.getElementById(i)},f=$("f"),m=$("msg"),b=f.querySelector(".go"),t=new URLSearchParams(location.search).get("t")||"";
+if(!/^[A-Za-z0-9_-]{20,64}$/.test(t)){AF.say(m,{error:"link"});b.disabled=true}
+f.addEventListener("submit",function(e){e.preventDefault();var p=$("pass").value;if(p.length<8){AF.say(m,{error:"password"});$("pass").focus();return}
+if(p!==$("pass2").value){m.className="msg bad";m.textContent="كلمة السر وتأكيدها مش زي بعض.";$("pass2").focus();return}
+b.disabled=true;AF.api("POST","reset",{token:t,password:p}).then(function(j){if(j.error){b.disabled=j.error==="link";AF.say(m,j);return}AF.keep(j.me);AF.say(m,null,"اتحفظت. بندخّلك…");setTimeout(function(){location.replace("/account/")},600)})})})();</script>'''
+    return _shell(site, sold, 'reset/', 'كلمة سر جديدة', 'اعمل كلمة سر جديدة لحسابك في أفندينا موتورز.', body, script)
+
+
 def account(site, sold):
     body = f'''<div class="hd"><div class="tile">{ICON['me']}</div><h1 id="hi">حسابي</h1><p id="who" class="ltr" style="text-align:center"></p></div>
 <p class="msg card sm" id="msg" role="status" style="margin:0 auto 16px"></p>
 <div id="all" hidden>
 <section class="card sm"><h2>المفضلة</h2><p class="mut" id="fn"></p><ul class="cl" id="fl"></ul><a class="go line" href="{site}?fav=1#cars" style="text-decoration:none">افتح المفضلة في المعرض</a></section>
-<section class="card sm" hidden><h2>تنبيهات السعر</h2><p class="mut" id="an"></p><ul class="cl" id="al"></ul></section>
+<section class="card sm" id="ac" hidden><h2>تنبيهات السعر</h2><p class="mut" id="an"></p><ul class="cl" id="al"></ul></section>
 <section class="card sm"><h2>بلّغني بالجديد</h2><label class="chk"><input type="checkbox" id="n1">عروض أفندينا</label><label class="chk"><input type="checkbox" id="n2">عربيات المزاد</label></section>
 <form class="card sm" id="pf" novalidate><h2>بياناتي</h2><label>الاسم<input id="name" autocomplete="name" maxlength="80"></label><label>رقم الموبايل <small>اختياري</small><input id="tel" class="ltr" type="tel" inputmode="tel" autocomplete="tel" maxlength="24"></label><button class="go line" type="submit">حفظ</button></form>
 <form class="card sm" id="wf" novalidate><h2 id="wt">تغيير كلمة السر</h2><input type="text" autocomplete="username" id="un" hidden>
@@ -138,12 +161,12 @@ function list(ul,arr,drop){ul.textContent="";arr.slice(0,40).forEach(function(id
 function show(){$("all").hidden=false;$("hi").textContent=me.name?"أهلاً "+me.name:"حسابي";$("who").textContent=me.email;$("un").value=me.email;
 $("fn").textContent=me.favs.length?"عندك "+me.favs.length+" عربية في المفضلة.":"لسه مفيش عربيات في المفضلة. دوس على القلب اللي على أي عربية في المعرض.";
 list($("fl"),me.favs,function(id){put({favs:me.favs.filter(function(x){return x!==id})})});
-$("an").textContent=me.alerts.length?"هنبلّغك لو سعر العربيات دي نزل:":"مفيش تنبيهات. افتح أي عربية ودوس «بلّغني لو السعر نزل».";
+$("an").textContent=me.alerts.length?"هنبلّغك لو سعر العربيات دي نزل:":"مفيش تنبيهات. افتح أي عربية ودوس «بلّغني لو السعر نزل بالإيميل».";
 list($("al"),me.alerts,function(id){put({dropAlert:id})});
 $("n1").checked=me.notify.offers;$("n2").checked=me.notify.auction;if(document.activeElement!==$("name"))$("name").value=me.name;if(document.activeElement!==$("tel"))$("tel").value=me.phone;
 $("ol").hidden=!me.hasPassword;$("dl").hidden=!me.hasPassword;$("wt").textContent=me.hasPassword?"تغيير كلمة السر":"اعمل كلمة سر (اختياري)";AF.keep(me)}
 function put(b,ok){return AF.api("PUT","data",b).then(function(j){if(j.error){if(j.status===401){location.replace("/login/?next=/account/");return j}AF.say(m,j);return j}me=j.me;show();if(ok)AF.say(m,null,ok);return j})}
-AF.api("GET","me").then(function(j){if(!j.me){if(j.error){AF.say(m,j);return}location.replace("/login/?next=/account/");return}me=j.me;show()});
+AF.api("GET","me").then(function(j){if(!j.me){if(j.error){AF.say(m,j);return}location.replace("/login/?next=/account/");return}me=j.me;show()});AF.api("GET","mail").then(function(j){if(j.on)$("ac").hidden=false});
 $("n1").addEventListener("change",function(){put({notify:{offers:$("n1").checked,auction:$("n2").checked}},"اتحفظ.")});$("n2").addEventListener("change",function(){put({notify:{offers:$("n1").checked,auction:$("n2").checked}},"اتحفظ.")});
 $("pf").addEventListener("submit",function(e){e.preventDefault();put({name:$("name").value,phone:$("tel").value},"بياناتك اتحفظت.")});
 $("wf").addEventListener("submit",function(e){e.preventDefault();var p=$("np").value;if(p.length<8){AF.say(m,{error:"password"});m.scrollIntoView({block:"center"});return}
@@ -155,9 +178,9 @@ $("del2").addEventListener("click",function(){AF.api("POST","delete",{password:$
 
 
 def write(repo, site, sold=False):
-    """writes the three pages; returns the addresses that belong in the sitemap (none: they are kept out of search)"""
+    """writes the four pages; returns the addresses that belong in the sitemap (none: they are kept out of search)"""
     cid = client_id(repo)
-    for path, text in (('login', login(site, sold, cid)), ('register', register(site, sold, cid)), ('account', account(site, sold))):
+    for path, text in (('login', login(site, sold, cid)), ('register', register(site, sold, cid)), ('account', account(site, sold)), ('reset', reset(site, sold))):
         os.makedirs(os.path.join(repo, path), exist_ok=True)
         open(os.path.join(repo, path, 'index.html'), 'w', encoding='utf-8').write(text)
     return []

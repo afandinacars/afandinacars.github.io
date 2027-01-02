@@ -16,6 +16,14 @@ SA_ONLY_PALISADE=re.compile(r'palisade|팰리세이드|باليسيد|بالسي
 # "K9" must stand alone (K900 is its name abroad), so EV9, Ioniq9 and G90 are not caught
 SA_ONLY_K9=re.compile(r'(?:^|[^a-z0-9])k\s*-?\s*9(?![0-9a-z])|k900|케이\s*9|كي ?9|كيه ?9',re.I)
 SA_ONLY_SANTAFE=re.compile(r'santa\s*-?\s*fe|싼타페|سانتا ?في|سنتافي|سانتافيه',re.I)
+# the car page's "tell me if the price drops": when the visitor is signed in and the site can send e-mail, the link saves an
+# alert in his account (one tap, no WhatsApp); otherwise it stays the WhatsApp message. Car id read from the address.
+_ALJS=('<script>(function(){if(!/(?:^|; )af_u=1/.test(document.cookie))return;var a=document.querySelector("p.al a");if(!a)return;var id=(location.pathname.match(/\\/car\\/([A-Za-z0-9-]+)/)||[])[1];if(!id)return;'
+       'function api(m,p,b){return fetch("/api/acct/"+p,{method:m,credentials:"same-origin",headers:m==="GET"?{}:{"content-type":"application/json"},body:m==="GET"?void 0:JSON.stringify(b)}).then(function(r){return r.json()})}'
+       'Promise.all([api("GET","me"),api("GET","mail")]).then(function(x){var me=x[0].me;if(!me||!x[1].on)return;var on=(me.alerts||[]).indexOf(id)>=0,wa=a.href;'
+       'function draw(){a.textContent=on?"🔔 هنبلّغك بالإيميل لو السعر نزل ✓ (اضغط للإلغاء)":"🔔 بلّغني بالإيميل لو سعر العربية دي نزل";a.href="#";a.style.color=on?"#0B5A34":""}draw();'
+       'a.addEventListener("click",function(e){e.preventDefault();var b=on?{dropAlert:id}:{addAlert:id};api("PUT","data",b).then(function(j){if(j.me){on=(j.me.alerts||[]).indexOf(id)>=0;draw()}else a.href=wa})})}).catch(function(){})})()</script>')
+_DROPS=[]   # cars whose price dropped in this build, for tools/price_mail.py (filled while prices are worked out)
 def _sa_only(c):
     if SA_ONLY.search(str(c.get('brand',''))): return True
     if SA_ONLY_TASMAN.search(str(c.get('model',''))): return True   # the Kia Tasman, likewise
@@ -260,7 +268,7 @@ def _public_inventory(html):
         usd=car+_num(E.get('shipping'))+_num(E.get('clearance'))+_num(E.get('commission'))
         r=_num(E.get('roundTo'),1) or 1; egp=_num(E.get('egpPerUsd'))
         return _int(_r(usd*egp/r)*r) if egp>0 else _int(_r(usd/r)*r)
-    _today=_dt0.date.today()
+    _today=_dt0.date.today(); _DROPS.clear()
     def _dropped(c,krw):
         e=c.get('encar') if isinstance(c.get('encar'),dict) else {}
         old=_num(e.get('prevKrw'))
@@ -319,6 +327,13 @@ def _public_inventory(html):
                 if _o and _eg_p(krw)==c['price'] and _eg_p(_o)>c['price']: c['was']=_eg_p(_o)
         elif mode:
             c['price']=None
+        if c.get('was') or c.get('wsa'):
+            # for the price-drop e-mails (tools/price_mail.py): the car, its public prices now and before. Key = car + new price,
+            # so one drop is mailed once however many builds repeat it
+            _pp=c.get('prices') or {}
+            _DROPS.append({'id':c['id'],'title':' '.join(str(x) for x in (c.get('brand'),c.get('model'),c.get('year')) if x),'at':str(((c.get('encar') or {}) if isinstance(c.get('encar'),dict) else {}).get('priceAt') or '')[:10],
+                'eg':[_pp['eg']['price'],_pp['eg'].get('currency'),c.get('was')] if 'eg' in _pp and c.get('was') else ([c.get('price'),c.get('currency'),c.get('was')] if not _pp and c.get('was') and c.get('currency')!='SAR' else None),
+                'sa':[_pp['sa']['price'],'SAR',c.get('wsa')] if 'sa' in _pp and c.get('wsa') else ([c.get('price'),'SAR',c.get('was')] if not _pp and c.get('was') and c.get('currency')=='SAR' else None)})
         for k in ('krw','auto','encar','kcar','draft'): c.pop(k,None)
         # where a car is bought stays private: neither site is named in the public notes or inspection line
         for k in ('note','inspection'):
@@ -941,7 +956,7 @@ ul.o{{padding-inline-start:1.2rem}}ul.o a{{color:var(--acc)}}footer{{color:var(-
 <body><header><a href="{SITE}">أفندينا موتورز</a>{'<a class="lng ar" href="#en" lang="en">English</a><a class="lng enb" href="#" lang="ar">العربية</a>' if _enb else ''}</header>
 <main>{_cp.gallery(hero,_slides,seo_t)}
 <div class="ar"><h1>{E(" ".join(str(x) for x in [ar or _en,c.get('year')] if x))}<small>{_hs}</small></h1>{('<p class="soldb">العربية دي اتباعت'+((' يوم '+E(_sday)) if _sday else '')+'. تحت هتلاقي المتاح زيها دلوقتي، أو اطلب واحدة زيها ونجيبها لك من كوريا.</p>') if _sold else ''}
-{_kx}<div class="box">{_prh}{_drop}{_dealh}{_al}{_oth}</div>
+{_kx}<div class="box">{_prh}{_drop}{_dealh}{_al}{_oth}</div>{_ALJS if _al else ''}
 {_simh if _sold else ''}{_histh}
 <h2>المواصفات</h2><table>{rows}</table>
 <p class="sum">{_summary(c,ar,where).replace("السعر في مصر","آخر سعر في مصر").replace("السعر في السعودية","آخر سعر في السعودية") if _sold else _summary(c,ar,where)}</p>
@@ -1470,6 +1485,19 @@ TYPES=[("suv","SUV","عربيات SUV","سيارات SUV (جيب)","bd=suv",lamb
        ("low-km","ممشى قليل","عربيات ممشى قليل (أقل من 20 ألف كم)","سيارات ممشى قليل (أقل من 20 ألف كم)","k2=20000",lambda k:isinstance(k.get("km"),(int,float)) and 0<k["km"]<=20000)]
 BUDGETS={"SAR":[100000,150000,200000,300000],"EGP":[1500000,2000000,3000000,4000000],"USD":[20000,25000,30000,40000,50000]}
 def _short(n): return (f"{n/1000000:g} مليون" if n>=1000000 else f"{n//1000} ألف")
+def _offers_page():
+    """/offers/: every car whose price dropped (the same cars the showroom's "▼ السعر نزل" filter shows), newest drop first.
+    The owner's "Afandina offers" section (2027-01-02): a price lower than before IS the offer, so no extra field."""
+    v=[k for k in _cards if k.get("drop")]
+    if not v: return None
+    v.sort(key=lambda k:-(k.get("year") or 0))
+    n=len(v); eg=sum(1 for k in v if 'eg' in k["mk"]); sa=sum(1 for k in v if 'sa' in k["mk"])
+    title=f"عروض أفندينا: {_n(n)} نزل سعرها"; h1="عروض أفندينا — عربيات نزل سعرها"
+    intro=(f"{_nav(n)} نزل سعرها عن أول ما اتعرضت، والسعر القديم والجديد مكتوبين على كل واحدة. "+(f"{_n(eg)} منهم لمصر و{_n(sa)} للسعودية. " if eg and sa else "")
+           +"العرض على العربية نفسها: أول ما تتحجز بيختفي. ولو عملت حساب وطلبت تنبيه على عربية، بنبعتلك إيميل أول ما سعرها ينزل.")
+    faq=[("العروض دي لحد إمتى؟","كل عربية واحدة بس، فالعرض بيفضل لحد ما تتحجز. مفيش تاريخ انتهاء."),("إزاي أعرف لو سعر عربية نزل؟","اعمل حساب على الموقع، وافتح العربية ودوس «بلّغني لو السعر نزل بالإيميل»."),("السعر القديم ده كان سعركم فعلاً؟","أيوه، ده السعر اللي كانت معروضة بيه عندنا قبل آخر تغيير، محسوب بنفس طريقة السعر الحالي.")]
+    _landing("offers/",title,h1,intro,v,[("offers/","عروض أفندينا")],[("egypt/","سيارات للبيع في مصر"),("saudi/","سيارات للبيع في السعودية"),("advisor/","رشّحلي عربية")],faq=faq,alert=False,morehref=SITE+"?drop=1#cars",extra='<p class="intro" style="margin:.4rem 0 0"><a href="'+SITE+'?drop=1#cars" style="color:var(--acc)">شوف العروض جوه المعرض بالفلاتر والأسعار بعملتك ←</a></p>')
+    return "offers/"
 def _type_pages():
     made={}
     for code,base,where in (('eg','egypt/',"مصر"),('sa','saudi/',"السعودية")):
@@ -1568,6 +1596,14 @@ try:
     _pu=_parts.write(repo,SITE,bool(_soldcards)); urls.append(_pu); _lastmod[_pu]="2026-12-31"
 except Exception as _e: print('WARN: parts page skipped:',_e,file=sys.stderr)
 try:
+    _op=_offers_page()
+    if _op: urls.append(SITE+_op); _lastmod[SITE+_op]=str(_dt0.date.today())
+except Exception as _e: print('WARN: offers page skipped:',_e,file=sys.stderr)
+try:
+    os.makedirs(os.path.join(repo,'store'),exist_ok=True)
+    json.dump({'day':str(_dt0.date.today()),'drops':[d for d in _DROPS if d.get('eg') or d.get('sa')]},open(os.path.join(repo,'store','drops.json'),'w',encoding='utf-8'),ensure_ascii=False)
+except Exception as _e: print('WARN: drops file skipped:',_e,file=sys.stderr)
+try:
     import acct_pages as _acct
     for _pu in _acct.write(repo,SITE,bool(_soldcards)): urls.append(_pu); _lastmod[_pu]="2026-12-31"
 except Exception as _e: print('WARN: account pages skipped:',_e,file=sys.stderr)
@@ -1635,6 +1671,16 @@ _hg=[("سيارات للبيع في مصر",[x for x in _landings if x[0].starts
      ("ماركات وارد كوريا",[x for x in _landings if x[0].startswith('cars/')]),
      ("سيارات للبيع في السعودية",[x for x in _landings if x[0].startswith('saudi/')]+_sa_bpages+_sa_city_links)]
 _hl="".join(f'<h3>{_h.escape(g)}</h3><p>'+"".join(f'<a href="{_h.escape(u)}">{_h.escape(x)}</a>' for u,x in dict(ls).items())+'</p>' for g,ls in _hg if ls)
+# two strips at the top of the showroom (owner, 2027-01-02): the offers (cars whose price dropped) and, on phones, where the
+# header shows the adviser as a star only, a line that says what it is
+_ndrop=sum(1 for k in _cards if k.get("drop"))
+_strips=('<style>.hstrip{display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap;margin:0 0 12px;padding:.6rem .9rem;border-radius:12px;font-weight:700;text-decoration:none;text-align:center;min-height:44px}'
+         '.hstrip.of{background:#FDECEA;border:1px solid #E7A39B;color:#5B1410}.hstrip.of s{opacity:.6;font-weight:500}.hstrip.ai{background:var(--hero-bg,#00202E);color:#F1CB72;border:1px solid #2B4A5A}.hstrip.ai small{color:#CFE0E8;font-weight:500}@media (min-width:601px){.hstrip.ai{display:none}}</style>'
+         +(f'<a class="hstrip of" href="{SITE}?drop=1#cars"><span>▼ عروض أفندينا: {E(_nav(_ndrop))} نزل سعرها</span><span style="font-weight:600;text-decoration:underline">شوف العروض</span></a>' if _ndrop else '')
+         +f'<a class="hstrip ai" href="{SITE}advisor/"><span>✦ مش عارف تختار؟ رشّحلي عربية</span><small>اكتب طلبك وميزانيتك ونرشّحلك الأنسب</small></a>')
+_sm='<main class="wrap" id="cars">'
+if idx.count(_sm)==1: idx=idx.replace(_sm,_sm+_strips,1)
+else: print('WARN: no place for the strips at the top of the showroom',file=sys.stderr)
 _fa='<div class="wrap foot-bottom">'
 if _hl and idx.count(_fa)==1:
     idx=idx.replace(_fa,'<div class="wrap"><style>.fmap{margin:0 0 14px;font-size:.88rem}.fmap summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5em;font-weight:700;opacity:.85}.fmap h3{margin:.6rem 0 .1rem;font-size:.95rem}.fmap p{display:flex;flex-wrap:wrap;gap:0 18px;margin:0}.fmap p a{color:inherit;opacity:.8;text-decoration:none;padding:.35rem 0}</style>'

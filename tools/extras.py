@@ -11,7 +11,7 @@ CSS = ('.badge.dn{background:#0E8A4F;color:#fff;border-color:transparent}'
        '@media (prefers-color-scheme:dark){.dropnote{color:#7FDDAA}}'
        '.chip.dn{border-color:#0E8A4F;color:#0E8A4F;font-weight:700}'
        '.alert-row{display:flex;align-items:center;justify-content:center;gap:10px 14px;flex-wrap:wrap;margin-top:18px;padding:14px 16px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}'
-       '.empty .btn-notify{margin-top:14px}.d-tools .btn-alert{border-color:var(--brass)}')
+       '.empty .btn-notify{margin-top:14px}.d-tools .btn-alert{border-color:var(--brass)}.d-tools .btn-alert.on{background:#E4F5EC;color:#0B5A34;border-color:#0B5A34}')
 
 FN = r'''/* price drop: `was` (and `wsa` for the Saudi price of a two-country car) is what the car cost here before its last drop */
 function wasOf(c){const e=effPrice(c);if(!e||e.pick||e.price==null||e.price==="")return 0;const w=isDual(c)?(market==="sa"?c.wsa:c.was):(c.was||c.wsa);return w>e.price?w:0}
@@ -38,7 +38,13 @@ function alertRow(n){
 function priceAlertBtn(c){
   const b=BRANCHES[c.branch]||{};const key=b.phone==="sa"||(!isDual(c)&&effPrice(c).currency==="SAR")?"sa":"eg";
   const msg=("مرحباً أفندينا موتورز، مهتم بـ "+title(c)+" "+(c.trim||"")+" موديل "+(c.year||"")+".").replace(/\s+/g," ").trim()+"\nبلغوني لو سعرها نزل.\nكود: "+c.id+"\n"+carUrl(c);
-  return h("a",{class:"btn btn-line btn-alert",href:"https://wa.me/"+PHONES[key].wa+"?text="+encodeURIComponent(msg),target:"_blank",rel:"noopener"},svg(ICON_BELL),"بلّغني لو السعر نزل");
+  const a=h("a",{class:"btn btn-line btn-alert",href:"https://wa.me/"+PHONES[key].wa+"?text="+encodeURIComponent(msg),target:"_blank",rel:"noopener"},svg(ICON_BELL),"بلّغني لو السعر نزل");
+  /* a signed-in customer keeps the alert in his account and gets an e-mail when the price drops (no WhatsApp needed) */
+  /* the two flags arrive a moment after the page loads; a window opened before that is redrawn once they are known */
+  if(!window.afAlerts&&/(?:^|; )af_u=1/.test(document.cookie)&&!window.afMailAsked){window.afMailAsked=1;var n=0,tm=setInterval(()=>{if(++n>20)clearInterval(tm);if(window.afMail!==undefined&&window.afAlerts){clearInterval(tm);const d=document.getElementById("detail");if(d&&d.open&&d.querySelector(".btn-alert"))d.querySelector(".btn-alert").replaceWith(priceAlertBtn(c))}},300)}
+  if(window.afAlerts&&window.afMail){const on=afAlerts.has(c.id);a.textContent="";a.append(svg(ICON_BELL),on?"هنبلّغك لو السعر نزل ✓":"بلّغني لو السعر نزل بالإيميل");a.removeAttribute("target");a.href="#";if(on)a.classList.add("on");
+    a.addEventListener("click",e=>{e.preventDefault();const was=afAlerts.has(c.id);fetch("/api/acct/data",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(was?{dropAlert:c.id}:{addAlert:c.id})}).then(r=>r.json()).then(j=>{if(!j.me)return;afAlerts=new Set(j.me.alerts||[]);a.textContent="";a.append(svg(ICON_BELL),was?"بلّغني لو السعر نزل بالإيميل":"هنبلّغك لو السعر نزل ✓");a.classList.toggle("on",!was)}).catch(()=>{})})}
+  return a;
 }
 '''
 
@@ -192,6 +198,8 @@ def nav_html(hid='', sold=False, parts=False, base='', equip=False, ai=False):
     pl = f'<a href="{base}parts/">قطع غيار</a>' if parts else ''
     # the equipment section (farm machines, diggers, forklifts) is a showroom of its own: tools/equip.py
     pl += f'<a href="{base}equipment/">المعدات</a>' if equip else ''
+    # the offers (cars whose price dropped) live inside the showroom's own filter; /offers/ is the page for search engines
+    cars += f'<a href="{base}?drop=1#cars">▼ عروض أفندينا</a>'
     # the "track your order" link appears twice (bar and phone menu); the page's script shows the first by its id,
     # and the second follows it through a :has() rule
     return ('<nav class="hnav" id="hnav" aria-label="القائمة الرئيسية">'
@@ -225,6 +233,7 @@ ACCT_JS = ('<script>(function(){var on=/(?:^|; )af_u=1/.test(document.cookie),t=
            'fetch("/api/acct/data",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({favs:a})}).catch(function(){})},1200)};'
            'addEventListener("load",function(){fetch("/api/acct/me",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){if(!j.me){window.afSync=null;view();return}'
            'var s=j.me.favs||[],same=false;try{same=JSON.stringify(s.slice().sort())===JSON.stringify([...favs].sort())}catch(e){}'
+           'window.afAlerts=new Set(j.me.alerts||[]);fetch("/api/acct/mail",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(k){window.afMail=!!k.on}).catch(function(){window.afMail=false});'
            'if(!same){try{localStorage.setItem("afandina-favs",JSON.stringify(s));favs.clear();s.forEach(function(x){favs.add(x)});render()}catch(e){}}view()}).catch(view)})})();</script>')
 
 
