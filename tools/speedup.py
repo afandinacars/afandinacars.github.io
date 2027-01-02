@@ -257,6 +257,7 @@ UNPACK_JS = ('function unpackInv(d){if(!d||!d.k)return d;const A=__A__,n=d.n,at=
              'else if(t===1)for(let i=0;i<n;i++){const x=at[c[2][i]];if(x!==undefined)r[i]=cp(c[1][x])}'
              'else if(t===2)for(let i=0;i<n;i++){const x=c[2][i];if(x>=0)r[i]=cp(c[1][x])}'
              'else if(t===3){for(let i=0;i<n;i++)r[i]=c[1][i];for(const i of c[2])r[i]=undefined}'
+             'else if(t===6){const M=c[1],T=c[2];for(let i=0;i<n;i++){const row=c[3][i];if(!row)continue;const o={};for(let j=0;j<M.length;j++){if(row[j]===null||row[j]===undefined)continue;o[M[j]]=Object.assign({},T[j],{price:row[j]})}r[i]=o}}'
              'else for(let i=0;i<n;i++)r[i]=c[2][i]||[{id:c[1].substr(i*32,32)}];return r});'
              'const cars=new Array(n);for(let i=0;i<n;i++)cars[i]={__FIELDS__};'
              'd.cars=cars;d.k=d.c=d.n=undefined;return d}\n')
@@ -285,6 +286,11 @@ def _pack(inv):
                     odd[i] = ph
             cols.append([4, ''.join(ids), odd])
             continue
+        if k == 'prices':
+            six = _pack_prices(cars, has)
+            if six:
+                cols.append(six)
+                continue
         js = [json.dumps(c[k], ensure_ascii=False) if h else None for c, h in zip(cars, has)]
         uniq = {}
         for x in js:
@@ -302,6 +308,31 @@ def _pack(inv):
     out = {a: b for a, b in inv.items() if a != 'cars'}
     out.update(n=n, k=keys, c=cols)
     return out
+
+
+def _pack_prices(cars, has):
+    """type 6: the per-market price objects ({eg:{price,currency,note}, sa:{...}}) as one number per market per car,
+    with the other fields written once per market. 130 KB became 12 KB (Jan 2027). None when the shapes differ."""
+    markets, tmpl = [], {}
+    for c, h in zip(cars, has):
+        if not h:
+            continue
+        v = c['prices']
+        if not isinstance(v, dict):
+            return None
+        for m, o in v.items():
+            if not isinstance(o, dict) or 'price' not in o or not isinstance(o['price'], (int, float)) or isinstance(o['price'], bool):
+                return None
+            rest = {a: b for a, b in o.items() if a != 'price'}
+            if m not in tmpl:
+                markets.append(m)
+                tmpl[m] = rest
+            elif tmpl[m] != rest:
+                return None
+    if not markets:
+        return None
+    rows = [[c['prices'][m]['price'] if m in c['prices'] else None for m in markets] if h else None for c, h in zip(cars, has)]
+    return [6, markets, [tmpl[m] for m in markets], rows]
 
 
 def _unpack(d):
@@ -323,6 +354,10 @@ def _unpack(d):
             elif t == 3:
                 if i not in miss:
                     cars[i][k] = c[1][i]
+            elif t == 6:
+                row = c[3][i]
+                if row is not None:
+                    cars[i][k] = {m: dict(c[2][j], price=row[j]) for j, m in enumerate(c[1]) if row[j] is not None}
             else:
                 cars[i][k] = c[2][str(i)] if str(i) in c[2] else [{'id': c[1][i * 32:i * 32 + 32]}]
     return cars
@@ -443,7 +478,14 @@ def own_fonts(repo, t):
     k = rest.find('<script id="main">')
     if k > 0:
         rest = re.sub(r'<link rel="preconnect" href="https://fonts\.(?:googleapis|gstatic)\.com"[^>]*>', '', rest[:k]) + rest[k:]
-    # first visit: the car photos go first and the fonts load after them; later visits have the fonts on the phone already
+    # first visit: the car photos go first and the fonts load after them; later visits have the fonts on the phone already.
+    # The one exception is the heading weight (Kufi 700, 2 x 16 KB): it is asked for at once and before the page is
+    # painted, because PageSpeed (2 Jan 2027) showed the hero jumping when that font arrived after the page had settled
+    # (CLS 0.145, the one amber figure on the home page). Painted with it from the start, nothing moves.
+    early = ''.join(f for f in re.findall(r'@font-face\{[^}]*\}', css) if 'kufi' in f and 'font-weight:700' in f)
+    css = css.replace(early, '')
+    head += ('<link rel="preload" href="/assets/fonts/kufi-arabic-700.woff2" as="font" type="font/woff2" crossorigin>'
+             '<style id="fonts-h">' + early + '</style>')
     return (head + '<style id="fonts" media="not all">' + css + '</style><script>(function(){var f=function(){document.getElementById("fonts").media="all"},n=navigator.serviceWorker;'
             'if(n&&n.controller)f();else addEventListener("load",f)})()</script>' + rest)
 
