@@ -34,7 +34,7 @@ function n(v){return Number(v).toLocaleString("en-US")}
 function nz(s){return String(s||"").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,"")}
 function el(t,c,x){var e=D.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function empty(){return{mk:null,budget_max:null,budget_min:null,cur:null,body:[],seats:null,fuel:[],brands:[],models:[],avoid:[],year_min:null,year_max:null,km_max:null,use:[],want:[],color:[],sort:null}}
-function load(){return loading||(loading=fetch("/advisor/cars.json?v=6c5180a36c").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j||j.v!==1||!Array.isArray(j.cars))throw 0;/* a list in a later layout is not read by an older copy of this page */DATA=j;return j}).catch(function(e){loading=null;throw e}))}
+function load(){return loading||(loading=fetch("/advisor/cars.json?v=4391d40335").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j||j.v!==1||!Array.isArray(j.cars))throw 0;/* a list in a later layout is not read by an older copy of this page */DATA=j;return j}).catch(function(e){loading=null;throw e}))}
 /* ---- the wish, in the money the prices of this country are written in ---- */
 function money(c){var cur=c.cur,mx=c.budget_max,mn=c.budget_min,o={max:null,min:null,say:"",approx:false,lost:false};if(mx==null&&mn==null)return o;
  if(mk==="sa"){var k=cur==="USD"?SAR:cur==="EGP"?(fx&&fx.egp?SAR/fx.egp:null):1;if(k==null){o.lost=true;return o}o.max=mx!=null?mx*k:null;o.min=mn!=null?mn*k:null;o.approx=k!==1;o.unit="ر.س"}
