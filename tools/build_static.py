@@ -1708,12 +1708,7 @@ idx=idx.replace('</head>','<script type="application/ld+json">'+ldjs+'</script><
 # home title/description with the words people search ("عربيات/سيارات كورية مستعملة وزيرو للبيع")
 idx=re.sub(r'<title>[^<]*</title>','<title>أفندينا موتورز | سيارات كورية مستعملة وزيرو للبيع في مصر والسعودية</title>',idx,count=1)
 idx=re.sub(r'(<meta name="description" content=")[^"]*"',lambda m:m.group(1)+_h.escape(f"معرض أفندينا موتورز: {len(items)} سيارة كورية مستعملة وزيرو مفحوصة للبيع في مصر (مدينة نصر والعاشر من رمضان) والسعودية (الرياض) — كيا، هيونداي، جينيسيس، مرسيدس وغيرها، بالصور والممشى ونتيجة الفحص. تواصل على واتساب.")+'"',idx,count=1)
-if _sold7:
-    _a0='<main class="wrap" id="cars">'
-    if idx.count(_a0)==1:
-        idx=idx.replace(_a0,_a0+'<a href="sold/" style="display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap;margin:0 0 12px;padding:.55rem .9rem;border-radius:12px;background:#FFF6E0;border:1px solid #E9C46A;color:#2A1E04;font-weight:700;text-decoration:none;text-align:center"><span>'
-                        +_h.escape(("عربية واحدة اتباعت" if _sold7==1 else ("عربيتين اتباعوا" if _sold7==2 else f"{_n(_sold7)} اتباعت"))+" في آخر 7 أيام")+'</span><span style="font-weight:600;text-decoration:underline">شوف اللي اتباع</span></a>',1)
-    else: print('WARN: no place for the sold-this-week line',file=sys.stderr)
+_soldline=('<a class="hstrip sd" href="sold/"><span>'+_h.escape(("عربية واحدة اتباعت" if _sold7==1 else ("عربيتين اتباعوا" if _sold7==2 else f"{_n(_sold7)} اتباعت"))+" في آخر 7 أيام")+'</span><span style="font-weight:600;text-decoration:underline">شوف اللي اتباع</span></a>') if _sold7 else ''
 # plain links to every car page, so search engines find them without running the app
 _links="".join(f'<li><a href="car/{_h.escape(u.rsplit("/",2)[1])}/">{_h.escape(t)}</a></li>' for u,t in _seo_links)
 # the country, brand and budget pages, folded at the foot of the page. (Until 2027-01-01 this was put before the first
@@ -1725,10 +1720,22 @@ _hl="".join(f'<h3>{_h.escape(g)}</h3><p>'+"".join(f'<a href="{_h.escape(u)}">{_h
 # two strips at the top of the showroom (owner, 2027-01-02): the offers (cars whose price dropped) and, on phones, where the
 # header shows the adviser as a star only, a line that says what it is
 _ndrop=sum(1 for k in _cards if k.get("drop"))
+# On a phone the three lines (offers, adviser, sold this week) share one slot and take turns every 4 s, so the
+# showroom starts one screen sooner (2 Jan 2027, the owner found the phone page crowded); on a wider screen they stack.
 _strips=('<style>.hstrip{display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap;margin:0 0 12px;padding:.6rem .9rem;border-radius:12px;font-weight:700;text-decoration:none;text-align:center;min-height:44px}'
-         '.hstrip.of{background:#FDECEA;border:1px solid #E7A39B;color:#5B1410}.hstrip.of s{opacity:.6;font-weight:500}.hstrip.ai{background:var(--hero-bg,#00202E);color:#F1CB72;border:1px solid #2B4A5A}.hstrip.ai small{color:#CFE0E8;font-weight:500}@media (min-width:601px){.hstrip.ai{display:none}}</style>'
-         +(f'<a class="hstrip of" href="{SITE}?drop=1#cars"><span>▼ عروض أفندينا: {E(_nav(_ndrop))} نزل سعرها</span><span style="font-weight:600;text-decoration:underline">شوف العروض</span></a>' if _ndrop else '')
-         +f'<a class="hstrip ai" href="{SITE}advisor/"><span>✦ مش عارف تختار؟ رشّحلي عربية</span><small>اكتب طلبك وميزانيتك ونرشّحلك الأنسب</small></a>')
+         '.hstrip.of{background:#FDECEA;border:1px solid #E7A39B;color:#5B1410}.hstrip.of s{opacity:.6;font-weight:500}.hstrip.ai{background:var(--hero-bg,#00202E);color:#F1CB72;border:1px solid #2B4A5A}.hstrip.ai small{color:#CFE0E8;font-weight:500}.hstrip.sd{background:#FFF6E0;border:1px solid #E9C46A;color:#2A1E04}'
+         '@media (min-width:601px){.hstrip.ai{display:none}}'
+         '@media (max-width:600px){.hrot{display:grid;margin:0 0 10px}.hrot>.hstrip{grid-area:1/1;margin:0;font-size:.92rem;padding:.5rem .8rem;min-height:40px;gap:.4em}.hrot>.hstrip>span:last-child,.hrot>.hstrip small{display:none}.hrot>.hstrip>span:first-child::after{content:" ←";opacity:.7}'
+         '.hrot[data-n="2"]>.hstrip,.hrot[data-n="3"]>.hstrip{animation:hrot var(--hrot-t,12s) infinite;opacity:0;visibility:hidden}'
+         '.hrot[data-n="2"]>.hstrip{--hrot-t:8s}.hrot>.hstrip:nth-child(2){animation-delay:-8s}.hrot[data-n="2"]>.hstrip:nth-child(2){animation-delay:-4s}.hrot>.hstrip:nth-child(3){animation-delay:-4s}'
+         '@keyframes hrot{0%,30%{opacity:1;visibility:visible}34%,100%{opacity:0;visibility:hidden}}'
+         '@media (prefers-reduced-motion:reduce){.hrot>.hstrip{animation:none!important;visibility:visible;opacity:1}.hrot>.hstrip:not(:first-child){display:none}}'
+         '.hero h1{font-size:1.2rem}.stat b{font-size:1.35rem}.stat span{font-size:.78rem}'
+         '#fBar .fpill:not(.fpill-all){display:none}.mk-row{background:none;border:0;padding:2px 0 0;border-radius:0}.mk-row .mk-switch{font-size:.85rem}.mk-row .mk-switch button{padding:.28rem .7rem}'
+         '.res-count{font-size:.95rem}}</style>')
+_slots=([f'<a class="hstrip of" href="{SITE}?drop=1#cars"><span>▼ عروض أفندينا: {E(_nav(_ndrop))} نزل سعرها</span><span style="font-weight:600;text-decoration:underline">شوف العروض</span></a>'] if _ndrop else [])\
+       +[f'<a class="hstrip ai" href="{SITE}advisor/"><span>✦ مش عارف تختار؟ رشّحلي عربية</span><small>اكتب طلبك وميزانيتك ونرشّحلك الأنسب</small></a>']+([_soldline] if _soldline else [])
+_strips+=f'<div class="hrot" data-n="{len(_slots)}">'+"".join(_slots)+'</div>'
 _sm='<main class="wrap" id="cars">'
 if idx.count(_sm)==1: idx=idx.replace(_sm,_sm+_strips,1)
 else: print('WARN: no place for the strips at the top of the showroom',file=sys.stderr)
