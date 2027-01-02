@@ -478,16 +478,15 @@ def own_fonts(repo, t):
     k = rest.find('<script id="main">')
     if k > 0:
         rest = re.sub(r'<link rel="preconnect" href="https://fonts\.(?:googleapis|gstatic)\.com"[^>]*>', '', rest[:k]) + rest[k:]
-    # first visit: the car photos go first and the fonts load after them; later visits have the fonts on the phone already.
-    # The one exception is the heading weight (Kufi 700, 2 x 16 KB): it is asked for at once and before the page is
-    # painted, because PageSpeed (2 Jan 2027) showed the hero jumping when that font arrived after the page had settled
-    # (CLS 0.145, the one amber figure on the home page). Painted with it from the start, nothing moves.
-    early = ''.join(f for f in re.findall(r'@font-face\{[^}]*\}', css) if 'kufi' in f and 'font-weight:700' in f)
-    css = css.replace(early, '')
-    head += ('<link rel="preload" href="/assets/fonts/kufi-arabic-700.woff2" as="font" type="font/woff2" crossorigin>'
-             '<style id="fonts-h">' + early + '</style>')
-    return (head + '<style id="fonts" media="not all">' + css + '</style><script>(function(){var f=function(){document.getElementById("fonts").media="all"},n=navigator.serviceWorker;'
-            'if(n&&n.controller)f();else addEventListener("load",f)})()</script>' + rest)
+    # No text moves when a font lands: every face is font-display:optional, so a font that is not on the phone within
+    # the first ~100 ms of being needed waits for the next page view (it is fetched and kept), and the page is painted
+    # once, with the font it has. PageSpeed (2 Jan 2027) had the hero jumping 0.14 of the screen when the fonts
+    # arrived after load. The four Arabic files the hero is set in (44 KB) are asked for ahead of the page so a
+    # first visit usually paints with them too.
+    css = css.replace('font-display:swap', 'font-display:optional')
+    pre = ''.join(f'<link rel="preload" href="/assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>'
+                  for f in ('kufi-arabic-800', 'kufi-arabic-700', 'plex-arabic-400', 'plex-arabic-600'))
+    return head + pre + '<style id="fonts">' + css + '</style>' + rest
 
 
 # ---- car covers: only the newest 48 travel ahead of the page script; the other ~1,500 ids follow right after it ----
