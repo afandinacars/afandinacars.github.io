@@ -481,13 +481,12 @@ def own_fonts(repo, t):
     # No text moves when a font lands: every face is font-display:optional, so a font that is not on the phone within
     # the first ~100 ms of being needed waits for the next page view (it is fetched and kept), and the page is painted
     # once, with the font it has. PageSpeed (2 Jan 2027) had the hero jumping 0.14 of the screen when the fonts
-    # arrived after load. The two heading files (15 KB) are asked for ahead of the page so a first visit usually
-    # paints the headings with them; the body text waits for the next view (PageSpeed: preloading all four put the
-    # first paint 0.7 s later).
+    # arrived after load.
     css = css.replace('font-display:swap', 'font-display:optional')
-    pre = ''.join(f'<link rel="preload" href="/assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>'
-                  for f in ('kufi-arabic-800', 'kufi-arabic-700'))
-    return head + pre + '<style id="fonts">' + css + '</style>' + rest
+    # No preload: a crossorigin font preload opens its own connection ahead of the page and put the first paint 0.7 s
+    # later in PageSpeed (FCP 1.7 s -> 2.5 s). So a first visit is painted in the phone's own fonts and every later
+    # view in ours.
+    return head + '<style id="fonts">' + css + '</style>' + rest
 
 
 # ---- car covers: only the newest 48 travel ahead of the page script; the other ~1,500 ids follow right after it ----
