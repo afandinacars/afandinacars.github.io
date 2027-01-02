@@ -607,6 +607,14 @@ ALSO={"Grandeur":"هيونداي جرانديور هي نفسها هيونداي
       "Avante":"أفانتي هو الاسم الكوري لهيونداي إلنترا (Elantra)."}
 for _m in ("G70","G80","G90","GV60","GV70","GV80"): ALSO[_m]="جينيسيس (Genesis) تُكتب أيضاً جنسس أو جينسس."
 for _m in ("Range Rover","Range Rover Sport","Range Rover Velar","Range Rover Evoque"): ALSO[_m]="رينج روفر تُكتب أيضاً رنج روفر."
+# the words Saudi searchers type (Search Console, 2 Jan 2027): "اي كلاس", "سي كلاس", "بي ام 7", "ام دبليو", "جي ال سي"
+ALSO.update({"E-Class":"مرسيدس إي كلاس (اي كلاس، E-Class) ومنها E200 وE300.","C-Class":"مرسيدس سي كلاس (C-Class) ومنها C200 وC300.","S-Class":"مرسيدس إس كلاس (اس كلاس، S-Class) ومنها S450 وS500 وS580 ومايباخ.",
+  "GLC-Class":"مرسيدس جي إل سي (جي ال سي، GLC) ومنها GLC 300 وGLC 43.","GLE-Class":"مرسيدس جي إل إي (GLE) ومنها GLE 450.","GLS-Class":"مرسيدس جي إل إس (GLS) ومنها GLS 450 ومايباخ GLS 600.","A-Class":"مرسيدس إيه كلاس (A-Class) ومنها A200 وA250.",
+  "CLA-Class":"مرسيدس سي إل إيه (CLA) ومنها CLA 250.","GLA-Class":"مرسيدس جي إل إيه (GLA) ومنها GLA 250.","G-Class":"مرسيدس جي كلاس (G-Class) ومنها G63 AMG.","AMG GT":"مرسيدس AMG GT أربع أبواب (AMG GT 43 وGT 53).",
+  "5-Series":"بي إم دبليو الفئة الخامسة (بي ام 5، BMW 5 Series) ومنها 520i و530i.","3-Series":"بي إم دبليو الفئة الثالثة (بي ام 3، BMW 3 Series) ومنها 320i و330i.","7-Series":"بي إم دبليو الفئة السابعة (بي ام 7، BMW 7 Series) ومنها 740i و740d.",
+  "4-Series":"بي إم دبليو الفئة الرابعة (بي ام 4، BMW 4 Series) ومنها 420i و430i.","X5":"بي إم دبليو إكس 5 (بي ام X5) ومنها xDrive40i.","X6":"بي إم دبليو إكس 6 (بي ام X6) ومنها xDrive40i.","X7":"بي إم دبليو إكس 7 (بي ام X7) ومنها xDrive40i.",
+  "X3":"بي إم دبليو إكس 3 (بي ام X3).","X4":"بي إم دبليو إكس 4 (بي ام X4).","M3":"بي إم دبليو M3 (بي ام M3).","M5":"بي إم دبليو M5 (بي ام M5).","Urus":"لامبورجيني أوروس (Lamborghini Urus) تُكتب أيضاً لامبورغيني.","Revuelto":"لامبورجيني ريفويلتو (Revuelto) تُكتب أيضاً ريفولتو.",
+  "Santa Fe":"هيونداي سانتافي تُكتب أيضاً سنتافي وسانتا في.","Sorento":"كيا سورينتو تُكتب أيضاً سورنتو.","Carnival":"كيا كرنفال تُكتب أيضاً كارنيفال.","Avante":"هيونداي أفانتي هي نفسها إلنترا (النترا، Elantra).","Staria":"هيونداي ستاريا (Staria) فان عائلية."})
 def _latin(t,en,n=62):
     """adds the Latin name to a title while it still fits what a search result shows"""
     return t+" — "+en if len(t+" — "+en)<=n else t
@@ -1098,7 +1106,8 @@ table.yp{{border-collapse:collapse;width:100%;max-width:720px;background:var(--c
 footer{{color:var(--mut);font-size:.85rem;text-align:center;padding:20px 16px}}</style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "a8d65ec403f14ea3a96d7f4250d69be2"}}'></script></head>
 <body><header><a href="{SITE}">أفندينا موتورز — AFANDINA MOTORS</a>{('<a href="'+E(SITE+_EN[path])+'" lang="en" style="float:left;color:#EAF1F4;font-weight:600;border:1px solid #fff5;border-radius:999px;padding:0 .7rem;font-size:.85rem">English</a>') if path in _EN and canon==url else ''}</header>
-<main><nav class="crumb"><a href="{SITE}">المعرض</a>{cr}</nav><p id="sold" class="sold">{"السيارة اللي فتحتها ما عادت معروضة. هذي السيارات المتوفرة مثلها الحين." if sa else "العربية اللي فتحتها مبقتش معروضة. دي المتاح زيها دلوقتي."}</p><h1>{E(h1)}</h1><p class="intro">{E(intro)}</p>
+<main><nav class="crumb"><a href="{SITE}">المعرض</a>{cr}</nav><h1>{E(h1)}</h1><p class="intro">{E(intro)}</p>
+<p id="sold" class="sold">{"السيارة اللي فتحتها ما عادت معروضة. هذي السيارات المتوفرة مثلها الحين." if sa else "العربية اللي فتحتها مبقتش معروضة. دي المتاح زيها دلوقتي."}</p>
 <p class="offer"><span>عرض حالياً</span><b>{"50% عند التعاقد و50% عند وصول السيارة" if sa else "50% عند التعاقد و50% عند وصول العربية"}</b></p>
 {extra}{('<ul class="cards">'+li+'</ul>') if li else ''}{more}
 <a class="cta" href="{SITE}#request">{E(cta)}</a>{_alert}
@@ -1477,12 +1486,12 @@ def _pm(k,code):
     if not a or code not in k["mk"] or a[0] is None: return None
     return a if _p.get(code) or ((a[1]=="SAR")==(code=='sa')) else None
 _iszero=lambda k:k.get("km")==0 or " زيرو " in k["t"].split(" — ")[0]+" "
-TYPES=[("suv","SUV","عربيات SUV","سيارات SUV (جيب)","bd=suv",lambda k:k.get("body")=="suv"),
+TYPES=[("suv","SUV","عربيات SUV","سيارات جيب (SUV)","bd=suv",lambda k:k.get("body")=="suv"),
        ("sedan","سيدان","عربيات سيدان","سيارات سيدان","bd=sedan",lambda k:k.get("body")=="sedan"),
        ("7-seats","7 راكب","عربيات 7 راكب","سيارات عائلية 7 ركاب","s=7,8,9,11,15",lambda k:isinstance(k.get("seats"),(int,float)) and k["seats"]>=7),
        ("hybrid","هايبرد","عربيات هايبرد","سيارات هايبرد","f=hybrid",lambda k:k.get("fuel")=="hybrid"),
        ("zero","زيرو","عربيات زيرو","سيارات زيرو (جديدة)","ck=zero",_iszero),
-       ("low-km","ممشى قليل","عربيات ممشى قليل (أقل من 20 ألف كم)","سيارات ممشى قليل (أقل من 20 ألف كم)","k2=20000",lambda k:isinstance(k.get("km"),(int,float)) and 0<k["km"]<=20000)]
+       ("low-km","ممشى قليل","عربيات ممشى قليل (أقل من 20 ألف كم)","سيارات قليلة الممشى (أقل من 20 ألف كم)","k2=20000",lambda k:isinstance(k.get("km"),(int,float)) and 0<k["km"]<=20000)]
 BUDGETS={"SAR":[100000,150000,200000,300000],"EGP":[1500000,2000000,3000000,4000000],"USD":[20000,25000,30000,40000,50000]}
 def _short(n): return (f"{n/1000000:g} مليون" if n>=1000000 else f"{n//1000} ألف")
 def _offers_page():
@@ -1595,6 +1604,48 @@ try:
     import parts as _parts
     _pu=_parts.write(repo,SITE,bool(_soldcards)); urls.append(_pu); _lastmod[_pu]="2026-12-31"
 except Exception as _e: print('WARN: parts page skipped:',_e,file=sys.stderr)
+# a page per trim family ("مرسيدس E200", "بي ام 520i", "كيا سورينتو X-Line") where 4 or more are on show: searched by that name
+# (Search Console, 2 Jan 2027: "glc 300", "e200", "sportage xline", "520i"), and no page answered
+import re as _re2
+def _trimkey(tr):
+    """the family of a trim name: 'E200 Avantgarde' -> 'E200', 'GLC 300 4MATIC' and 'GLC300 Coupe' -> 'GLC 300', '520i M Sport' -> '520i',
+    'xDrive40i M Sport' -> 'xDrive40i', 'AMG GLC43' -> 'AMG GLC 43', 'S450L 4MATIC' -> 'S450', '1.6T Gravity' -> 'Gravity'"""
+    s=_re2.sub(r'\s+',' ',str(tr or '')).strip()
+    if not s: return ''
+    NAMES=r'X-?\s?Line|GT-?\s?Line|Signature|Gravity|Prestige|Inspiration|Noblesse|Calligraphy|Platinum|Limited|Avantgarde|Exclusive|Premium|Trendy|Modern|Luxury|Ultimate|Royal|Supreme'
+    m=_re2.match(r'^(AMG\s+|Maybach\s+)?(?:M\s+)?(?:(xDrive|sDrive)\s?)?([A-Z]{1,3})?\s?(\d{2,3})(?:L(?![a-z]))?([a-z]{1,2})?\b',s,_re2.I)
+    if m and (m.group(3) or m.group(2) or m.group(5)) and len(m.group(4))==(2 if m.group(1) and m.group(1).strip().upper()=='AMG' else 3) or (m and m.group(2)):
+        pre=(m.group(1) or '').strip(); dr=m.group(2) or ''; let=(m.group(3) or '').upper(); num=m.group(4); suf=(m.group(5) or '').lower()
+        if dr: k=dr[0].lower()+dr[1:]+num+suf
+        else: k=(let+(' ' if let and len(let)>=2 else '')+num+suf).strip()
+        return (pre.title() if pre.lower()=='maybach' else pre.upper())+' '+k if pre else k
+    m=_re2.search(r'(?<![A-Za-z])('+NAMES+r')(?![a-z])',s,_re2.I)
+    if not m: return ''
+    k=m.group(1); k=_re2.sub(r'^x-?\s?line$','X-Line',k,flags=_re2.I); k=_re2.sub(r'^gt-?\s?line$','GT-Line',k,flags=_re2.I)
+    return k[0].upper()+k[1:].lower() if '-' not in k else k
+_trimpages=[]
+for sa in (False,True):
+    code='sa' if sa else 'eg'; base='saudi' if sa else 'cars'; N=_ns if sa else _n; where="السعودية" if sa else "مصر"
+    fam={}
+    for k in _cards:
+        if code not in k["mk"] or not k["m"]: continue
+        tk=_trimkey(k.get("trim"))
+        if tk: fam.setdefault((k["b"],k["m"],tk),[]).append(k)
+    for (b,m,tk),v in sorted(fam.items(),key=lambda x:-len(x[1])):
+        if len(v)<4 or (not sa and not any(_pm(k,'eg') for k in v)): continue
+        B,M=v[0]["brand"],v[0]["model"]; slug=_re2.sub(r'[^a-z0-9]+','-',tk.lower()).strip('-'); path=f"{base}/{b}/{m}/{slug}/"
+        if not slug or path in {x[0] for x in _trimpages} or _re2.fullmatch(r'\d{4}',slug): continue
+        yrs=sorted({k["year"] for k in v if k["year"]}); _yy=(f"{yrs[0]}–{yrs[-1]}" if len(yrs)>1 else (str(yrs[0]) if yrs else ""))
+        nm=f"{_ar(B,M)} {tk}"; pt=_mprices(v,sa=sa); ptxt=next((x for l,x in pt if l==where),'')
+        title=_latin(f"سعر {nm} في {where}"+_from(v,code),f"{B} {M} {tk}")
+        h1=f"سعر {nm} في {where} — {B} {M} {tk} للبيع"
+        intro=((f"تبي {nm} وارد كوريا؟ عندنا {N(len(v))} فئة {tk} من {_ar(B,M)}" if sa else f"عايز {nm}؟ عندنا {N(len(v))} فئة {tk} من {_ar(B,M)}")+(f" موديل {_yy}" if _yy else "")+" مستوردة من كوريا الجنوبية، كل وحدة بصورها ومواصفاتها والممشى ونتيجة الفحص. "
+               +(f"السعر {ptxt}"+(" شامل الشحن والجمارك والضريبة والتوصيل للرياض. " if sa else ". ") if ptxt else "")+_stats(v,sa=sa,prices=not pt)+(" "+ALSO[M] if M in ALSO else ""))
+        faq=[(f"{'وش الفرق' if sa else 'إيه الفرق'} بين {tk} وباقي فئات {_ar(B,M)}؟",f"{tk} فئة من {_ar(B,M)} ({B} {M}) بتجهيزات ومحرك مختلفين عن الفئات التانية. كل سيارة في الصفحة دي مكتوب فيها الفئة كاملة والمواصفات، وتقدر تقارن مع صفحة {_ar(B,M)} الرئيسية.")]
+        rel=[(f"{base}/{b}/{m}/",f"كل {_ar(B,M)} في {where}"),(f"{base}/{b}/",f"كل سيارات {_ar(B)} في {where}"),(("saudi/" if sa else "egypt/"),f"كل السيارات في {where}")]
+        _landing(path,title,h1,intro,v,[(("saudi/" if sa else "cars/"),where if sa else "الماركات"),(f"{base}/{b}/{m}/",_ar(B,M)),(path,tk)],rel,sa=sa,faq=faq,extra='')
+        _trimpages.append((path,nm,b,m,sa))
+print(f"trim pages: {len(_trimpages)}",file=sys.stderr)
 try:
     _op=_offers_page()
     if _op: urls.append(SITE+_op); _lastmod[SITE+_op]=str(_dt0.date.today())
